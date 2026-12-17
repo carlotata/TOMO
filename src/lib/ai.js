@@ -78,6 +78,7 @@ export function forStorage(message) {
     suggestions: message.suggestions ?? [],
     source: message.source ?? 'rag',
     learned: message.learned ?? [],
+    generated: message.generated ?? [],
     createdAt: message.createdAt,
     synced: false,
   };

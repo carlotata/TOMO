@@ -5,7 +5,8 @@ import { GROUPS, INGREDIENTS, INGREDIENT_MAP } from './lib/ingredients.js';
 import { rankRecipes, scoreRecipes } from './lib/match.js';
 import { normalizeLearnedList } from './lib/learn.js';
 import { isNativeApp } from './lib/platform.js';
-import { askNib, setLearnedRecipes } from './lib/rag.js';
+import { askNib, setLearnedRecipes, findIngredients } from './lib/rag.js';
+import { formulateRecipe } from './lib/generate.js';
 import { buildPrompt, extractLearned, forStorage, splitAnswer, SYSTEM_PROMPT } from './lib/ai.js';
 import { generateOnline } from './lib/gemini.js';
 import {
@@ -154,6 +155,7 @@ export default function App() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [cooking, setCooking] = useState(false);
   const [cookingRecipe, setCookingRecipe] = useState(null);
+  const [cookingOpen, setCookingOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [activeId, setActiveId] = useState(null);
   const [mobileTab, setMobileTab] = useState('kitchen');
@@ -586,24 +588,13 @@ export default function App() {
     const rag = askNib(text, haveNow);
     const plain = rag.paragraphs;
     const suggestions = rag.suggestions;
+    const ingredientIds = findIngredients(text);
+    const generatedRecipes =
+      ingredientIds.length > 0 ? [formulateRecipe(ingredientIds)] : [];
 
-    const learnFromRaw = async (raw) => {
+    const parseGenerated = (raw) => {
       if (!prefsRef.current.learnRecipes) return [];
-      const parsed = extractLearned(raw);
-      const recipes = normalizeLearnedList(parsed);
-      const saved = [];
-      for (const recipe of recipes) {
-        await saveLearnedRecipe(recipe);
-        saved.push(recipe);
-      }
-      if (saved.length > 0) {
-        setLearned((prev) => {
-          const next = [...saved, ...prev];
-          setLearnedRecipes(next);
-          return next;
-        });
-      }
-      return saved.map((recipe) => recipe.id);
+      return normalizeLearnedList(extractLearned(raw));
     };
 
     const prefsNow = prefsRef.current;
@@ -666,11 +657,12 @@ export default function App() {
         else await generateLocal({ ...options, model });
         const parts = splitAnswer(rawText);
         if (parts.length > 0) {
-          const learnedIds = await learnFromRaw(rawText);
+          const modelGenerated = parseGenerated(rawText);
+          const allGenerated = [...generatedRecipes, ...modelGenerated];
           await finishAnswer({
             ...placeholder,
             paragraphs: parts,
-            learned: learnedIds,
+            generated: allGenerated,
           });
           setGenerating(null);
           abortRef.current = null;
@@ -681,11 +673,12 @@ export default function App() {
       } catch {
         const parts = splitAnswer(rawText);
         if (controller.signal.aborted && parts.length > 0) {
-          const learnedIds = await learnFromRaw(rawText);
+          const modelGenerated = parseGenerated(rawText);
+          const allGenerated = [...generatedRecipes, ...modelGenerated];
           await finishAnswer({
             ...placeholder,
             paragraphs: parts,
-            learned: learnedIds,
+            generated: allGenerated,
           });
           setGenerating(null);
           abortRef.current = null;
@@ -716,6 +709,7 @@ export default function App() {
         paragraphs: plain,
         plain,
         suggestions,
+        generated: generatedRecipes,
         source: 'rag',
         createdAt: new Date().toISOString(),
         synced: false,
@@ -740,6 +734,18 @@ export default function App() {
     setThinking(false);
     setGenerating(null);
     busyRef.current = false;
+  };
+
+  const saveRecipeToBook = async (recipe) => {
+    if (!recipe) return;
+    const toSave = { ...recipe, learned: true };
+    await saveLearnedRecipe(toSave);
+    setLearned((prev) => {
+      if (prev.some((item) => item.id === toSave.id)) return prev;
+      const next = [toSave, ...prev];
+      setLearnedRecipes(next);
+      return next;
+    });
   };
 
   const clearChat = async () => {
@@ -1009,21 +1015,7 @@ export default function App() {
               type="button"
               disabled={!hasAnything}
               onClick={() => {
-                if (!hasAnything) return;
-                setCooking(true);
-                setCookingRecipe(topReady);
-                window.setTimeout(() => {
-                  setCooking(false);
-                  if (topReady) setActiveId(topReady.id);
-                  else {
-                    setChatOpen(true);
-                    ask(
-                      `What can I cook using only ${[...have]
-                        .map(ingredientName)
-                        .join(', ')}?`
-                    );
-                  }
-                }, 1600);
+                setCookingOpen(true);
               }}
               className="ui-btn-primary w-full disabled:opacity-40"
             >
@@ -1306,6 +1298,18 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      {/* ---------------- Cooking view ---------------- */}
+      <AnimatePresence>
+        {cookingOpen && (
+          <CookingView
+            have={have}
+            onClose={() => setCookingOpen(false)}
+            onSaveRecipe={saveRecipeToBook}
+            onPickStaples={pickStarterStaples}
+          />
+        )}
+      </AnimatePresence>
+
       {/* ---------------- Recipe drawer ---------------- */}
       {active && (
         <RecipeDrawer
@@ -1343,6 +1347,7 @@ export default function App() {
           onStop={stop}
           onClose={handleChatClose}
           onOpenRecipe={setActiveId}
+          onSaveRecipe={saveRecipeToBook}
           onClearChat={clearChat}
           starters={hasAnything ? STARTERS_PANTRY : STARTERS_EMPTY}
           closeRef={chatCloseRef}
@@ -1357,6 +1362,127 @@ export default function App() {
       )}
     </div>
     </MotionConfig>
+  );
+}
+
+function CookingView({ have, onClose, onSaveRecipe, onPickStaples }) {
+  const ingredientIds = [...have];
+  const hasAnything = ingredientIds.length > 0;
+  const generated = hasAnything ? formulateRecipe(ingredientIds) : null;
+  const [saved, setSaved] = useState(false);
+
+  return (
+    <div
+      className="fixed inset-0 z-[65] flex items-center justify-center bg-scrim animate-scrim-in p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cooking-view-title"
+    >
+      <div
+        className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl bg-paper shadow-drawer animate-msg-in"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <h2 id="cooking-view-title" className="ui-title text-lg">
+            Cook with your ingredients
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close cooking view"
+            className="ui-icon-btn"
+          >
+            <IconClose width={18} height={18} />
+          </button>
+        </header>
+
+        <div className="px-4 py-4">
+          {!hasAnything ? (
+            <div className="space-y-4">
+              <p className="text-body font-semibold text-ink">
+                Pick ingredients in your kitchen to start.
+              </p>
+              <p className="text-sm text-ink-mute text-pretty">
+                Tick a few items on the left, or add your own. Then open this
+                view again to get a fresh recipe.
+              </p>
+              <button
+                type="button"
+                onClick={onPickStaples}
+                className="ui-btn-primary"
+              >
+                Try starter staples
+              </button>
+              <div>
+                <p className="ui-label mb-2">Quick ideas to get started</p>
+                <ul className="list-none space-y-1.5 p-0">
+                  {RECIPES.slice(0, 3).map((recipe) => (
+                    <li
+                      key={recipe.id}
+                      className="rounded-lg border border-line bg-paper px-3 py-2 text-sm font-semibold text-ink"
+                    >
+                      {recipe.title}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div
+                className="rounded-xl border border-line bg-panel p-3"
+                style={{ background: generated.accent }}
+              >
+                <h3 className="font-display text-title font-bold uppercase tracking-[0.02em] text-ink">
+                  {generated.title}
+                </h3>
+                <p className="mt-1 text-sm text-ink-soft text-pretty">
+                  {generated.description}
+                </p>
+                <p className="mt-2 text-label font-semibold text-ink-mute">
+                  {generated.time} min · Serves {generated.serves} · {generated.level}
+                </p>
+              </div>
+
+              <div>
+                <p className="ui-label mb-2">Ingredients</p>
+                <ul className="list-none space-y-1 p-0">
+                  {generated.ingredients.map((id) => (
+                    <li key={id} className="text-sm font-medium text-ink">
+                      {INGREDIENT_MAP[id]?.name || id}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <p className="ui-label mb-2">Method</p>
+                <ol className="list-none space-y-2 p-0">
+                  {generated.steps.map((step, index) => (
+                    <li key={index} className="text-sm text-ink-soft text-pretty">
+                      {index + 1}. {step}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              <button
+                type="button"
+                disabled={saved}
+                onClick={() => {
+                  onSaveRecipe?.(generated);
+                  setSaved(true);
+                }}
+                className="ui-btn-primary w-full disabled:opacity-60"
+              >
+                {saved ? 'Saved to Recipe Book' : 'Add to Recipe Book'}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 

@@ -138,7 +138,11 @@ function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function findIngredients(text) {
+export function findIngredients(text) {
+  return findIngredientsImpl(text);
+}
+
+function findIngredientsImpl(text) {
   const padded = ` ${text.toLowerCase()} `;
   const found = [];
   for (const [id, aliases] of Object.entries(ALIASES)) {
@@ -221,7 +225,7 @@ const isGlutenFree = (recipe) =>
 
 function analyse(query) {
   const lower = query.toLowerCase();
-  const found = findIngredients(lower);
+  const found = findIngredientsImpl(lower);
 
   let maxTime = null;
   const timeMatch = lower.match(

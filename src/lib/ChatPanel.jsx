@@ -40,6 +40,7 @@ export default function ChatPanel({
   onStop,
   onClose,
   onOpenRecipe,
+  onSaveRecipe,
   onClearChat,
   starters,
   closeRef,
@@ -301,6 +302,42 @@ export default function ChatPanel({
                           </button>
                         </>
                       )}
+                    </div>
+                  )}
+
+                  {!streaming && !busy && message.generated && message.generated.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="ui-label">Fresh recipe from Nib</p>
+                      <ul className="list-none space-y-1.5 p-0">
+                        {message.generated.map((recipe) => (
+                          <li key={recipe.id} className="rounded-lg border border-line bg-paper p-2.5">
+                            <div className="flex items-start gap-2.5">
+                              <span
+                                className="grid size-8 flex-none place-items-center rounded-md font-display text-status font-bold uppercase leading-none text-ink-deep select-none"
+                                aria-hidden="true"
+                                style={{ background: recipe.accent }}
+                              >
+                                {recipe.title.trim().charAt(0)}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block font-display text-status font-bold uppercase leading-[1.05] tracking-[0.02em] text-ink">
+                                  {recipe.title}
+                                </span>
+                                <span className="mt-1 block text-label font-semibold leading-snug text-ink-mute">
+                                  {recipe.ingredients.map((id) => INGREDIENT_MAP[id]?.name || id).join(', ')}
+                                </span>
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => onSaveRecipe?.(recipe)}
+                              className="ui-btn-secondary mt-2 w-full"
+                            >
+                              Add to Recipe Book
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   )}
 
