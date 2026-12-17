@@ -1,0 +1,98 @@
+import { readFileSync } from 'node:fs';
+import { defineConfig, loadEnv } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import { POST as geminiPost } from './api/chat.js';
+
+// Builds public/sw.js from sw.template.js and injects the hashed JS, CSS and
+// font files, so the service worker can precache all of them on install.
+// Lazy chunks (the optional on-device model library) are left out on purpose.
+function tomoServiceWorker() {
+  return {
+    name: 'tomo-sw',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const built = Object.keys(bundle)
+        .filter((file) => /\.(js|css|woff2?|ttf)$/.test(file))
+        .filter((file) => {
+          const item = bundle[file];
+          return !(item && item.type === 'chunk' && item.isDynamicEntry);
+        })
+        .map((file) => '/' + file)
+        .sort();
+      const template = readFileSync(
+        new URL('./sw.template.js', import.meta.url),
+        'utf8'
+      );
+      const source = template.replace(
+        '...__BUILT_ASSETS__',
+        built.map((file) => JSON.stringify(file)).join(',\n  ')
+      );
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+    },
+  };
+}
+
+// Runs the same /api/chat handler that Vercel hosts, so online answers work
+// with `bun run dev` and `bun run preview` when GEMINI_API_KEY is in .env.
+function geminiDevProxy(env) {
+  if (env.GEMINI_API_KEY) process.env.GEMINI_API_KEY = env.GEMINI_API_KEY;
+  if (env.GEMINI_MODEL) process.env.GEMINI_MODEL = env.GEMINI_MODEL;
+  const handle = (req, res) => {
+    if (req.method !== 'POST') {
+      res.statusCode = 405;
+      res.end();
+      return;
+    }
+    (async () => {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const request = new Request('http://127.0.0.1/api/chat', {
+        method: 'POST',
+        headers: {
+          'content-type': req.headers['content-type'] || 'application/json',
+        },
+        body: Buffer.concat(chunks),
+      });
+      const response = await geminiPost(request);
+      res.statusCode = response.status;
+      res.setHeader(
+        'content-type',
+        response.headers.get('content-type') || 'application/json'
+      );
+      res.setHeader('cache-control', 'no-store');
+      if (!response.body) {
+        res.end();
+        return;
+      }
+      const reader = response.body.getReader();
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        res.write(Buffer.from(value));
+      }
+      res.end();
+    })().catch(() => {
+      res.statusCode = 500;
+      res.end(JSON.stringify({ error: 'proxy_error' }));
+    });
+  };
+  return {
+    name: 'tomo-gemini-proxy',
+    configureServer(server) {
+      server.middlewares.use('/api/chat', handle);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use('/api/chat', handle);
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  return {
+    plugins: [react(), tailwindcss(), tomoServiceWorker(), geminiDevProxy(env)],
+    server: { host: '127.0.0.1', port: 5173 },
+    preview: { host: '127.0.0.1', port: 4173 },
+  };
+});
