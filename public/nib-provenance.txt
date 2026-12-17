@@ -1,0 +1,21 @@
+Nib mascot portrait — provenance
+================================
+
+File: public/nib.png (1024x1024 PNG)
+Origin: generated for this project with the Freebuff image tool
+(generate_image, 1:1), not scraped from the web. No third-party image is
+bundled.
+
+Exact generation prompt:
+"Flat vector mascot illustration of a tiny tomato-red kitchen sprite character
+named Nib: a small rounded blob of tomato red with a cream face patch, two
+ink-black dot eyes, a tiny smile, and a two-leaf green sprout on top of its
+head. Clean geometric flat colours only: tomato red #c3300f, deep red #9d260c,
+cream #fff9f2, ink #16211b, basil green #1d6b46. The character stands beside a
+small neat stack of three pantry tins on a plain solid warm white #ffffff
+background. Simple crisp editorial poster style, no text, no gradients, no
+shadows. Centred composition with generous white space."
+
+Note: the image generator is not Nano Banana 3. It is the image tool available
+in this environment. The small pixel sprite used in the UI (src/lib/Nib.jsx) is
+drawn in code, not raster art.
