@@ -135,15 +135,19 @@ fix the cause of any failure. Do not add a test framework unless asked.
   linked with `npx supabase link --project-ref zztqyfpqgcquzeiwbyde`.
 - Local `.env.local` holds `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
   `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite`. Never commit it.
-- Read-only check: the hosted `public` schema had no tables. `tomo_messages`,
-  `tomo_state` and `todos` do not exist yet. Nothing has been created on the
-  hosted project.
+- Migrations `20261217204909_create_tomo_backup_tables.sql` and
+  `20261217205047_create_todos_check.sql` were applied to the hosted project.
+  Tables `tomo_messages` and `tomo_state` exist for backup. Temporary `todos`
+  exists with one row (`Tomo connection check`) and a public read policy.
+- The `todos` table is waiting for the user's keep or drop choice. It is not
+  used by the app. If the user says drop it, add a new migration with
+  `npx supabase migration new drop_todos_check`, write `drop table if exists
+  public.todos;`, preview with `db push --dry-run --remote`, then push with
+  `--yes --remote`. Do not edit old migrations.
 - Before any hosted change, explain it in plain words and wait for the user's
   OK. Do not run `db pull --remote` without the user's OK.
-- Planned connection check when the hosted database is empty: create a `todos`
-  table with a `title` column and one row, enable RLS with a public read
-  policy, read it in the app, then ask the user whether to keep or drop it.
-  `tomo_messages` and `tomo_state` are still needed for the backup feature.
+- Connection check was verified with the publishable key: the `todos` row
+  reads back, anonymous insert is blocked, and both backup tables are ready.
 - Planned feature scope from the user: **database backup of chat and kitchen
   only** (no Auth, Storage, Realtime or Edge Functions for now).
 - Security rules for the hosted database are in `SECURITY.md`. The current

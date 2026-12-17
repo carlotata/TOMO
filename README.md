@@ -171,12 +171,14 @@ key or database password in a `VITE_*` variable.
 
 - Hosted project ref: `zztqyfpqgcquzeiwbyde` (TOMO, Seoul).
 - Supabase login is done and the project is linked.
-- The backup feature expects `tomo_messages` and `tomo_state` (SQL in
-  `supabase/schema.sql`).
-- The hosted `public` schema had no tables at the last read-only check.
-  Nothing has been created yet.
-- Before any hosted change, explain it in plain words and wait for the user's
-  OK.
+- Applied migrations created `tomo_messages` and `tomo_state` for the backup
+  feature, plus a temporary `todos` table with one row for the connection
+  check (read-only for the publishable key).
+- The `todos` test table is waiting for the user's keep or drop choice.
+- Migrations live in `supabase/migrations/`; apply them after the user's OK
+  with `npx supabase db push --dry-run --remote` first, then `--yes`.
+- Public RLS policies are active for `tomo_messages` and `tomo_state`. Do not
+  store private data there until Auth is added. See `SECURITY.md`.
 
 ## Security
 
