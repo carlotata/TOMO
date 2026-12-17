@@ -174,36 +174,44 @@ function tokenize(text) {
     .map(stem);
 }
 
-const ORDER = new Map(RECIPES.map((recipe, index) => [recipe.id, index]));
-
-const DOCS = RECIPES.map((recipe) => {
-  const weights = new Map();
-  const add = (tokens, weight) => {
-    tokens.forEach((token) => {
-      weights.set(token, (weights.get(token) || 0) + weight);
+function buildCorpus(baseRecipes) {
+  const recipes = baseRecipes;
+  const order = new Map(recipes.map((recipe, index) => [recipe.id, index]));
+  const docs = recipes.map((recipe) => {
+    const weights = new Map();
+    const add = (tokens, weight) => {
+      tokens.forEach((token) => {
+        weights.set(token, (weights.get(token) || 0) + weight);
+      });
+    };
+    add(tokenize(recipe.title), 3);
+    add(tokenize(recipe.description), 1.2);
+    add(tokenize(recipe.category), 1.6);
+    add(tokenize(recipe.level), 0.6);
+    recipe.ingredients.forEach((id) => {
+      add(tokenize(id), 2.4);
+      add(tokenize(INGREDIENT_MAP[id]?.name || ''), 2.4);
     });
-  };
-  add(tokenize(recipe.title), 3);
-  add(tokenize(recipe.description), 1.2);
-  add(tokenize(recipe.category), 1.6);
-  add(tokenize(recipe.level), 0.6);
-  recipe.ingredients.forEach((id) => {
-    add(tokenize(id), 2.4);
-    add(tokenize(INGREDIENT_MAP[id]?.name || ''), 2.4);
+    recipe.steps.forEach((step) => add(tokenize(step), 0.45));
+    return { recipe, weights };
   });
-  recipe.steps.forEach((step) => add(tokenize(step), 0.45));
-  return { recipe, weights };
-});
+  const df = new Map();
+  docs.forEach(({ weights }) => {
+    for (const term of weights.keys()) {
+      df.set(term, (df.get(term) || 0) + 1);
+    }
+  });
+  const totalDocs = docs.length;
+  const idf = (term) =>
+    Math.log(1 + (totalDocs + 1) / ((df.get(term) || 0) + 1));
+  return { recipes, order, docs, df, totalDocs, idf };
+}
 
-const DF = new Map();
-DOCS.forEach(({ weights }) => {
-  for (const term of weights.keys()) {
-    DF.set(term, (DF.get(term) || 0) + 1);
-  }
-});
-const TOTAL_DOCS = DOCS.length;
-const idf = (term) =>
-  Math.log(1 + (TOTAL_DOCS + 1) / ((DF.get(term) || 0) + 1));
+let corpus = buildCorpus(RECIPES);
+
+export function setLearnedRecipes(list) {
+  corpus = buildCorpus([...RECIPES, ...(list || [])]);
+}
 
 const isVegetarian = (recipe) =>
   !recipe.ingredients.some((id) => MEAT.has(id));
@@ -292,7 +300,7 @@ function passesWhat(recipe, what) {
 }
 
 function filterPool(a) {
-  return RECIPES.filter((recipe) => {
+  return corpus.recipes.filter((recipe) => {
     if (a.maxTime != null && recipe.time > a.maxTime) return false;
     if (a.vegetarian && !isVegetarian(recipe)) return false;
     if (a.vegan && !isVegan(recipe)) return false;
@@ -311,13 +319,13 @@ function filterPool(a) {
 }
 
 function scorePool(pool, a, have) {
-  const docByRecipe = new Map(DOCS.map((doc) => [doc.recipe.id, doc]));
+  const docByRecipe = new Map(corpus.docs.map((doc) => [doc.recipe.id, doc]));
   return pool.map((recipe) => {
     const doc = docByRecipe.get(recipe.id);
     let text = 0;
     for (const term of a.tokens) {
       const weight = doc.weights.get(term);
-      if (weight) text += weight * idf(term);
+      if (weight) text += weight * corpus.idf(term);
     }
     let ingBoost = 0;
     for (const id of a.found) {
@@ -354,7 +362,7 @@ function suggestionOf(scored) {
 }
 
 function readySummary(have) {
-  const ready = RECIPES.filter((recipe) =>
+  const ready = corpus.recipes.filter((recipe) =>
     recipe.ingredients.every((id) => have.has(id))
   ).sort((a, b) => a.time - b.time);
   if (ready.length === 0) return null;
@@ -375,7 +383,7 @@ function swapAnswer(q, have) {
   const id = q.found[0];
   const name = ingredientName(id);
   const swappable = Object.keys(SUBSTITUTES).includes(id);
-  const users = RECIPES.filter((recipe) => recipe.ingredients.includes(id))
+  const users = corpus.recipes.filter((recipe) => recipe.ingredients.includes(id))
     .map((recipe) => {
       const missing = recipe.ingredients.filter((item) => !have.has(item));
       return {
@@ -388,7 +396,7 @@ function swapAnswer(q, have) {
     .sort(
       (a, b) =>
         a.missing.length - b.missing.length ||
-        ORDER.get(a.recipe.id) - ORDER.get(b.recipe.id)
+        corpus.order.get(a.recipe.id) - corpus.order.get(b.recipe.id)
     );
 
   const paragraphs = [
@@ -473,7 +481,7 @@ export function askNib(query, have) {
       y.score - x.score ||
       y.ingBoost - x.ingBoost ||
       x.recipe.time - y.recipe.time ||
-      ORDER.get(x.recipe.id) - ORDER.get(y.recipe.id)
+      corpus.order.get(x.recipe.id) - corpus.order.get(y.recipe.id)
   );
   const bestText = Math.max(...scored.map((item) => item.text));
   const meaningful = a.found.length > 0 || bestText > 0.8;
@@ -486,7 +494,7 @@ export function askNib(query, have) {
         .sort(
           (x, y) =>
             x.recipe.time - y.recipe.time ||
-            ORDER.get(x.recipe.id) - ORDER.get(y.recipe.id)
+            corpus.order.get(x.recipe.id) - corpus.order.get(y.recipe.id)
         )
         .slice(0, 3);
       return {
@@ -505,7 +513,7 @@ export function askNib(query, have) {
         (x, y) =>
           x.missing.length - y.missing.length ||
           y.score - x.score ||
-          ORDER.get(x.recipe.id) - ORDER.get(y.recipe.id)
+          corpus.order.get(x.recipe.id) - corpus.order.get(y.recipe.id)
       );
     const picked = [...ready.slice(0, 3)];
     for (const item of near) {

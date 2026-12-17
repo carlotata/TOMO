@@ -9,18 +9,23 @@ import {
   unloadEngine,
 } from './localModel.js';
 
-const PRIMARY =
-  'inline-flex min-h-10 items-center justify-center rounded-lg bg-ink px-3 text-sm font-semibold text-cream transition-colors hover:bg-ink-deep disabled:cursor-not-allowed disabled:opacity-50';
-const SECONDARY =
-  'inline-flex min-h-10 items-center justify-center rounded-lg border border-line-strong bg-paper px-3 text-sm font-semibold text-ink transition-colors hover:border-ink';
+const PRIMARY = 'ui-btn-primary';
+const SECONDARY = 'ui-btn-secondary';
 
-// Answer settings inside Ask Nib: online mode, on-device model and chat history.
+// Answer settings inside Ask Nib: chat mode, on-device model and clearing chat.
 // The model never downloads until the cook presses the download button.
-export default function AiSettings({ prefs, onPrefsChange, online, onClearChat }) {
+export default function AiSettings({
+  prefs,
+  onPrefsChange,
+  online,
+  isNative,
+  onClearChat,
+}) {
   const [phase, setPhase] = useState('checking');
   const [model, setModel] = useState(null);
   const [cached, setCached] = useState(false);
   const [progress, setProgress] = useState({ value: 0, text: '' });
+  const [errorText, setErrorText] = useState('');
 
   useEffect(() => {
     let alive = true;
@@ -38,7 +43,6 @@ export default function AiSettings({ prefs, onPrefsChange, online, onClearChat }
       setCached(isCached);
       setPhase('idle');
       if (prefs.aiEnabled && !isCached) {
-        // The browser cleared the saved files. Ask for a download again.
         onPrefsChange({ ...prefs, aiEnabled: false });
       }
     })();
@@ -50,58 +54,98 @@ export default function AiSettings({ prefs, onPrefsChange, online, onClearChat }
   const download = async () => {
     if (!model) return;
     setPhase('downloading');
-    setProgress({ value: 0, text: '' });
-    onModelProgress((report) => setProgress(report));
+    setProgress({ value: 0, text: 'Starting…' });
+    setErrorText('');
+    onModelProgress((report) =>
+      setProgress({ value: report.progress || 0, text: report.text || '' })
+    );
     try {
       await ensureEngine(model);
       setCached(true);
       setPhase('idle');
-      onPrefsChange({ ...prefs, aiEnabled: true });
-    } catch {
+      onPrefsChange({ ...prefs, aiEnabled: true, chatEngine: 'local' });
+    } catch (error) {
+      setErrorText(String(error?.message || ''));
       setPhase('error');
     }
   };
 
-  const turnOn = () => onPrefsChange({ ...prefs, aiEnabled: true });
+  const turnOn = () => onPrefsChange({ ...prefs, aiEnabled: true, chatEngine: 'local' });
 
   const turnOff = () => {
     unloadEngine();
-    onPrefsChange({ ...prefs, aiEnabled: false });
+    onPrefsChange({ ...prefs, aiEnabled: false, chatEngine: 'online' });
   };
 
   const remove = async () => {
     await deleteLocalModel();
     setCached(false);
     setPhase('idle');
-    onPrefsChange({ ...prefs, aiEnabled: false });
+    onPrefsChange({ ...prefs, aiEnabled: false, chatEngine: 'online' });
   };
 
+  const chatMode = prefs.chatEngine || (isNative ? 'local' : 'online');
   const aiOn = prefs.aiEnabled && cached;
   const pct = Math.round(Math.min(1, Math.max(0, progress.value || 0)) * 100);
   const modeText =
-    !online || prefs.forceOffline
+    chatMode === 'local'
       ? aiOn
-        ? `Now: ${model.label} on this device, with plain answers as fallback.`
-        : 'Now: plain recipe answers on this device.'
-      : 'Now: Gemini 3.5 Flash-Lite (online). Offline, Nib uses the on-device model or plain answers.';
+        ? 'Now: Tomo Model on this device, with Tomo recipes as fallback.'
+        : 'Now: Tomo recipes on this device.'
+      : online
+        ? 'Now: Tomo Cloud online. Offline, Nib uses the Tomo Model or Tomo recipes.'
+        : 'Now: offline. Tomo recipes on this device.';
 
   return (
     <div className="space-y-4 text-ink">
       <div>
-        <h3 className="font-display text-status font-bold uppercase tracking-[0.015em] text-ink">
-          Answer settings
-        </h3>
+        <h3 className="ui-title-sm">Answer settings</h3>
         <p className="mt-1 text-sm text-ink-soft text-pretty">
-          Recipe cards always come from the 40 local recipes. The wording can
-          come from Gemini when online, or a small model on this device.
+          Recipe cards always come from the Tomo recipes. The wording can come
+          from Tomo Cloud when online, or a small Tomo Model on this device.
         </p>
       </div>
+
+      {!isNative && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+          <div className="min-w-0">
+            <p className="text-body font-semibold text-ink">Chat mode</p>
+            <p className="mt-0.5 text-sm text-ink-mute text-pretty">
+              Choose Tomo Cloud (online) or the Tomo Model (on this device).
+            </p>
+          </div>
+          <div className="inline-flex gap-1 rounded-lg border border-line-strong bg-paper p-1">
+            <button
+              type="button"
+              onClick={() => onPrefsChange({ ...prefs, chatEngine: 'online' })}
+              className={
+                chatMode === 'online'
+                  ? 'rounded-md bg-ink px-3 py-1.5 text-sm font-semibold text-cream'
+                  : 'rounded-md px-3 py-1.5 text-sm font-semibold text-ink'
+              }
+            >
+              Online
+            </button>
+            <button
+              type="button"
+              onClick={() => onPrefsChange({ ...prefs, chatEngine: 'local' })}
+              className={
+                chatMode === 'local'
+                  ? 'rounded-md bg-ink px-3 py-1.5 text-sm font-semibold text-cream'
+                  : 'rounded-md px-3 py-1.5 text-sm font-semibold text-ink'
+              }
+            >
+              On-device
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
         <div className="min-w-0">
           <p className="text-body font-semibold text-ink">Stay offline only</p>
           <p className="mt-0.5 text-sm text-ink-mute text-pretty">
-            Skip Gemini even when the internet is on.
+            Skip Tomo Cloud even when the internet is on.
           </p>
         </div>
         <button
@@ -111,7 +155,7 @@ export default function AiSettings({ prefs, onPrefsChange, online, onClearChat }
           onClick={() =>
             onPrefsChange({ ...prefs, forceOffline: !prefs.forceOffline })
           }
-          className="inline-flex min-h-9 flex-none items-center gap-2 rounded-md border border-line-strong bg-paper px-2.5 text-sm font-semibold text-ink transition-colors hover:border-ink"
+          className="inline-flex min-h-10 flex-none items-center gap-2 rounded-md border border-line-strong bg-paper px-3 text-sm font-semibold text-ink transition-colors hover:border-ink"
         >
           <span
             className={`inline-block size-3 rounded-xs border-2 ${
@@ -127,7 +171,7 @@ export default function AiSettings({ prefs, onPrefsChange, online, onClearChat }
 
       <div className="border-t border-line pt-3">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <p className="text-body font-semibold text-ink">On-device AI</p>
+          <p className="text-body font-semibold text-ink">Tomo Model</p>
           <span
             className={`text-label font-bold uppercase tracking-[0.07em] ${
               aiOn ? 'text-basil' : 'text-ink-mute'
@@ -143,9 +187,9 @@ export default function AiSettings({ prefs, onPrefsChange, online, onClearChat }
 
         {phase === 'unsupported' && (
           <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-            This browser cannot run the on-device model. It needs WebGPU (Safari
-            26 or iOS 26+, or Chrome 121+ on Android 12+). Nib still works
-            offline with the plain recipe answers.
+            This browser cannot run the Tomo Model. It needs WebGPU (Safari 26
+            or iOS 26+, or Chrome 121+ on Android 12+). Nib still works offline
+            with the Tomo recipes.
           </p>
         )}
 
@@ -159,13 +203,17 @@ export default function AiSettings({ prefs, onPrefsChange, online, onClearChat }
               className="mt-1.5 h-2 overflow-hidden rounded-xs bg-line"
               aria-hidden="true"
             >
-              <span
-                className="block h-full rounded-xs bg-basil transition-[width] duration-300"
-                style={{ width: `${pct}%` }}
-              />
+              <div
+                className="h-full rounded-xs bg-basil transition-[width] duration-300"
+                style={{ width: pct > 0 ? `${pct}%` : '100%' }}
+              >
+                {pct === 0 && (
+                  <div className="h-full w-full animate-progress-stripe bg-[linear-gradient(90deg,transparent_0%,rgba(255,255,255,0.4)_50%,transparent_100%)] bg-[length:200%_100%]" />
+                )}
+              </div>
             </div>
             <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-              Keep this tab open. The files are saved for offline use.
+              {progress.text || 'Keep this tab open. The files are saved for offline use.'}
             </p>
           </div>
         )}
@@ -173,9 +221,9 @@ export default function AiSettings({ prefs, onPrefsChange, online, onClearChat }
         {phase === 'error' && (
           <div className="mt-2" role="alert">
             <p className="text-sm text-tomato-deep text-pretty">
-              The model could not start on this device. Nib will use the plain
-              recipe answers.
-              {online ? '' : ' Connect to the internet and try again.'}
+              The model could not start on this device. Nib will use the Tomo
+              recipes. {online ? '' : ' Connect to the internet and try again.'}
+              {errorText ? ` (${errorText.slice(0, 80)})` : ''}
             </p>
             <button
               type="button"
@@ -224,13 +272,13 @@ export default function AiSettings({ prefs, onPrefsChange, online, onClearChat }
                 </button>
                 {!online && (
                   <p className="text-sm text-ink-mute text-pretty">
-                    Connect to the internet for the first download. After that
-                    it works offline.
+                    Connect to the internet for the first download. After that it
+                    works offline.
                   </p>
                 )}
                 <p className="text-sm text-ink-mute text-pretty">
-                  A small model for short answers. It can be wrong, so the
-                  plain answer stays one tap away.
+                  A small model for short answers. It can be wrong, so the plain
+                  answer stays one tap away.
                 </p>
               </>
             )}
@@ -243,10 +291,13 @@ export default function AiSettings({ prefs, onPrefsChange, online, onClearChat }
         <button
           type="button"
           onClick={onClearChat}
-          className="mt-2 text-meta font-semibold text-tomato-deep underline underline-offset-[3px] transition-colors hover:text-ink"
+          className="ui-link mt-2"
         >
           Clear chat history
         </button>
+        <p className="mt-3 text-label text-ink-mute">
+          TOMO — Today's Original Meal Options
+        </p>
       </div>
     </div>
   );

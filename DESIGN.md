@@ -178,6 +178,10 @@ components:
 
 # Design System: Tomo
 
+## Component rules
+
+Shared classes in `src/index.css` (`ui-page`, `ui-panel`, `ui-heading`, `ui-title`, `ui-label`, `ui-btn-primary`, `ui-btn-secondary`, `ui-btn-cream`, `ui-btn-cream-outline`, `ui-icon-btn`, `ui-input`, `ui-avatar`, `ui-chip`, `ui-link`) set one padding, type and colour rule per element type. Use them before adding one-off utility strings. Page gutters are 16px on phones and 24px from `sm`; panels use 16px / 20px padding; section blocks use a 24px / 32px vertical gap.
+
 ## Overview
 
 **Creative North Star: "The Pantry Label Index"**
@@ -229,7 +233,10 @@ Committed tomato-red shell over a white working ground, with basil green for pro
 **Body Font:** Schibsted Grotesk (400–700), self-hosted WOFF2 in `src/assets/fonts`.
 
 Type ramp in use: 11, 12, 13, 14, 15, 19, 24, 26, 30, 34, 38, 42 px (Tailwind
-`--text-label` … `--text-hero` tokens).
+`--text-label` … `--text-hero` tokens). Display titles use leading 1.05–1.08
+and tracking 0.02em so letter shapes are not clipped. Labels use tracking
+0.08em. Body copy uses line-height 1.5 and `text-pretty`; headings use
+`text-balance`.
 
 ### Hierarchy
 - **Display** (800, 42px desktop / 34px phone, line-height 0.92, tracking 0.015em, uppercase): wordmark, drawer title.
@@ -268,7 +275,9 @@ monograms and chat bubbles; 14px on the kitchen panel and mascot portrait;
 
 ## Components
 
-- **Masthead:** tomato field; Nib sprite in a cream tile beside the uppercase wordmark; status line in cream; cream "Ask Nib" button on desktop.
+- **Masthead:** sticky tomato field. Row one: Nib sprite in a cream tile, "Tomo" wordmark and the short tagline, with the offline check button (icon only on phones) and the desktop "Ask Nib" button. Row two: a three-column stats strip for In kitchen, Ready now and One or two short, in cream with display figures.
+- **Chat header:** Nib avatar, "Ask Nib" title and "Works offline" status, then three square icon buttons: Chat history, Answer settings and Close. Settings and history open in their own sheets, never inline in the message list.
+- **Chat history sheet:** a "New chat" button and saved local conversations (title, date, open marker). Each conversation stores its own messages in IndexedDB (`threads` store); cloud backup keeps `thread_id` per row.
 - **Chips (ingredient toggles):** 40px on phones, 36px from sm; 1px border, white ground; hover border ink; pressed is basil with paper text and a drawn check icon.
 - **Search field:** 42px tall, 1px border, white ground; focus shows an ink border and 1px ring; placeholder #56625a on white.
 - **Filter tabs:** segmented control on the sage panel; selected tab is ink ground with cream text; counts in tabular numerals.
@@ -281,7 +290,7 @@ monograms and chat bubbles; 14px on the kitchen panel and mascot portrait;
 - **Offline check dialog:** masthead "Offline check" button (outlined cream) opens a sheet with four status rows (installed app, saved for offline, Nib and recipes, connection), a verdict block (basil tint when ready, sage panel otherwise), a "Run check again" button, and install steps for Android (Chrome) and iPhone and iPad (Safari).
 - **Loading state:** full-screen boot splash with animated Nib sprite, wordmark, and six tally blocks filling in sequence while fonts load.
 - **Bottom navigation (phones):** three 56px buttons, active item in tomato, `aria-current="page"`.
-- **Icons:** one inline SVG set (`src/lib/icons.jsx`), 20px grid, 1.8 stroke. The mascot is a pixel-grid SVG (`src/lib/Nib.jsx`) plus one generated portrait (`public/nib.png`).
+- **Icons:** one inline SVG set (`src/lib/icons.jsx`), 20px grid, 1.8 stroke. The mascot is a pixel-grid SVG (`src/lib/Nib.jsx`) plus one transparent RGBA PNG export of the same grid (`public/nib.png`, built by `scripts/make-icons.mjs`).
 
 ## Motion
 

@@ -140,13 +140,10 @@ export default function OfflineDialog({ have, closeRef, onClose }) {
         onClick={(event) => event.stopPropagation()}
       >
         <header className="flex items-center gap-3 border-b border-line bg-panel px-4 py-3 sm:px-5">
-          <span className="grid size-10 flex-none place-items-center rounded-lg border border-line bg-cream">
+          <span className="ui-avatar size-10">
             <Nib size={32} />
           </span>
-          <h2
-            id="offline-title"
-            className="min-w-0 flex-1 font-display text-title font-bold uppercase leading-none tracking-[0.015em] text-ink"
-          >
+          <h2 id="offline-title" className="ui-title min-w-0 flex-1">
             Offline check
           </h2>
           <button
@@ -154,7 +151,7 @@ export default function OfflineDialog({ have, closeRef, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close offline check"
-            className="grid size-10 flex-none place-items-center rounded-lg border border-ink/25 bg-paper text-ink transition-colors hover:border-ink hover:bg-ink hover:text-cream"
+            className="ui-icon-btn"
           >
             <IconClose width={18} height={18} />
           </button>
@@ -227,7 +224,7 @@ export default function OfflineDialog({ have, closeRef, onClose }) {
                 type="button"
                 onClick={run}
                 disabled={checking}
-                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-ink px-3.5 py-2 text-sm font-semibold text-cream transition-colors hover:bg-ink-deep disabled:cursor-not-allowed disabled:opacity-50"
+                className="ui-btn-primary mt-4"
               >
                 {checking ? 'Checking…' : 'Run check again'}
               </button>
@@ -242,10 +239,7 @@ export default function OfflineDialog({ have, closeRef, onClose }) {
           )}
 
           <section className="mt-6" aria-labelledby="install-title">
-            <h3
-              id="install-title"
-              className="font-display text-title font-bold uppercase tracking-[0.015em] text-ink"
-            >
+            <h3 id="install-title" className="ui-title">
               Install on a phone
             </h3>
             <p className="mt-1.5 text-sm text-ink-mute text-pretty">
@@ -317,9 +311,7 @@ function CheckRow({ ok, label, value, detail }) {
 function InstallSteps({ title, steps }) {
   return (
     <div>
-      <h4 className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
-        {title}
-      </h4>
+      <h4 className="ui-label">{title}</h4>
       <ol className="mt-1.5 list-none border-t border-line p-0">
         {steps.map((step, index) => (
           <li

@@ -8,8 +8,8 @@ behaviour.
 - Vite 6 builds a single-page React 19 app. `index.html` loads
   `src/main.jsx`.
 - `src/main.jsx` reads `window.location.pathname`:
-  - `/app` or `/app/...` renders `src/App.jsx` (the workspace).
-  - everything else renders `src/Landing.jsx`.
+  - `/landing` renders `src/Landing.jsx`.
+  - everything else renders `src/App.jsx` (the workspace).
 - Both pages use the same `index.html`. `vercel.json` rewrites `/app` and
   `/app/*` to `/index.html`.
 - Styling is Tailwind CSS 4 with tokens in `src/index.css` `@theme`. Fonts are

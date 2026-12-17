@@ -42,7 +42,7 @@ export default function Landing() {
   return (
     <div className="min-h-dvh bg-paper text-ink">
       <header className="bg-tomato text-cream">
-        <div className="mx-auto flex max-w-[1080px] flex-wrap items-end justify-between gap-x-6 gap-y-4 px-4 pb-6 pt-4 sm:px-6 sm:pb-8 sm:pt-5">
+        <div className="ui-page flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pb-5 pt-4 sm:pb-6 sm:pt-5">
           <div className="flex min-w-0 items-start gap-3">
             <span className="mt-0.5 grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-11">
               <Nib size={34} title="Nib, the Tomo kitchen sprite" />
@@ -51,6 +51,9 @@ export default function Landing() {
               <p className="font-display text-hero-sm font-extrabold uppercase tracking-[0.015em] text-cream sm:text-hero">
                 Tomo
               </p>
+              <p className="mt-1 text-sm font-semibold uppercase tracking-[0.08em] text-cream-soft">
+                Today's Original Meal Options
+              </p>
               <p className="mt-1 max-w-[40ch] text-sm leading-snug text-cream-soft text-pretty sm:text-body">
                 Cook from what you have.
               </p>
@@ -58,7 +61,7 @@ export default function Landing() {
           </div>
           <a
             href="/app"
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-cream px-3.5 py-2 text-sm font-semibold text-tomato-deep transition-colors hover:bg-cream-soft"
+            className="ui-btn-cream"
           >
             Launch the app
             <IconArrow width={16} height={16} />
@@ -66,11 +69,14 @@ export default function Landing() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1080px] px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
+      <main className="ui-page pb-16 pt-6 sm:pt-8">
         <section className="max-w-[58ch]">
           <h1 className="font-display text-hero-sm font-extrabold uppercase tracking-[0.012em] text-ink text-balance sm:text-hero">
-            What can you cook right now?
+            Cook from what you have
           </h1>
+          <p className="mt-2 text-sm font-semibold uppercase tracking-[0.08em] text-ink-mute">
+            Today's Original Meal Options
+          </p>
           <p className="mt-3 max-w-[52ch] text-body leading-relaxed text-ink-soft text-pretty">
             Tick what is in your kitchen. Tomo sorts forty simple recipes by
             what you can make now, names what is missing, and lets you ask Nib
@@ -79,7 +85,7 @@ export default function Landing() {
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <a
               href="/app"
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-cream transition-colors hover:bg-ink-deep"
+              className="ui-btn-primary min-h-11 px-4"
             >
               Launch Tomo
               <IconArrow width={16} height={16} />
@@ -90,11 +96,8 @@ export default function Landing() {
           </div>
         </section>
 
-        <section aria-labelledby="features-title" className="mt-10 sm:mt-12">
-          <h2
-            id="features-title"
-            className="font-display text-title font-bold uppercase tracking-[0.015em] text-ink text-balance sm:text-heading"
-          >
+        <section aria-labelledby="features-title" className="mt-8 sm:mt-10">
+          <h2 id="features-title" className="ui-heading">
             Three steps to dinner
           </h2>
           <ol className="mt-3 list-none border-t-2 border-ink p-0">
@@ -129,19 +132,26 @@ export default function Landing() {
 
         <section
           aria-labelledby="install-title"
-          className="mt-10 rounded-2xl border border-line bg-panel p-4 sm:p-6"
+          className="ui-panel mt-8 sm:mt-10"
         >
-          <h2
-            id="install-title"
-            className="font-display text-title font-bold uppercase tracking-[0.015em] text-ink text-balance sm:text-heading"
-          >
+          <h2 id="install-title" className="ui-heading">
             Put Tomo on your home screen
           </h2>
           <p className="mt-1.5 max-w-[56ch] text-sm text-ink-mute text-pretty">
             Open Tomo online once, then add it to your home screen. It opens
             like an app and keeps working without internet.
           </p>
-          <div className="mt-4 grid gap-5 sm:grid-cols-2 sm:gap-7">
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <a href="/tomo.apk" download className="ui-btn-primary">
+              Download Android APK
+              <IconArrow width={16} height={16} />
+            </a>
+            <span className="text-meta text-ink-mute">
+              Direct install for Android. Allow installs from your browser when
+              asked.
+            </span>
+          </div>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 sm:gap-7">
             <InstallList title="Android (Chrome)" steps={ANDROID} />
             <InstallList title="iPhone and iPad (Safari)" steps={IOS} />
           </div>
@@ -149,12 +159,9 @@ export default function Landing() {
       </main>
 
       <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-[1080px] flex-wrap items-center justify-between gap-3 px-4 py-5 text-meta text-ink-mute sm:px-6">
-          <p>Tomo — cook from what you have.</p>
-          <a
-            href="/app"
-            className="font-semibold text-tomato-deep underline underline-offset-[3px] transition-colors hover:text-ink"
-          >
+        <div className="ui-page flex flex-wrap items-center justify-between gap-3 py-5 text-meta text-ink-mute">
+          <p>TOMO — Today's Original Meal Options · cook from what you have.</p>
+          <a href="/app" className="ui-link">
             Open the app
           </a>
         </div>
@@ -166,9 +173,7 @@ export default function Landing() {
 function InstallList({ title, steps }) {
   return (
     <div>
-      <h3 className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
-        {title}
-      </h3>
+      <h3 className="ui-label">{title}</h3>
       <ol className="mt-1.5 list-none border-t border-line p-0">
         {steps.map((step, index) => (
           <li

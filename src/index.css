@@ -235,6 +235,85 @@
   }
 }
 
+/* Shared UI recipe: one spacing, type and colour rule per component type. */
+@layer components {
+  .ui-page {
+    @apply mx-auto w-full max-w-[1240px] px-4 sm:px-6;
+  }
+
+  .ui-panel {
+    @apply rounded-2xl border border-line bg-panel p-4 sm:p-5;
+  }
+
+  .ui-heading {
+    @apply font-display text-title font-bold uppercase leading-[1.05] tracking-[0.02em] text-ink text-balance sm:text-heading;
+  }
+
+  .ui-title {
+    @apply font-display text-title font-bold uppercase leading-[1.05] tracking-[0.02em] text-ink;
+  }
+
+  .ui-title-sm {
+    @apply font-display text-status font-bold uppercase leading-[1.08] tracking-[0.02em] text-ink;
+  }
+
+  .ui-title-lg {
+    @apply font-display text-hero-sm font-extrabold uppercase leading-[0.98] tracking-[0.015em] text-ink text-balance sm:text-hero;
+  }
+
+  .ui-label {
+    @apply text-label font-bold uppercase tracking-[0.08em] text-ink-mute;
+  }
+
+  .ui-meta {
+    @apply text-meta font-medium text-ink-mute;
+  }
+
+  .ui-body {
+    @apply text-body leading-normal text-ink-soft text-pretty;
+  }
+
+  .ui-btn {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .ui-btn-primary {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-ink px-3.5 py-2 text-sm font-semibold text-cream transition-colors hover:bg-ink-deep disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .ui-btn-secondary {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line-strong bg-paper px-3.5 py-2 text-sm font-semibold text-ink transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .ui-btn-cream {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-cream px-3.5 py-2 text-sm font-semibold text-tomato-deep transition-colors hover:bg-cream-soft;
+  }
+
+  .ui-btn-cream-outline {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-cream/60 px-3.5 py-2 text-sm font-semibold text-cream transition-colors hover:border-cream hover:bg-cream hover:text-tomato-deep;
+  }
+
+  .ui-icon-btn {
+    @apply grid size-10 flex-none place-items-center rounded-lg border border-line-strong bg-paper text-ink transition-colors hover:border-ink hover:bg-ink hover:text-cream;
+  }
+
+  .ui-input {
+    @apply h-11 w-full rounded-lg border border-line-strong bg-paper px-3 text-body text-ink outline-none placeholder:text-ink-place focus:border-ink focus:ring-1 focus:ring-ink;
+  }
+
+  .ui-link {
+    @apply text-meta font-semibold text-tomato-deep underline underline-offset-[3px] transition-colors hover:text-ink;
+  }
+
+  .ui-avatar {
+    @apply grid flex-none place-items-center rounded-lg border border-line bg-cream;
+  }
+
+  .ui-chip {
+    @apply inline-flex min-h-10 items-center gap-1.5 rounded-md border border-line-strong bg-paper px-2.5 py-1.5 text-sm font-medium leading-tight text-ink transition-colors hover:border-ink aria-pressed:border-basil aria-pressed:bg-basil aria-pressed:text-paper hover:aria-pressed:border-basil-deep hover:aria-pressed:bg-basil-deep sm:min-h-9;
+  }
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -312,6 +391,14 @@
   .splash-block {
     animation: splash-block 1.2s ease-in-out infinite;
   }
+
+  .animate-skeleton {
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+
+  .animate-progress-stripe {
+    animation: progress-stripe 1.6s linear infinite;
+  }
 }
 
 @keyframes nib-bob {
@@ -354,5 +441,24 @@
   40%,
   60% {
     background-color: var(--color-basil);
+  }
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes progress-stripe {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
   }
 }

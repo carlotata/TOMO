@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { RECIPES } from './data/recipes.js';
 import { GROUPS, INGREDIENT_MAP } from './lib/ingredients.js';
 import { rankRecipes, scoreRecipes } from './lib/match.js';
-import { askNib } from './lib/rag.js';
-import { buildPrompt, forStorage, splitAnswer, SYSTEM_PROMPT } from './lib/ai.js';
+import { normalizeLearnedList } from './lib/learn.js';
+import { isNativeApp } from './lib/platform.js';
+import { askNib, setLearnedRecipes } from './lib/rag.js';
+import { buildPrompt, extractLearned, forStorage, splitAnswer, SYSTEM_PROMPT } from './lib/ai.js';
 import { generateOnline } from './lib/gemini.js';
 import {
   checkWebGpu,
@@ -17,9 +19,11 @@ import {
   ensureDeviceId,
   getSetting,
   getUnsyncedMessages,
+  loadLearnedRecipes,
   loadMessages,
   markSynced,
   newId,
+  saveLearnedRecipe,
   saveMessage,
   setSetting,
 } from './lib/db.js';
@@ -30,13 +34,34 @@ import {
   syncConfigured,
 } from './lib/sync.js';
 import OfflineDialog from './lib/OfflineCheck.jsx';
-import ChatPanel from './lib/ChatPanel.jsx';
+const ChatPanel = lazy(() => import('./lib/ChatPanel.jsx'));
+function ChatSkeleton() {
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-scrim animate-scrim-in">
+      <div className="flex h-full w-full flex-col bg-paper shadow-drawer animate-drawer-in sm:w-[430px]">
+        <div className="h-16 border-b border-line bg-panel" />
+        <div className="flex-1 space-y-3 px-4 py-4">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex gap-2.5">
+              <div className="size-8 animate-skeleton rounded-md bg-line" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3 w-3/4 animate-skeleton rounded-sm bg-line" />
+                <div className="h-3 w-1/2 animate-skeleton rounded-sm bg-line" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 import Nib from './lib/Nib.jsx';
 import {
   IconArrow,
   IconChat,
   IconCheck,
   IconCheckCircle,
+  IconChevron,
   IconClock,
   IconClose,
   IconKitchen,
@@ -86,16 +111,30 @@ function ingredientName(id) {
   return INGREDIENT_MAP[id]?.name || id;
 }
 
+function newThread(id = newId()) {
+  const now = new Date().toISOString();
+  return { id, title: 'New chat', createdAt: now, updatedAt: now };
+}
+
+function titleFrom(text) {
+  const clean = String(text).replace(/\s+/g, ' ').trim();
+  return clean.length > 40 ? `${clean.slice(0, 39)}…` : clean || 'New chat';
+}
+
 export default function App() {
   const [booting, setBooting] = useState(true);
   const [have, setHave] = useState(loadPantry);
   const [query, setQuery] = useState('');
+  const [groupOpen, setGroupOpen] = useState({});
   const [tab, setTab] = useState('all');
   const [activeId, setActiveId] = useState(null);
   const [mobileTab, setMobileTab] = useState('kitchen');
   const [chatOpen, setChatOpen] = useState(false);
   const [offlineOpen, setOfflineOpen] = useState(false);
   const [messages, setMessages] = useState([]);
+  const [learned, setLearned] = useState([]);
+  const isNative = isNativeApp();
+  const threadId = 'main';
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [generating, setGenerating] = useState(null);
@@ -116,6 +155,7 @@ export default function App() {
   const busyRef = useRef(false);
   const syncingRef = useRef(false);
   const syncTimerRef = useRef(null);
+  const threadIdRef = useRef('main');
 
   useEffect(() => {
     haveRef.current = have;
@@ -147,17 +187,21 @@ export default function App() {
     }
   }, [have]);
 
-  // Load saved chat and settings from IndexedDB.
+  // Load saved chat and settings from IndexedDB. One local chat: no accounts,
+  // no chat history. Clearing removes every saved message.
   useEffect(() => {
     let alive = true;
     (async () => {
       const [storedMessages, storedPrefs] = await Promise.all([
-        loadMessages(),
+        loadMessages('main'),
         getSetting('prefs', DEFAULT_PREFS),
       ]);
       await ensureDeviceId();
       if (!alive) return;
       setMessages(storedMessages.map((item) => ({ ...item, streaming: false })));
+      const storedLearned = await loadLearnedRecipes();
+      setLearned(storedLearned);
+      setLearnedRecipes(storedLearned);
       const nextPrefs = { ...DEFAULT_PREFS, ...storedPrefs };
       prefsRef.current = nextPrefs;
       setPrefs(nextPrefs);
@@ -191,7 +235,8 @@ export default function App() {
     return () => window.clearTimeout(syncTimerRef.current);
   }, [have, prefs]);
 
-  const active = RECIPES.find((recipe) => recipe.id === activeId) || null;
+  const allRecipes = useMemo(() => [...RECIPES, ...learned], [learned]);
+  const active = allRecipes.find((recipe) => recipe.id === activeId) || null;
 
   useEffect(() => {
     if (!active && !chatOpen && !offlineOpen) return undefined;
@@ -259,7 +304,7 @@ export default function App() {
 
   const hasAnything = have.size > 0;
 
-  const scored = useMemo(() => scoreRecipes(RECIPES, have), [have]);
+  const scored = useMemo(() => scoreRecipes(allRecipes, have), [have, allRecipes]);
   const ranked = useMemo(
     () => rankRecipes(scored, hasAnything),
     [scored, hasAnything]
@@ -287,6 +332,7 @@ export default function App() {
     const q = query.trim().toLowerCase();
     return GROUPS.map((group) => ({
       ...group,
+      pickedCount: group.items.filter((item) => have.has(item.id)).length,
       items: group.items.filter(
         (item) =>
           !q ||
@@ -294,7 +340,20 @@ export default function App() {
           item.id.includes(q)
       ),
     })).filter((group) => group.items.length > 0);
-  }, [query]);
+  }, [query, have]);
+
+  const searching = query.trim().length > 0;
+
+  const isGroupOpen = (group, index) => {
+    if (searching) return true;
+    if (groupOpen[group.id] !== undefined) return groupOpen[group.id];
+    if (!hasAnything) return index === 0;
+    return group.pickedCount > 0;
+  };
+
+  const toggleGroup = (id, open) => {
+    setGroupOpen((prev) => ({ ...prev, [id]: !open }));
+  };
 
   const resultsSummary = !hasAnything
     ? 'Tick what is in your kitchen. Recipes re-sort by fewest missing items.'
@@ -333,9 +392,14 @@ export default function App() {
       }
       const clearedAt = await getSetting('clearedAt', null);
       const remote = await pullMessages(deviceId, clearedAt);
-      const local = await loadMessages();
+      const activeId = threadIdRef.current;
+      const local = await loadMessages(activeId);
       const known = new Set(local.map((message) => message.id));
-      const fresh = remote.filter((message) => !known.has(message.id));
+      const fresh = remote.filter(
+        (message) =>
+          !known.has(message.id) &&
+          (message.threadId || 'main') === activeId
+      );
       if (fresh.length > 0) {
         for (const message of fresh) await saveMessage(message);
         setMessages((prev) => {
@@ -381,26 +445,76 @@ export default function App() {
     if (!text || busyRef.current) return;
     busyRef.current = true;
     const haveNow = haveRef.current;
+    const activeThread = threadIdRef.current;
+    const now = new Date().toISOString();
     const userMessage = {
       id: newId(),
       role: 'user',
+      threadId: activeThread,
       text,
-      createdAt: new Date().toISOString(),
+      createdAt: now,
       synced: false,
     };
     setMessages((prev) => [...prev, userMessage]);
     saveMessage(userMessage);
     setInput('');
 
+    const current = threadsRef.current.find(
+      (thread) => thread.id === activeThread
+    );
+    const nextTitle =
+      current && current.title && current.title !== 'New chat'
+        ? current.title
+        : titleFrom(text);
+    const updatedThread = {
+      ...(current || newThread(activeThread)),
+      id: activeThread,
+      title: nextTitle,
+      updatedAt: now,
+    };
+    const nextThreads = [
+      updatedThread,
+      ...threadsRef.current.filter((thread) => thread.id !== activeThread),
+    ];
+    threadsRef.current = nextThreads;
+    setThreads(nextThreads);
+    saveThread(updatedThread);
+
     const rag = askNib(text, haveNow);
     const plain = rag.paragraphs;
     const suggestions = rag.suggestions;
 
+    const learnFromRaw = async (raw) => {
+      if (!prefsRef.current.learnRecipes) return [];
+      const parsed = extractLearned(raw);
+      const recipes = normalizeLearnedList(parsed);
+      const saved = [];
+      for (const recipe of recipes) {
+        await saveLearnedRecipe(recipe);
+        saved.push(recipe);
+      }
+      if (saved.length > 0) {
+        setLearned((prev) => {
+          const next = [...saved, ...prev];
+          setLearnedRecipes(next);
+          return next;
+        });
+      }
+      return saved.map((recipe) => recipe.id);
+    };
+
+    const prefsNow = prefsRef.current;
+    const chatEngine = prefsNow.chatEngine || (isNative ? 'local' : 'online');
     const providers = [];
-    if (navigator.onLine && !prefsRef.current.forceOffline) {
+    if (
+      !isNative &&
+      chatEngine === 'online' &&
+      navigator.onLine &&
+      !prefsNow.forceOffline
+    ) {
       providers.push('gemini');
     }
-    if (prefsRef.current.aiEnabled) providers.push('local');
+    if (prefsNow.aiEnabled) providers.push('local');
 
     for (const provider of providers) {
       let model = null;
@@ -415,6 +529,7 @@ export default function App() {
       const placeholder = {
         id,
         role: 'assistant',
+        threadId: activeThread,
         paragraphs: [],
         plain,
         suggestions,
@@ -448,7 +563,12 @@ export default function App() {
         else await generateLocal({ ...options, model });
         const parts = splitAnswer(rawText);
         if (parts.length > 0) {
-          await finishAnswer({ ...placeholder, paragraphs: parts });
+          const learnedIds = await learnFromRaw(rawText);
+          await finishAnswer({
+            ...placeholder,
+            paragraphs: parts,
+            learned: learnedIds,
+          });
           setGenerating(null);
           abortRef.current = null;
           busyRef.current = false;
@@ -458,7 +578,12 @@ export default function App() {
       } catch {
         const parts = splitAnswer(rawText);
         if (controller.signal.aborted && parts.length > 0) {
-          await finishAnswer({ ...placeholder, paragraphs: parts });
+          const learnedIds = await learnFromRaw(rawText);
+          await finishAnswer({
+            ...placeholder,
+            paragraphs: parts,
+            learned: learnedIds,
+          });
           setGenerating(null);
           abortRef.current = null;
           busyRef.current = false;
@@ -484,6 +609,7 @@ export default function App() {
       const answer = {
         id: newId(),
         role: 'assistant',
+        threadId: activeThread,
         paragraphs: plain,
         plain,
         suggestions,
@@ -492,7 +618,9 @@ export default function App() {
         synced: false,
       };
       setThinking(false);
-      setMessages((prev) => [...prev, answer]);
+      if (threadIdRef.current === activeThread) {
+        setMessages((prev) => [...prev, answer]);
+      }
       await saveMessage(answer);
       busyRef.current = false;
       syncNow();
@@ -503,14 +631,19 @@ export default function App() {
     abortRef.current?.abort();
   };
 
-  const clearChat = async () => {
+  const resetBusy = () => {
     window.clearTimeout(timerRef.current);
     abortRef.current?.abort();
     setThinking(false);
     setGenerating(null);
     busyRef.current = false;
+  };
+
+  const clearChat = async () => {
+    resetBusy();
     await clearMessages();
     await setSetting('clearedAt', new Date().toISOString());
+    threadIdRef.current = 'main';
     setMessages([]);
   };
 
@@ -525,57 +658,24 @@ export default function App() {
         Skip to recipes
       </a>
 
-      <header className="bg-tomato text-cream">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-end justify-between gap-x-7 gap-y-3 px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="mt-0.5 grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-11">
-              <Nib size={34} title="Nib, the Tomo kitchen sprite" />
+      <header className="sticky top-0 z-20 bg-tomato text-cream">
+        <div className="ui-page flex items-center justify-between gap-3 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="grid size-9 flex-none place-items-center rounded-lg bg-cream">
+              <Nib size={30} title="Nib, the Tomo kitchen sprite" />
             </span>
             <div className="min-w-0">
-              <h1 className="font-display text-hero-sm font-extrabold uppercase tracking-[0.015em] text-cream sm:text-hero">
+              <h1 className="font-display text-title font-extrabold uppercase leading-none tracking-[0.02em] text-cream">
                 Tomo
               </h1>
-              <p className="mt-1.5 max-w-[48ch] text-sm leading-snug text-cream-soft text-pretty sm:text-body">
-                Cook from what you have. Forty simple recipes, sorted by what is
-                already in your kitchen.
+              <p className="mt-0.5 truncate text-label font-semibold text-cream-soft">
+                Cook from what you have
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <p
-              className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-meta font-medium tabular text-cream"
-              aria-live="polite"
-            >
-              {hasAnything ? (
-                <>
-                  <span>
-                    <strong className="font-display text-status font-extrabold tracking-[0.02em]">
-                      {have.size}
-                    </strong>{' '}
-                    in the kitchen
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    <strong className="font-display text-status font-extrabold tracking-[0.02em]">
-                      {counts.ready}
-                    </strong>{' '}
-                    ready now
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    <strong className="font-display text-status font-extrabold tracking-[0.02em]">
-                      {counts.almost}
-                    </strong>{' '}
-                    one or two short
-                  </span>
-                </>
-              ) : (
-                <span>Nothing picked yet</span>
-              )}
-            </p>
-
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-cream/50 px-2 py-1 text-tag font-semibold text-cream">
+          <div className="flex flex-none items-center gap-2">
+            <span className="hidden items-center gap-1.5 rounded-md border border-cream/40 px-2 py-1 text-label font-semibold text-cream sm:inline-flex">
               <span
                 className={`inline-block size-2 flex-none rounded-full ${
                   online ? 'bg-cream' : 'border border-cream bg-transparent'
@@ -588,51 +688,84 @@ export default function App() {
             <button
               type="button"
               onClick={() => setOfflineOpen(true)}
-              className="inline-flex items-center gap-2 rounded-lg border border-cream/60 px-3 py-2 text-sm font-semibold text-cream transition-colors hover:border-cream hover:bg-cream hover:text-tomato-deep"
+              aria-label="Offline check"
+              className="ui-btn-cream-outline px-2.5 sm:px-3.5"
             >
-              <IconCheckCircle width={16} height={16} />
-              Offline check
+              <IconCheckCircle width={18} height={18} />
+              <span className="hidden sm:inline">Offline check</span>
             </button>
 
             <button
               type="button"
               onClick={() => setChatOpen(true)}
-              className="hidden items-center gap-2 rounded-lg bg-cream px-3 py-2 text-sm font-semibold text-tomato-deep transition-colors hover:bg-cream-soft lg:inline-flex"
+              className="ui-btn-cream hidden lg:inline-flex"
             >
               <IconChat width={16} height={16} />
               Ask Nib
             </button>
           </div>
         </div>
+
+        <div className="border-t border-cream/20">
+          <div
+            className="ui-page grid grid-cols-3 divide-x divide-cream/20 py-2 text-center"
+            aria-live="polite"
+          >
+            <div className="flex flex-col gap-0.5 px-2">
+              <span className="font-display text-status font-extrabold tabular leading-none">
+                {have.size}
+              </span>
+              <span className="text-label font-bold uppercase tracking-[0.08em] text-cream-soft">
+                In kitchen
+              </span>
+            </div>
+            <div className="flex flex-col gap-0.5 px-2">
+              <span className="font-display text-status font-extrabold tabular leading-none">
+                {counts.ready}
+              </span>
+              <span className="text-label font-bold uppercase tracking-[0.08em] text-cream-soft">
+                Ready now
+              </span>
+            </div>
+            <div className="flex flex-col gap-0.5 px-2">
+              <span className="font-display text-status font-extrabold tabular leading-none">
+                {counts.almost}
+              </span>
+              <span className="text-label font-bold uppercase tracking-[0.08em] text-cream-soft">
+                One or two short
+              </span>
+            </div>
+          </div>
+        </div>
       </header>
 
-      <main className="mx-auto grid w-full max-w-[1240px] gap-7 px-4 pb-28 pt-5 sm:px-6 sm:pt-6 lg:grid-cols-[332px_minmax(0,1fr)] lg:items-start lg:gap-9 lg:pb-24 lg:pt-7">
+      <main className="ui-page grid gap-6 pb-28 pt-5 sm:pt-6 lg:grid-cols-[332px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pb-16 lg:pt-7">
         {/* ---------------- Kitchen checklist ---------------- */}
         <aside
-          className={`flex-col rounded-2xl border border-line bg-panel p-4 pb-3 lg:sticky lg:top-5 lg:flex lg:max-h-[calc(100vh-40px)] lg:p-[18px] lg:pb-3.5 ${
+          className={`ui-panel flex-col lg:sticky lg:top-5 lg:flex lg:max-h-[calc(100vh-40px)] ${
             mobileTab === 'kitchen' ? 'flex' : 'hidden'
           }`}
           aria-label="Your kitchen"
         >
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-display text-title font-bold uppercase tracking-[0.015em] text-ink text-balance sm:text-heading">
-              Your kitchen
-            </h2>
+            <h2 className="ui-heading">Your kitchen</h2>
             {hasAnything && (
               <button
                 type="button"
                 onClick={clearAll}
-                className="whitespace-nowrap py-0.5 text-meta font-semibold text-tomato-deep underline underline-offset-[3px] transition-colors hover:text-ink"
+                className="ui-link whitespace-nowrap"
               >
                 Clear all
               </button>
             )}
           </div>
           <p className="mt-1.5 text-sm text-ink-mute text-pretty sm:text-meta">
-            Tick everything you have at home.
+            {hasAnything
+              ? `${have.size} picked. Open a group to add or remove items.`
+              : 'Tick everything you have at home. Groups open as you pick.'}
           </p>
 
-          <label className="mb-1 mt-3.5 flex h-10.5 items-center gap-2 rounded-lg border border-line-strong bg-paper px-2.5 text-ink-mute focus-within:border-ink focus-within:ring-1 focus-within:ring-ink">
+          <label className="mt-4 flex h-11 items-center gap-2 rounded-lg border border-line-strong bg-paper px-3 text-ink-mute focus-within:border-ink focus-within:ring-1 focus-within:ring-ink">
             <IconSearch className="flex-none" />
             <span className="sr-only">Find an ingredient</span>
             <input
@@ -644,49 +777,80 @@ export default function App() {
             />
           </label>
 
-          <div className="mt-1 max-h-[290px] overflow-y-auto pr-2 lg:-mr-2 lg:max-h-none lg:min-h-0 lg:flex-1">
+          <div className="mt-2 border-b border-line lg:-mr-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
             {groups.length === 0 && (
               <p className="mx-0.5 mt-3.5 text-sm text-ink-mute text-pretty">
                 No ingredient matches “{query}”. Try a shorter word.
               </p>
             )}
-            {groups.map((group) => (
-              <section className="mt-4" key={group.id}>
-                <h3 className="mb-2 text-tag font-bold uppercase tracking-[0.08em] text-ink-mute">
-                  {group.label}
-                </h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {group.items.map((item) => {
-                    const picked = have.has(item.id);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        aria-pressed={picked}
-                        onClick={() => toggle(item.id)}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-line-strong bg-paper px-2.5 py-1.5 text-sm font-medium leading-tight text-ink transition-colors hover:border-ink aria-pressed:border-basil aria-pressed:bg-basil aria-pressed:text-paper hover:aria-pressed:border-basil-deep hover:aria-pressed:bg-basil-deep sm:min-h-9"
-                      >
-                        {picked && <IconCheck width={12} height={12} />}
-                        <span>{item.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
+            {groups.map((group, index) => {
+              const open = isGroupOpen(group, index);
+              return (
+                <section className="border-t border-line" key={group.id}>
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.id, open)}
+                    aria-expanded={open}
+                    aria-controls={`ingredient-group-${group.id}`}
+                    className="flex w-full items-center justify-between gap-2 py-2.5 text-left transition-colors hover:text-ink"
+                  >
+                    <span className="flex min-w-0 items-baseline gap-2">
+                      <span className="ui-label text-ink">{group.label}</span>
+                      <span className="text-label font-semibold tabular text-ink-mute">
+                        {group.pickedCount > 0
+                          ? `${group.pickedCount}/${group.items.length}`
+                          : group.items.length}
+                      </span>
+                    </span>
+                    <span className="flex flex-none items-center gap-2">
+                      {group.pickedCount > 0 && (
+                        <span className="rounded-sm bg-basil px-1.5 py-0.5 text-label font-bold tabular text-paper">
+                          {group.pickedCount}
+                        </span>
+                      )}
+                      <IconChevron
+                        width={16}
+                        height={16}
+                        className={`text-ink-mute transition-transform ${
+                          open ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </span>
+                  </button>
+                  {open && (
+                    <div
+                      id={`ingredient-group-${group.id}`}
+                      className="flex flex-wrap gap-1.5 pb-3"
+                    >
+                      {group.items.map((item) => {
+                        const picked = have.has(item.id);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            aria-pressed={picked}
+                            onClick={() => toggle(item.id)}
+                            className="ui-chip"
+                          >
+                            {picked && <IconCheck width={12} height={12} />}
+                            <span>{item.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
           </div>
         </aside>
 
         {/* ---------------- Recipe index ---------------- */}
         <section id="results" aria-label="Recipes">
-          <div
-            className={
-              mobileTab === 'recipes' ? 'block' : 'hidden lg:block'
-            }
-          >
-            <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3.5 pb-3.5">
+          <div className={mobileTab === 'recipes' ? 'block' : 'hidden lg:block'}>
+            <div className="flex flex-col gap-4 pb-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-5">
               <div className="min-w-0">
-                <h2 className="font-display text-title font-bold uppercase tracking-[0.015em] text-ink text-balance sm:text-heading">
+                <h2 className="ui-heading">
                   {hasAnything ? 'Best matches' : 'All recipes'}
                 </h2>
                 <p className="mt-1.5 max-w-[50ch] text-sm text-ink-mute text-pretty">
@@ -710,7 +874,7 @@ export default function App() {
                   >
                     {t.label}
                     <span
-                      className={`rounded-sm px-1.5 py-px text-tag font-bold tabular ${
+                      className={`rounded-sm px-1.5 py-px text-label font-bold tabular ${
                         tab === t.id ? 'bg-cream/20' : 'bg-ink/10'
                       }`}
                     >
@@ -767,7 +931,7 @@ export default function App() {
               type="button"
               aria-current={activeTab ? 'page' : undefined}
               onClick={() => handleNav(item.id)}
-              className={`flex min-h-14 flex-col items-center justify-center gap-1 px-2 py-1.5 text-tag font-bold uppercase tracking-[0.07em] transition-colors ${
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 px-2 py-1.5 text-label font-bold uppercase tracking-[0.08em] transition-colors ${
                 activeTab ? 'text-tomato' : 'text-ink-mute hover:text-ink'
               }`}
             >
@@ -799,7 +963,8 @@ export default function App() {
 
       {/* ---------------- Ask Nib (online Gemini, on-device AI, RAG fallback) ---------------- */}
       {chatOpen && (
-        <ChatPanel
+        <Suspense fallback={<ChatSkeleton />}>
+          <ChatPanel
           messages={messages}
           thinking={thinking}
           generating={generating}
@@ -817,7 +982,9 @@ export default function App() {
           prefs={prefs}
           onPrefsChange={updatePrefs}
           online={online}
+          isNative={isNative}
         />
+        </Suspense>
       )}
     </div>
   );
@@ -875,10 +1042,10 @@ function RecipeRow({ recipe, have, showMatch, onOpen }) {
         </span>
 
         <span className="flex min-w-0 flex-col gap-1 pt-0.5">
-          <span className="font-display text-lg font-bold uppercase leading-none tracking-[0.012em] text-ink text-balance sm:text-title">
+          <span className="font-display text-lg font-bold uppercase leading-[1.08] tracking-[0.02em] text-ink text-balance sm:text-title">
             {recipe.title}
           </span>
-          <span className="max-w-[60ch] text-sm leading-[1.45] text-ink-soft text-pretty sm:text-body">
+          <span className="ui-body max-w-[60ch] text-sm sm:text-body">
             {recipe.description}
           </span>
           <span className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-meta font-medium tabular text-ink-mute">
@@ -980,7 +1147,7 @@ function RecipeDrawer({ recipe, have, closeRef, onClose }) {
           aria-hidden="true"
         />
         <header
-          className="px-[18px] pb-[18px] pt-3.5 sm:px-[26px] sm:pb-[22px] sm:pt-[18px]"
+          className="px-4 pb-4 pt-4 sm:px-6 sm:pb-5 sm:pt-5"
           style={{
             background: `color-mix(in srgb, ${recipe.accent} 18%, #ffffff)`,
           }}
@@ -998,23 +1165,18 @@ function RecipeDrawer({ recipe, have, closeRef, onClose }) {
               type="button"
               onClick={onClose}
               aria-label="Close recipe"
-              className="grid size-10 flex-none place-items-center rounded-lg border border-ink/25 bg-paper text-ink transition-colors hover:border-ink hover:bg-ink hover:text-cream"
+              className="ui-icon-btn"
             >
               <IconClose width={18} height={18} />
             </button>
           </div>
-          <h2
-            id="recipe-dialog-title"
-            className="mt-4 font-display text-hero-sm font-extrabold uppercase tracking-[0.012em] text-ink text-balance sm:text-hero"
-          >
+          <h2 id="recipe-dialog-title" className="ui-title-lg mt-4">
             {recipe.title}
           </h2>
-          <p className="mt-2.5 max-w-[52ch] text-body leading-normal text-ink-soft text-pretty">
-            {recipe.description}
-          </p>
+          <p className="ui-body mt-2.5 max-w-[52ch]">{recipe.description}</p>
         </header>
 
-        <div className="px-[18px] pb-7 sm:px-[26px] sm:pb-8.5">
+        <div className="px-4 pb-8 sm:px-6">
           <dl className="grid grid-cols-2 gap-px border-y border-line bg-line sm:grid-cols-4">
             <div className="bg-paper px-2.5 py-3">
               <dt className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
@@ -1050,9 +1212,9 @@ function RecipeDrawer({ recipe, have, closeRef, onClose }) {
             </div>
           </dl>
 
-          <h3 className="mt-6.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-display text-title font-bold uppercase tracking-[0.015em] text-ink">
+          <h3 className="ui-title mt-7 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             Ingredients
-            <span className="font-sans text-meta font-medium normal-case tracking-normal text-ink-mute tabular">
+            <span className="ui-meta font-sans normal-case tracking-normal tabular">
               {haveCount} of {recipe.ingredients.length} in your kitchen
             </span>
           </h3>
@@ -1075,7 +1237,7 @@ function RecipeDrawer({ recipe, have, closeRef, onClose }) {
                     {ingredientName(id)}
                   </span>
                   <span
-                    className={`text-label font-bold uppercase tracking-[0.07em] ${
+                    className={`text-label font-bold uppercase tracking-[0.08em] ${
                       got ? 'text-basil' : 'text-tomato-deep'
                     }`}
                   >
@@ -1086,9 +1248,7 @@ function RecipeDrawer({ recipe, have, closeRef, onClose }) {
             })}
           </ul>
 
-          <h3 className="mt-6.5 font-display text-title font-bold uppercase tracking-[0.015em] text-ink">
-            Method
-          </h3>
+          <h3 className="ui-title mt-7">Method</h3>
           <ol className="mt-2.5 list-none border-t border-line p-0">
             {recipe.steps.map((step, index) => (
               <li

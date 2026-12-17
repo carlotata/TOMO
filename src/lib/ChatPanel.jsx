@@ -1,23 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { INGREDIENT_MAP } from './ingredients.js';
 import Nib from './Nib.jsx';
 import AiSettings from './AiSettings.jsx';
-import { IconClose, IconSend, IconStop } from './icons.jsx';
+import {
+  IconArrow,
+  IconClose,
+  IconMenu,
+  IconPlus,
+  IconSend,
+  IconSettings,
+  IconStop,
+  IconUser,
+} from './icons.jsx';
 
 function ingredientName(id) {
   return INGREDIENT_MAP[id]?.name || id;
 }
 
 function sourceLabel(source) {
-  if (source === 'gemini') return 'Gemini · online';
-  if (source === 'local') return 'On-device AI';
-  return 'Plain recipe search';
+  if (source === 'gemini') return 'Tomo Cloud · online';
+  if (source === 'local') return 'Tomo Model · on this device';
+  return 'Tomo recipes · offline';
 }
 
 function thinkingText(source) {
-  if (source === 'gemini') return 'Nib is asking Gemini…';
-  if (source === 'local') return 'Nib is waking the on-device model…';
-  return 'Nib is searching the 40 recipes…';
+  if (source === 'gemini') return 'Nib is asking the Tomo model…';
+  if (source === 'local') return 'Nib is waking the Tomo model…';
+  return 'Nib is searching the Tomo recipes…';
 }
 
 export default function ChatPanel({
@@ -38,18 +47,43 @@ export default function ChatPanel({
   prefs,
   onPrefsChange,
   online,
+  isNative,
 }) {
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sheet, setSheet] = useState(null);
   const [plainId, setPlainId] = useState(null);
+  const sheetCloseRef = useRef(null);
 
   const busy = thinking || generating !== null;
   const thinkingMood = busy;
+  const chatStyle = prefs?.chatStyle || 'bubble';
+  const profileName = prefs?.profileName || '';
+
+  useEffect(() => {
+    if (!sheet) return undefined;
+    sheetCloseRef.current?.focus();
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return;
+      event.stopImmediatePropagation();
+      setSheet(null);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [sheet]);
 
   const handleSubmit = (event) => {
     event.preventDefault();
     if (generating !== null) return;
     onAsk(input);
   };
+
+  const updatePref = (key, value) => {
+    onPrefsChange({ ...prefs, [key]: value });
+  };
+
+  const openMenu = () => setSheet('menu');
+  const closeSheet = () => setSheet(null);
+
+  const needsModel = Boolean(isNative) && !(prefs?.aiEnabled === true);
 
   return (
     <div
@@ -64,94 +98,107 @@ export default function ChatPanel({
         onClick={(event) => event.stopPropagation()}
       >
         <header className="flex items-center gap-3 border-b border-line bg-panel px-4 py-3">
-          <span className="grid size-10 flex-none place-items-center rounded-lg border border-line bg-cream">
+          <span className="ui-avatar size-10">
             <Nib size={32} mood={thinkingMood ? 'think' : 'idle'} />
           </span>
           <div className="min-w-0 flex-1">
-            <h2
-              id="chat-title"
-              className="font-display text-title font-bold uppercase leading-none tracking-[0.015em] text-ink"
-            >
+            <h2 id="chat-title" className="ui-title text-lg sm:text-title">
               Ask Nib
             </h2>
-            <p className="mt-1 flex items-center gap-1.5 text-tag font-semibold text-ink-mute">
+            <p className="mt-1 flex items-center gap-1.5 text-label font-semibold text-ink-mute">
               <span
                 className="inline-block size-2 flex-none rounded-full bg-basil"
                 aria-hidden="true"
               />
-              Kitchen helper · works offline
+              Works offline
             </p>
           </div>
           <button
             type="button"
-            onClick={() => setSettingsOpen((open) => !open)}
-            aria-expanded={settingsOpen}
-            aria-controls="ai-settings"
-            className="grid h-10 flex-none place-items-center rounded-lg border border-ink/25 bg-paper px-2.5 text-tag font-bold uppercase tracking-[0.07em] text-ink transition-colors hover:border-ink hover:bg-ink hover:text-cream"
+            onClick={openMenu}
+            aria-label="Chat settings menu"
+            aria-haspopup="dialog"
+            className="ui-icon-btn"
           >
-            AI
+            <IconMenu width={18} height={18} />
           </button>
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
             aria-label="Close chat"
-            className="grid size-10 flex-none place-items-center rounded-lg border border-ink/25 bg-paper text-ink transition-colors hover:border-ink hover:bg-ink hover:text-cream"
+            className="ui-icon-btn"
           >
             <IconClose width={18} height={18} />
           </button>
         </header>
 
+        {needsModel && (
+          <div className="border-b border-line bg-basil-tint px-4 py-2.5">
+            <p className="text-sm font-semibold text-ink">
+              Offline chat needs the Tomo Model.
+            </p>
+            <p className="mt-0.5 text-sm text-ink-soft text-pretty">
+              Download it once (about 210 MB). It then works with no internet.
+            </p>
+            <button
+              type="button"
+              onClick={openMenu}
+              className="ui-link mt-1"
+            >
+              Open settings to download
+            </button>
+          </div>
+        )}
+
         <div
           ref={scrollRef}
-          className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-4 py-4"
+          className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4"
           aria-live="polite"
         >
-          {settingsOpen && (
-            <div
-              id="ai-settings"
-              className="rounded-lg border border-line bg-panel p-3"
-            >
-              <AiSettings
-                prefs={prefs}
-                onPrefsChange={onPrefsChange}
-                online={online}
-                onClearChat={onClearChat}
-              />
-            </div>
-          )}
-
-          {messages.length === 0 && (
-            <div className="flex flex-col items-start gap-3">
-              <img
-                src="/nib.png"
-                alt="Nib, the Tomo kitchen sprite, beside a pantry tin"
-                width="112"
-                height="112"
-                className="size-28 rounded-2xl border border-line bg-paper object-cover"
-              />
-              <div>
-                <p className="font-display text-title font-bold uppercase leading-none tracking-[0.012em] text-ink">
-                  Hi, I am Nib
-                </p>
-                <p className="mt-2 max-w-[42ch] text-sm leading-normal text-ink-soft text-pretty">
-                  The Tomo kitchen helper. My recipe cards always come from the
-                  40 recipes on this device. When you allow it, I can word the
-                  answer with Gemini online or a small on-device model. Plain
-                  answers always work offline.
-                </p>
+          {messages.length === 0 && !thinking && (
+            <div className="flex flex-col gap-4">
+              <div className="ui-panel flex flex-col items-center gap-3 text-center">
+                <span className="ui-avatar size-20 rounded-2xl">
+                  <img
+                    src="/nib.png"
+                    alt="Nib, the Tomo kitchen sprite"
+                    width="112"
+                    height="112"
+                    className="size-16 object-contain"
+                  />
+                </span>
+                <div>
+                  <p className="ui-title text-lg sm:text-title">
+                    {profileName ? `Hi, ${profileName}. I am Nib` : 'Hi, I am Nib'}
+                  </p>
+                  <p className="mx-auto mt-2 max-w-[34ch] text-sm leading-normal text-ink-soft text-pretty">
+                    Your kitchen helper. Answers come from the Tomo recipes on
+                    this device. You can also use Tomo Cloud or a small Tomo
+                    Model for the wording.
+                  </p>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {starters.map((starter) => (
-                  <button
-                    key={starter}
-                    type="button"
-                    onClick={() => onAsk(starter)}
-                    className="rounded-md border border-line-strong bg-paper px-2.5 py-1.5 text-left text-meta font-semibold text-ink-soft transition-colors hover:border-ink hover:text-ink"
-                  >
-                    {starter}
-                  </button>
-                ))}
+
+              <div>
+                <p className="ui-label mb-2">Try a question</p>
+                <div className="flex flex-col gap-1.5">
+                  {starters.map((starter) => (
+                    <button
+                      key={starter}
+                      type="button"
+                      onClick={() => onAsk(starter)}
+                      className="flex w-full items-center justify-between gap-3 rounded-lg border border-line-strong bg-paper px-3 py-2.5 text-left text-sm font-semibold text-ink transition-colors hover:border-ink"
+                    >
+                      <span>{starter}</span>
+                      <IconArrow
+                        width={16}
+                        height={16}
+                        className="flex-none text-ink-mute"
+                      />
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           )}
@@ -160,7 +207,13 @@ export default function ChatPanel({
             if (message.role === 'user') {
               return (
                 <div key={message.id} className="flex animate-msg-in justify-end">
-                  <p className="max-w-[85%] rounded-xl rounded-br-sm bg-ink px-3 py-2 text-body leading-snug text-cream text-pretty">
+                  <p
+                    className={
+                      chatStyle === 'plain'
+                        ? 'max-w-[85%] border-r-2 border-ink pr-3 py-1.5 text-body leading-normal text-ink text-pretty'
+                        : 'max-w-[85%] rounded-xl rounded-br-sm bg-ink px-3.5 py-2.5 text-body leading-normal text-cream text-pretty'
+                    }
+                  >
                     {message.text}
                   </p>
                 </div>
@@ -182,25 +235,31 @@ export default function ChatPanel({
                 key={message.id}
                 className="flex animate-msg-in items-start gap-2.5"
               >
-                <span className="mt-0.5 grid size-8 flex-none place-items-center rounded-md border border-line bg-cream">
+                <span className="ui-avatar mt-0.5 size-8 rounded-md">
                   <Nib size={24} mood={streaming ? 'think' : 'idle'} />
                 </span>
                 <div className="min-w-0 flex-1 space-y-2">
                   {streaming && !hasText ? (
                     <p
-                      className="rounded-xl rounded-tl-sm border border-line bg-panel px-3 py-2 text-meta font-semibold text-ink-soft"
+                      className="rounded-xl rounded-tl-sm border border-line bg-panel px-3.5 py-2.5 text-sm font-semibold text-ink-soft"
                       role="status"
                     >
                       {thinkingText(message.source)}
                     </p>
                   ) : (
-                    <div className="rounded-xl rounded-tl-sm bg-panel px-3 py-2 text-body leading-relaxed text-ink">
+                    <div
+                      className={
+                        chatStyle === 'plain'
+                          ? 'border-l-2 border-line pl-3 py-1.5 text-body leading-normal text-ink'
+                          : 'rounded-xl rounded-tl-sm bg-panel px-3.5 py-2.5 text-body leading-normal text-ink'
+                      }
+                    >
                       {shown.map((paragraph, index) => (
                         <p
                           key={index}
                           className={
                             index > 0
-                              ? 'mt-2 whitespace-pre-line text-pretty'
+                              ? 'mt-2.5 whitespace-pre-line text-pretty'
                               : 'whitespace-pre-line text-pretty'
                           }
                         >
@@ -211,7 +270,7 @@ export default function ChatPanel({
                   )}
 
                   {!streaming && (
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-tag font-semibold text-ink-mute">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-0.5 text-label font-semibold text-ink-mute">
                       <span>{sourceLabel(message.source)}</span>
                       {canShowPlain && (
                         <>
@@ -231,47 +290,50 @@ export default function ChatPanel({
                     </div>
                   )}
 
-                  {message.suggestions && message.suggestions.length > 0 && (
-                    <ul className="list-none space-y-1.5 p-0">
-                      {message.suggestions.map((item) => {
-                        const ready = item.missing.length === 0;
-                        return (
-                          <li key={item.recipe.id}>
-                            <button
-                              type="button"
-                              onClick={() => onOpenRecipe(item.recipe.id)}
-                              className="flex w-full items-center gap-2.5 rounded-lg border border-line bg-paper px-2.5 py-2 text-left transition-colors hover:border-ink"
-                            >
-                              <span
-                                className="grid size-8 flex-none place-items-center rounded-md font-display text-status font-bold uppercase leading-none text-ink-deep select-none"
-                                aria-hidden="true"
-                                style={{ background: item.recipe.accent }}
+                  {!streaming && !busy && message.suggestions && message.suggestions.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="ui-label">Recipes from your kitchen</p>
+                      <ul className="list-none space-y-1.5 p-0">
+                        {message.suggestions.map((item) => {
+                          const ready = item.missing.length === 0;
+                          return (
+                            <li key={item.recipe.id}>
+                              <button
+                                type="button"
+                                onClick={() => onOpenRecipe(item.recipe.id)}
+                                className="flex w-full items-center gap-2.5 rounded-lg border border-line bg-paper px-2.5 py-2 text-left transition-colors hover:border-ink"
                               >
-                                {item.recipe.title.trim().charAt(0)}
-                              </span>
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate font-display text-status font-bold uppercase leading-none tracking-[0.012em] text-ink">
-                                  {item.recipe.title}
+                                <span
+                                  className="grid size-8 flex-none place-items-center rounded-md font-display text-status font-bold uppercase leading-none text-ink-deep select-none"
+                                  aria-hidden="true"
+                                  style={{ background: item.recipe.accent }}
+                                >
+                                  {item.recipe.title.trim().charAt(0)}
                                 </span>
-                                <span className="mt-1 block text-tag font-semibold leading-snug text-ink-mute">
-                                  {ready
-                                    ? `Ready now · ${item.recipe.time} min`
-                                    : `Missing ${item.missing
-                                        .map(ingredientName)
-                                        .join(', ')}`}
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate font-display text-status font-bold uppercase leading-[1.05] tracking-[0.02em] text-ink">
+                                    {item.recipe.title}
+                                  </span>
+                                  <span className="mt-1 block text-label font-semibold leading-snug text-ink-mute">
+                                    {ready
+                                      ? `Ready now · ${item.recipe.time} min`
+                                      : `Missing ${item.missing
+                                          .map(ingredientName)
+                                          .join(', ')}`}
+                                  </span>
                                 </span>
-                              </span>
-                              <span className="flex-none font-display text-status font-extrabold tabular leading-none text-ink">
-                                {item.haveCount}
-                                <span className="text-tag font-bold text-ink-mute">
-                                  /{item.total}
+                                <span className="flex-none font-display text-status font-extrabold tabular leading-none text-ink">
+                                  {item.haveCount}
+                                  <span className="text-label font-bold text-ink-mute">
+                                    /{item.total}
+                                  </span>
                                 </span>
-                              </span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
                   )}
                 </div>
               </div>
@@ -283,11 +345,11 @@ export default function ChatPanel({
               className="flex animate-msg-in items-start gap-2.5"
               role="status"
             >
-              <span className="mt-0.5 grid size-8 flex-none place-items-center rounded-md border border-line bg-cream">
+              <span className="ui-avatar mt-0.5 size-8 rounded-md">
                 <Nib size={24} mood="think" />
               </span>
-              <p className="rounded-xl rounded-tl-sm border border-line bg-panel px-3 py-2 text-meta font-semibold text-ink-soft">
-                Nib is searching the 40 recipes…
+              <p className="rounded-xl rounded-tl-sm border border-line bg-panel px-3.5 py-2.5 text-sm font-semibold text-ink-soft">
+                Nib is searching the Tomo recipes…
               </p>
             </div>
           )}
@@ -295,7 +357,7 @@ export default function ChatPanel({
 
         <form
           onSubmit={handleSubmit}
-          className="flex items-center gap-2 border-t border-line bg-paper px-3 pt-2.5 pb-safe-3"
+          className="flex items-center gap-2 border-t border-line bg-paper px-4 pt-3 pb-safe-3"
         >
           <label htmlFor="chat-input" className="sr-only">
             Ask Nib about recipes
@@ -308,7 +370,7 @@ export default function ChatPanel({
             value={input}
             onChange={(event) => setInput(event.target.value)}
             placeholder="Ask about recipes or ingredients"
-            className="h-11 min-w-0 flex-1 rounded-lg border border-line-strong bg-paper px-3 text-body text-ink outline-none placeholder:text-ink-place focus:border-ink focus:ring-1 focus:ring-ink"
+            className="ui-input min-w-0 flex-1"
           />
           {generating !== null ? (
             <button
@@ -330,7 +392,181 @@ export default function ChatPanel({
             </button>
           )}
         </form>
+
+        {sheet && (
+          <div
+            className="absolute inset-0 z-20 flex flex-col justify-end bg-scrim animate-scrim-in sm:justify-center sm:p-4"
+            onClick={() => setSheet(null)}
+          >
+            <section
+              className="flex max-h-[86%] w-full flex-col overflow-hidden rounded-t-2xl bg-paper animate-msg-in sm:rounded-2xl"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="chat-sheet-title"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+                <h3 id="chat-sheet-title" className="ui-title text-lg">
+                  {sheet === 'menu' && 'Chat settings'}
+                  {sheet === 'profile' && 'Profile'}
+                  {sheet === 'style' && 'Chat style'}
+                  {sheet === 'settings' && 'Answer settings'}
+                </h3>
+                <button
+                  ref={sheetCloseRef}
+                  type="button"
+                  onClick={() => setSheet(null)}
+                  aria-label="Close settings"
+                  className="ui-icon-btn"
+                >
+                  <IconClose width={18} height={18} />
+                </button>
+              </header>
+
+              <div className="overflow-y-auto overscroll-contain px-4 py-4">
+                {sheet === 'menu' && (
+                  <div className="space-y-2">
+                    <MenuButton
+                      label="Profile"
+                      description="Your name in the chat."
+                      onClick={() => setSheet('profile')}
+                    />
+                    <MenuButton
+                      label="Chat style"
+                      description="Bubbles or plain text."
+                      onClick={() => setSheet('style')}
+                    />
+                    <MenuButton
+                      label="Answer settings"
+                      description="Tomo Cloud, Tomo Model, offline mode."
+                      onClick={() => setSheet('settings')}
+                    />
+                    <div className="border-t border-line pt-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClearChat();
+                          setSheet(null);
+                        }}
+                        className="ui-link"
+                      >
+                        Clear chat history
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {sheet === 'profile' && (
+                  <div className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => setSheet('menu')}
+                      className="ui-link"
+                    >
+                      Back
+                    </button>
+                    <label className="block">
+                      <span className="ui-label">Your name</span>
+                      <input
+                        type="text"
+                        value={profileName}
+                        onChange={(event) =>
+                          updatePref('profileName', event.target.value)
+                        }
+                        placeholder="For example: Sam"
+                        className="ui-input mt-2"
+                      />
+                    </label>
+                    <p className="text-sm text-ink-mute text-pretty">
+                      Used for the greeting. Nothing is sent anywhere.
+                    </p>
+                  </div>
+                )}
+
+                {sheet === 'style' && (
+                  <div className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => setSheet('menu')}
+                      className="ui-link"
+                    >
+                      Back
+                    </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => updatePref('chatStyle', 'bubble')}
+                        className={
+                          chatStyle === 'bubble'
+                            ? 'ui-btn-primary'
+                            : 'ui-btn-secondary'
+                        }
+                      >
+                        Bubbles
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updatePref('chatStyle', 'plain')}
+                        className={
+                          chatStyle === 'plain'
+                            ? 'ui-btn-primary'
+                            : 'ui-btn-secondary'
+                        }
+                      >
+                        Plain
+                      </button>
+                    </div>
+                    <p className="text-sm text-ink-mute text-pretty">
+                      Plain removes the coloured bubbles and shows text with a
+                      simple line.
+                    </p>
+                  </div>
+                )}
+
+                {sheet === 'settings' && (
+                  <div className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => setSheet('menu')}
+                      className="ui-link"
+                    >
+                      Back
+                    </button>
+                    <AiSettings
+                      prefs={prefs}
+                      onPrefsChange={onPrefsChange}
+                      online={online}
+                      isNative={isNative}
+                      onClearChat={() => {
+                        onClearChat();
+                        setSheet(null);
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+        )}
       </aside>
     </div>
+  );
+}
+
+function MenuButton({ label, description, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center justify-between gap-3 rounded-lg border border-line-strong bg-paper px-3 py-3 text-left transition-colors hover:border-ink"
+    >
+      <span className="min-w-0">
+        <span className="block text-body font-semibold text-ink">{label}</span>
+        <span className="mt-0.5 block text-sm text-ink-mute text-pretty">
+          {description}
+        </span>
+      </span>
+      <IconArrow width={16} height={16} className="flex-none text-ink-mute" />
+    </button>
   );
 }

@@ -1,5 +1,5 @@
-// Draws the Tomo app icons (PNG) from the Nib sprite grid.
-// Run: node scripts/make-icons.mjs
+// Draws the Tomo app icons and the transparent Nib sprite (PNG) from the
+// Nib sprite grid. Run: node scripts/make-icons.mjs
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -150,7 +150,47 @@ function crc32(buf) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+// Transparent PNG export of the pixel sprite, matching src/lib/Nib.jsx.
+function renderNib(size) {
+  const cell = Math.floor(size / 16);
+  const offset = Math.floor((size - cell * 14) / 2);
+  const rgba = Buffer.alloc(size * size * 4);
+  const ink = [0x16, 0x21, 0x1b];
+  const cellMap = new Map();
+  SPRITE.forEach((row, y) =>
+    row.split('').forEach((ch, x) => {
+      if (ch !== '.') cellMap.set(x + ',' + y, PALETTE[ch]);
+    })
+  );
+  // Eyes are two 2x2 ink blocks, same as the SVG component.
+  [[4, 7], [8, 7]].forEach(([ex, ey]) => {
+    for (let yy = ey; yy < ey + 2; yy++)
+      for (let xx = ex; xx < ex + 2; xx++) cellMap.set(xx + ',' + yy, ink);
+  });
+  for (let cy = 0; cy < 14; cy++) {
+    for (let cx = 0; cx < 14; cx++) {
+      const color = cellMap.get(cx + ',' + cy);
+      if (!color) continue;
+      const x0 = offset + cx * cell;
+      const y0 = offset + cy * cell;
+      for (let py = y0; py < y0 + cell; py++) {
+        for (let px = x0; px < x0 + cell; px++) {
+          const i = (py * size + px) * 4;
+          rgba[i] = color[0];
+          rgba[i + 1] = color[1];
+          rgba[i + 2] = color[2];
+          rgba[i + 3] = 255;
+        }
+      }
+    }
+  }
+  return png(size, size, rgba);
+}
+
 mkdirSync(out, { recursive: true });
+const nib = renderNib(512);
+writeFileSync(join(out, 'nib.png'), nib);
+console.log('nib.png', '512x512 (transparent RGBA)', nib.length + ' bytes');
 const jobs = [
   ['icon-192.png', 192, false],
   ['icon-512.png', 512, false],
@@ -163,3 +203,157 @@ for (const [name, size, maskable] of jobs) {
   writeFileSync(join(out, name), data);
   console.log(name, size + 'x' + size, data.length + ' bytes');
 }
+
+// ---------- Android launcher icons and splash screens ----------
+const ANDROID_RES = join(here, '..', 'android', 'app', 'src', 'main', 'res');
+
+function renderAndroidIcon(size, maskable, transparentBg) {
+  const SS = 4;
+  const scale = 64 / size;
+  const rgba = Buffer.alloc(size * size * 4);
+  const bg = maskable
+    ? { x: 0, y: 0, w: 64, h: 64, r: 0 }
+    : { x: 0, y: 0, w: 64, h: 64, r: 14 };
+  const tile = maskable
+    ? { x: 14, y: 14, w: 36, h: 36, r: 10 }
+    : { x: 7, y: 7, w: 50, h: 50, r: 12 };
+  const sp = maskable ? { s: 1.9, t: 19.7 } : { s: 2.6, t: 13.8 };
+  const cellMap = new Map();
+  SPRITE.forEach((row, y) =>
+    row.split('').forEach((ch, x) => {
+      if (ch !== '.') cellMap.set(x + ',' + y, PALETTE[ch]);
+    })
+  );
+  const ink = [0x16, 0x21, 0x1b];
+  EYES.forEach(([x, y, w, h]) => {
+    for (let yy = y; yy < y + h; yy++)
+      for (let xx = x; xx < x + w; xx++) cellMap.set(xx + ',' + yy, ink);
+  });
+
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      let r = 0, g = 0, b = 0, a = 0, count = 0;
+      for (let sy = 0; sy < SS; sy++) {
+        for (let sx = 0; sx < SS; sx++) {
+          const dx = (px + (sx + 0.5) / SS) * scale;
+          const dy = (py + (sy + 0.5) / SS) * scale;
+          let color = null;
+          if (!transparentBg && insideRoundRect(dx, dy, bg.x, bg.y, bg.w, bg.h, bg.r)) color = RED;
+          if (insideRoundRect(dx, dy, tile.x, tile.y, tile.w, tile.h, tile.r)) color = CREAM;
+          const nx = (dx - sp.t) / sp.s;
+          const ny = (dy - sp.t) / sp.s;
+          if (nx >= 0 && ny >= 0 && nx < 14 && ny < 14) {
+            const cx = Math.floor(nx);
+            const cy = Math.floor(ny);
+            const cell = cellMap.get(cx + ',' + cy);
+            if (cell) color = cell;
+          }
+          if (color) {
+            r += color[0]; g += color[1]; b += color[2]; a += 1; count += 1;
+          }
+        }
+      }
+      const i = (py * size + px) * 4;
+      if (count === 0) {
+        rgba[i] = 0; rgba[i + 1] = 0; rgba[i + 2] = 0; rgba[i + 3] = 0;
+      } else {
+        rgba[i] = Math.round(r / count);
+        rgba[i + 1] = Math.round(g / count);
+        rgba[i + 2] = Math.round(b / count);
+        rgba[i + 3] = Math.round((count / (SS * SS)) * 255);
+      }
+    }
+  }
+  return png(size, size, rgba);
+}
+
+function renderSplash(width, height) {
+  const rgba = Buffer.alloc(width * height * 4);
+  // Tomato background.
+  for (let i = 0; i < width * height; i++) {
+    rgba[i * 4] = 0xc3;
+    rgba[i * 4 + 1] = 0x30;
+    rgba[i * 4 + 2] = 0x0f;
+    rgba[i * 4 + 3] = 255;
+  }
+  // Draw Nib centered, scaled to ~22% of the shorter side.
+  const minSide = Math.min(width, height);
+  const cell = Math.max(1, Math.floor(minSide * 0.22 / 14));
+  const spriteW = cell * 14;
+  const spriteH = cell * 14;
+  const offsetX = Math.floor((width - spriteW) / 2);
+  const offsetY = Math.floor((height - spriteH) / 2);
+  const cellMap = new Map();
+  SPRITE.forEach((row, y) =>
+    row.split('').forEach((ch, x) => {
+      if (ch !== '.') cellMap.set(x + ',' + y, PALETTE[ch]);
+    })
+  );
+  const ink = [0x16, 0x21, 0x1b];
+  [[4, 7], [8, 7]].forEach(([ex, ey]) => {
+    for (let yy = ey; yy < ey + 2; yy++)
+      for (let xx = ex; xx < ex + 2; xx++) cellMap.set(xx + ',' + yy, ink);
+  });
+  for (let cy = 0; cy < 14; cy++) {
+    for (let cx = 0; cx < 14; cx++) {
+      const color = cellMap.get(cx + ',' + cy);
+      if (!color) continue;
+      for (let py = 0; py < cell; py++) {
+        for (let px = 0; px < cell; px++) {
+          const x = offsetX + cx * cell + px;
+          const y = offsetY + cy * cell + py;
+          if (x < 0 || y < 0 || x >= width || y >= height) continue;
+          const i = (y * width + x) * 4;
+          rgba[i] = color[0];
+          rgba[i + 1] = color[1];
+          rgba[i + 2] = color[2];
+          rgba[i + 3] = 255;
+        }
+      }
+    }
+  }
+  return png(width, height, rgba);
+}
+
+const iconSizes = [
+  ['mdpi', 48],
+  ['hdpi', 72],
+  ['xhdpi', 96],
+  ['xxhdpi', 144],
+  ['xxxhdpi', 192],
+];
+for (const [density, size] of iconSizes) {
+  const dir = join(ANDROID_RES, `mipmap-${density}`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'ic_launcher.png'), renderAndroidIcon(size, false, false));
+  writeFileSync(join(dir, 'ic_launcher_round.png'), renderAndroidIcon(size, true, false));
+  const fgSize = Math.round(size * 108 / 48);
+  writeFileSync(join(dir, 'ic_launcher_foreground.png'), renderAndroidIcon(fgSize, true, true));
+  console.log('android icon', density, size);
+}
+
+const splashJobs = [
+  ['drawable/splash.png', 480, 320],
+  ['drawable-land-mdpi/splash.png', 480, 320],
+  ['drawable-land-hdpi/splash.png', 800, 480],
+  ['drawable-land-xhdpi/splash.png', 1280, 720],
+  ['drawable-land-xxhdpi/splash.png', 1600, 960],
+  ['drawable-land-xxxhdpi/splash.png', 1920, 1280],
+  ['drawable-port-mdpi/splash.png', 320, 480],
+  ['drawable-port-hdpi/splash.png', 480, 800],
+  ['drawable-port-xhdpi/splash.png', 720, 1280],
+  ['drawable-port-xxhdpi/splash.png', 960, 1600],
+  ['drawable-port-xxxhdpi/splash.png', 1280, 1920],
+];
+for (const [rel, w, h] of splashJobs) {
+  const full = join(ANDROID_RES, rel);
+  mkdirSync(dirname(full), { recursive: true });
+  writeFileSync(full, renderSplash(w, h));
+  console.log('android splash', rel, w, h);
+}
+
+// Update adaptive icon background color to tomato.
+import { writeFileSync as _w } from 'node:fs';
+_w(join(ANDROID_RES, 'values', 'ic_launcher_background.xml'),
+  '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#C3300F</color>\n</resources>\n');
+console.log('android background color updated');

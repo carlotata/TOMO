@@ -8,14 +8,14 @@ import { isPhoneDevice } from './platform.js';
 export const PHONE_MODEL = {
   id: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
   altId: 'SmolLM2-360M-Instruct-q4f32_1-MLC',
-  label: 'SmolLM2 360M',
+  label: 'Tomo Model · small',
   sizeText: 'about 210 MB',
 };
 
 export const DESKTOP_MODEL = {
   id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
   altId: null,
-  label: 'Qwen2.5 1.5B',
+  label: 'Tomo Model · large',
   sizeText: 'about 870 MB',
 };
 
@@ -56,10 +56,15 @@ function webllmCacheNames() {
 export async function modelCached(model) {
   try {
     const names = await webllmCacheNames();
-    if (!names.includes('webllm/model')) return false;
-    const cache = await caches.open('webllm/model');
-    const keys = await cache.keys();
-    return keys.some((request) => request.url.includes(model.id));
+    const modelCaches = names.filter((name) => name === 'webllm/model' || name.startsWith('webllm/model'));
+    for (const name of modelCaches) {
+      const cache = await caches.open(name);
+      const keys = await cache.keys();
+      if (keys.some((request) => request.url.toLowerCase().includes(String(model.id).toLowerCase()))) {
+        return true;
+      }
+    }
+    return false;
   } catch {
     return false;
   }

@@ -1,11 +1,13 @@
 // Shared prompt and text helpers for the language-model answers.
 // The plain RAG result (askNib) is always the source of recipe cards and the
-// fallback answer, so the model only rewrites short grounded answers.
+// fallback answer, so the model only rewrites short grounded answers. It may
+// also propose one simple new recipe using only kitchen ingredients; that
+// recipe is learned and kept on the device.
 
 import { INGREDIENT_MAP } from './ingredients.js';
 
 export const SYSTEM_PROMPT =
-  "You are Nib, the Tomo kitchen helper. Use only the recipes and kitchen facts in the message. Do not invent recipes, amounts or ingredients. Write 1 to 3 short sentences in plain, friendly English. Name the best recipe and say what is still missing from the kitchen. Do not use lists, markdown or symbols.";
+  "You are Nib, the Tomo kitchen helper. Use the recipes and kitchen facts in the message first. Do not invent amounts, brands or steps you cannot explain simply. Write 1 to 3 short sentences in plain, friendly English. Name the best recipe and say what is still missing from the kitchen. Do not use lists, markdown or symbols. If no given recipe fits, you may add up to 2 new simple recipes using only ingredients named in the kitchen. Put each new recipe on its own last line in this exact format: LEARN: {\"title\":\"Short name\",\"time\":15,\"serves\":2,\"level\":\"Easy\",\"category\":\"Quick bite\",\"ingredients\":[\"eggs\",\"oil\",\"salt\"],\"steps\":[\"Step one.\",\"Step two.\"],\"description\":\"One short sentence.\"} The LEARN line is hidden from the cook and saved on their device.";
 
 function nameOf(id) {
   return INGREDIENT_MAP[id]?.name || id;
@@ -32,10 +34,13 @@ export function buildPrompt(query, have, rag) {
   return lines.join('\n');
 }
 
-// Turns raw model text into clean display paragraphs.
+// Turns raw model text into clean display paragraphs. LEARN lines are hidden.
 export function splitAnswer(raw) {
   return String(raw || '')
     .replace(/\r/g, '')
+    .split('\n')
+    .filter((line) => !/^\s*LEARN\s*:/i.test(line))
+    .join('\n')
     .replace(/[*#`_]/g, '')
     .split(/\n+/)
     .map((line) => line.replace(/^\s*[-•]\s*/, '').trim())
@@ -43,15 +48,36 @@ export function splitAnswer(raw) {
     .slice(0, 6);
 }
 
+// Pulls up to 3 LEARN: JSON lines out of a raw model answer.
+export function extractLearned(raw) {
+  const found = [];
+  const lines = String(raw || '').replace(/\r/g, '').split('\n');
+  for (const line of lines) {
+    const match = line.match(/^\s*LEARN\s*:\s*(.+)$/i);
+    if (!match) continue;
+    const body = match[1].trim().replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
+    try {
+      const parsed = JSON.parse(body);
+      if (parsed && typeof parsed.title === 'string') found.push(parsed);
+    } catch {
+      // Ignore a broken LEARN line; the visible answer still shows.
+    }
+    if (found.length >= 3) break;
+  }
+  return found;
+}
+
 // Stores only the fields we persist for an assistant message.
 export function forStorage(message) {
   return {
     id: message.id,
     role: message.role,
+    threadId: message.threadId || 'main',
     paragraphs: message.paragraphs ?? [],
     plain: message.plain ?? [],
     suggestions: message.suggestions ?? [],
     source: message.source ?? 'rag',
+    learned: message.learned ?? [],
     createdAt: message.createdAt,
     synced: false,
   };

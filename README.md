@@ -43,7 +43,7 @@ on the device.
 | **Ask Nib** | Offline recipe search always works. Gemini or an on-device model can reword the answer. |
 | **Offline** | Installable PWA. Recipes, matching and plain answers need no network. |
 | **Backup** | Optional Supabase sync of chat messages and kitchen state. |
-| **Routes** | `/` landing page · `/app` workspace. |
+| **Routes** | `/` and `/app` workspace · `/landing` landing page. |
 
 ## How it works
 
@@ -121,7 +121,7 @@ npm install
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173>. The workspace is at `/app`.
+Open <http://127.0.0.1:5173>. The workspace is at `/` (also `/app`).
 
 | Command | What it does |
 | --- | --- |
@@ -154,7 +154,7 @@ key or database password in a `VITE_*` variable.
 | Path | Role |
 | --- | --- |
 | `src/App.jsx` | Workspace: pantry, recipes, recipe sheet, chat flow, sync. |
-| `src/Landing.jsx` | Landing page at `/`. |
+| `src/Landing.jsx` | Landing page at `/landing`. |
 | `src/lib/rag.js` | Offline recipe retrieval and plain answers. |
 | `src/lib/match.js` | Pantry scoring and ranking. |
 | `src/lib/gemini.js`, `api/chat.js` | Online Gemini path and server proxy. |

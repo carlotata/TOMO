@@ -97,6 +97,57 @@ export function IconStop(props) {
   );
 }
 
+export function IconHistory(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4.2 10a5.8 5.8 0 1 0 1.8-4.2" />
+      <path d="M4 4.6v3.2h3.2M10 6.8V10l2.3 1.4" />
+    </svg>
+  );
+}
+
+export function IconSettings(props) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="10" cy="10" r="2.4" />
+      <path d="M10 3.2v1.5M10 15.3v1.5M3.2 10h1.5M15.3 10h1.5M5.2 5.2l1.1 1.1M13.7 13.7l1.1 1.1M14.8 5.2l-1.1 1.1M6.3 13.7l-1.1 1.1" />
+    </svg>
+  );
+}
+
+export function IconMenu(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" />
+    </svg>
+  );
+}
+
+export function IconUser(props) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="10" cy="7" r="2.6" />
+      <path d="M4.5 16.5a5.5 5.5 0 0 1 11 0" />
+    </svg>
+  );
+}
+
+export function IconPlus(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M10 4.5v11M4.5 10h11" />
+    </svg>
+  );
+}
+
+export function IconChevron(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M6 8l4 4 4-4" />
+    </svg>
+  );
+}
+
 export function IconCheckCircle(props) {
   return (
     <svg {...base} {...props}>

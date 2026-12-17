@@ -1,17 +1,45 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
-import Landing from './Landing.jsx';
+import Nib from './lib/Nib.jsx';
 import './index.css';
 
-// `/` is the landing page; `/app` is the workspace. Both are served from the
-// same index.html, so the service worker can serve the app offline.
+const Landing = lazy(() => import('./Landing.jsx'));
+
+// The workspace is the app: `/` and `/app` both open it, so a refresh, the
+// installed app and the Android APK always land in the kitchen. The landing
+// page lives at `/landing`.
 const path = window.location.pathname.replace(/\/+$/, '') || '/';
-const isApp = path === '/app' || path.startsWith('/app/');
+const isLanding = path === '/landing';
 
 createRoot(document.getElementById('root')).render(
-  <StrictMode>{isApp ? <App /> : <Landing />}</StrictMode>
+  <StrictMode>
+    {isLanding ? (
+      <Suspense fallback={<PageSkeleton />}>
+        <Landing />
+      </Suspense>
+    ) : (
+      <App />
+    )}
+  </StrictMode>
 );
+
+function PageSkeleton() {
+  return (
+    <div
+      className="min-h-dvh bg-paper p-4"
+      role="status"
+      aria-live="polite"
+      aria-label="Loading Tomo"
+    >
+      <div className="mx-auto flex max-w-[1240px] flex-col items-center gap-4 pt-24">
+        <Nib size={56} mood="think" />
+        <div className="h-4 w-32 animate-skeleton rounded-sm bg-line" />
+        <div className="h-3 w-48 animate-skeleton rounded-sm bg-line" />
+      </div>
+    </div>
+  );
+}
 
 // Offline app shell: the service worker only runs in the production build.
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

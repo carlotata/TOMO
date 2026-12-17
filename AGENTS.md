@@ -24,7 +24,7 @@ npm install
 npm run dev       # Vite dev server on 127.0.0.1:5173, /api/chat proxy included
 npm run build     # production build; also generates dist/sw.js
 npm run preview   # preview build on 127.0.0.1:4173
-node scripts/make-icons.mjs  # regenerate PWA PNG icons
+node scripts/make-icons.mjs  # regenerate PWA PNG icons and transparent public/nib.png
 ```
 
 There is no test suite or linter. For code changes, run `npm run build` and
@@ -81,18 +81,21 @@ fix the cause of any failure. Do not add a test framework unless asked.
 
 ## App behaviour to preserve
 
-- Routes: `/` renders `src/Landing.jsx`; `/app` renders `src/App.jsx`. The
-  switch is in `src/main.jsx`. `vercel.json` rewrites `/app` and `/app/*` to
-  `/index.html`.
+- Routes: `/` and `/app` render `src/App.jsx` (the workspace); `/landing`
+  renders `src/Landing.jsx`. The switch is in `src/main.jsx`. `vercel.json`
+  rewrites `/app`, `/app/*` and `/landing` to `/index.html`.
 - Matching (`src/lib/match.js`): each recipe is scored by missing ingredients.
   With anything ticked, sort by fewest missing, then most in-kitchen, then
   original order. With nothing ticked, keep the original order.
 - Workspace (`src/App.jsx`): phone bottom nav (Kitchen / Recipes / Ask Nib),
   desktop two-pane layout, recipe drawer, chat drawer, boot splash, offline
   check dialog.
-- Ask Nib flow: try Gemini when online and not forced offline, then the
-  on-device model if enabled and its weights are cached, then the plain RAG
-  answer. Messages save to IndexedDB and optionally sync to Supabase.
+- Ask Nib flow: try Tomo Cloud when online and not forced offline, then the
+  on-device Tomo Model if enabled and its weights are cached, then the plain
+  RAG answer. Messages save to IndexedDB and optionally sync to Supabase.
+  Tomo may propose up to 2 new simple recipes in an answer using only kitchen
+  ingredients; those recipes are saved locally in IndexedDB (`learned`) and
+  join the cookbook.
 - Default online model is `gemini-3.5-flash-lite` (override with
   `GEMINI_MODEL`). `api/chat.js` streams plain text from Gemini and keeps the
   API key on the server. `vite.config.js` runs the same handler as a dev proxy.
@@ -104,6 +107,14 @@ fix the cause of any failure. Do not add a test framework unless asked.
   assets by the `tomo-sw` Vite plugin during build and emitted as `dist/sw.js`.
   `src/main.jsx` registers it only in production. Do not manually create
   `public/sw.js`.
+- Direct Android APK (temporary distribution): Capacitor wraps the built
+  `dist/` with `capacitor.config.json` and the `android/` project. Build with
+  `npx cap sync android`, then `./gradlew assembleDebug` in `android/` using
+  JDK 21 (`~/.jdks/jbr-21.0.11`) and `ANDROID_HOME` at the local Android SDK.
+  Copy `android/app/build/outputs/apk/debug/app-debug.apk` to
+  `public/tomo.apk`. The APK is debug-signed and offline-first; the landing
+  page links to `/tomo.apk`. Online Gemini through `/api/chat` does not work
+  inside the APK because the server checks same-origin.
 
 ## Data and integrations
 
@@ -111,16 +122,23 @@ fix the cause of any failure. Do not add a test framework unless asked.
 - Recipe schema: `id`, `title`, `description`, `emoji`, `accent`, `category`,
   `time`, `serves`, `level`, `ingredients`, `steps`. The UI uses an accent
   monogram, not the emoji.
-- IndexedDB database name: `tomo`, Dexie version 1. Stores: `messages`
-  (`id, createdAt, synced`) and `settings` (`key`). Settings keys: `deviceId`,
-  `prefs`, `clearedAt`. `prefs` shape: `{ forceOffline, aiEnabled }`.
+- IndexedDB database name: `tomo`, Dexie version 3. Stores: `messages`
+  (`id, createdAt, synced, threadId`), `threads` (`id, updatedAt`),
+  `learned` (`id, createdAt`) and `settings` (`key`). Settings keys:
+  `deviceId`, `prefs`, `clearedAt`. `prefs` shape:
+  `{ forceOffline, aiEnabled, chatEngine, chatStyle, profileName,
+  learnRecipes }`. Chat is a single local thread; the Clear chat history
+  button removes every saved message. Chat settings open in a sheet inside
+  the chat panel.
 - Supabase backup (`src/lib/sync.js`) activates only when
   `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are both set. It lazily
   imports `@supabase/supabase-js`. Tables:
   - `tomo_messages`: chat rows keyed by `id`, separated by `device_id`, with
     `thread_id`, `role`, `text`, `paragraphs`, `plain`, `suggestions`,
-    `source`, `created_at`, `synced`.
+    `source`, `learned`, `created_at`, `synced`.
   - `tomo_state`: `device_id` primary key, `pantry`, `prefs`, `updated_at`.
+  - `tomo_threads`: chat thread rows keyed by `id`, separated by
+    `device_id` (optional backup; the app now keeps one local chat).
   - There is **no sign-in yet**. Current SQL policies allow `anon` and
     `authenticated` full access. Do not store private data until auth and
     per-user policies exist.

@@ -41,7 +41,8 @@ with no internet once loaded or installed.
 
 ## Capabilities and Constraints
 
-- Brand name: **Tomo**. Mascot and chat host: **Nib**, a pixel kitchen sprite.
+- Brand name: **TOMO — Today's Original Meal Options**. Mascot and chat host:
+  **Nib**, a pixel kitchen sprite.
 - 40 recipes in `src/data/recipes.js`, each with id, title, description, emoji,
   accent, category, time, serves, level, ingredients and steps.
 - 46 ingredients in 8 groups, defined in `src/lib/ingredients.js`.
@@ -92,7 +93,7 @@ with no internet once loaded or installed.
 ## Evidence on Hand
 
 - `src/data/recipes.js`: the 40 recipes.
-- `public/nib.png`: generated mascot portrait (see `public/nib-provenance.txt`).
+- `public/nib.png`: transparent RGBA export of the Nib pixel sprite, built from `scripts/make-icons.mjs` (see `public/nib-provenance.txt`).
 - No photos or customer claims exist.
 
 ## Product Principles
