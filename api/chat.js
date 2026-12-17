@@ -1,22 +1,109 @@
 // Vercel serverless function: streams a grounded answer from Gemini.
 // The API key stays on the server as GEMINI_API_KEY.
 // The browser sends { system, user } and receives plain UTF-8 text chunks.
+//
+// Basic abuse protection: POST + JSON only, same-origin browser requests,
+// body size cap, per-IP rate limit, bounded output and an upstream timeout.
+// The limiter is in memory per warm instance. See SECURITY.md for its limits.
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const MAX_SYSTEM = 6000;
 const MAX_USER = 5000;
+const MAX_BODY_BYTES = 16000;
+const RATE_LIMIT_MAX = 15;
+const RATE_WINDOW_MS = 60_000;
+const UPSTREAM_TIMEOUT_MS = 30_000;
 
-function json(status, body) {
-  return Response.json(body, { status });
+// IP -> recent request timestamps. Cleared lazily as entries age out.
+const hits = new Map();
+
+function json(status, body, headers = {}) {
+  return Response.json(body, {
+    status,
+    headers: { 'Cache-Control': 'no-store', ...headers },
+  });
+}
+
+function clientIp(request) {
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0].trim();
+  return request.headers.get('x-real-ip') || 'unknown';
+}
+
+// Browser requests from another site are rejected. Requests without an Origin
+// header (curl, server-to-server) still pass and hit the rate limiter.
+function isSameOrigin(request) {
+  const origin = request.headers.get('origin');
+  if (!origin) return true;
+  try {
+    const host =
+      request.headers.get('x-forwarded-host') || request.headers.get('host');
+    if (!host) return true;
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+function rateLimit(ip, now = Date.now()) {
+  const recent = (hits.get(ip) || []).filter((time) => now - time < RATE_WINDOW_MS);
+  if (recent.length >= RATE_LIMIT_MAX) {
+    hits.set(ip, recent);
+    const retryAfter = Math.ceil(
+      (RATE_WINDOW_MS - (now - recent[0])) / 1000
+    );
+    return { ok: false, retryAfter: Math.max(1, retryAfter) };
+  }
+  recent.push(now);
+  hits.set(ip, recent);
+  if (hits.size > 2000) {
+    for (const [key, times] of hits) {
+      if (!times.some((time) => now - time < RATE_WINDOW_MS)) hits.delete(key);
+    }
+  }
+  return { ok: true };
 }
 
 export async function POST(request) {
+  if (!isSameOrigin(request)) {
+    return json(403, { error: 'forbidden_origin' });
+  }
+
+  const limit = rateLimit(clientIp(request));
+  if (!limit.ok) {
+    return json(
+      429,
+      { error: 'rate_limited' },
+      { 'Retry-After': String(limit.retryAfter) }
+    );
+  }
+
   const key = process.env.GEMINI_API_KEY;
   if (!key) return json(503, { error: 'not_configured' });
 
+  const contentType = (request.headers.get('content-type') || '').toLowerCase();
+  if (!contentType.includes('application/json')) {
+    return json(415, { error: 'unsupported_media_type' });
+  }
+
+  const declared = Number(request.headers.get('content-length') || 0);
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return json(413, { error: 'too_large' });
+  }
+
+  let raw;
+  try {
+    raw = await request.text();
+  } catch {
+    return json(400, { error: 'bad_request' });
+  }
+  if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
+    return json(413, { error: 'too_large' });
+  }
+
   let body;
   try {
-    body = await request.json();
+    body = JSON.parse(raw);
   } catch {
     return json(400, { error: 'bad_request' });
   }
@@ -30,13 +117,16 @@ export async function POST(request) {
       temperature: 0.4,
       topP: 0.9,
       maxOutputTokens: 260,
-      thinkingConfig: { thinkingBudget: 0 },
     },
   };
   if (system) payload.systemInstruction = { parts: [{ text: system }] };
 
   let upstream;
   try {
+    const timeout =
+      typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
+        : undefined;
     upstream = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         MODEL
@@ -48,6 +138,7 @@ export async function POST(request) {
           'x-goog-api-key': key,
         },
         body: JSON.stringify(payload),
+        signal: timeout,
       }
     );
   } catch {
@@ -85,6 +176,10 @@ export async function POST(request) {
       };
       try {
         while (true) {
+          if (request.signal?.aborted) {
+            await reader.cancel().catch(() => {});
+            break;
+          }
           const { value, done } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });

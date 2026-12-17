@@ -46,12 +46,27 @@ function geminiDevProxy(env) {
     }
     (async () => {
       const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
+      let total = 0;
+      for await (const chunk of req) {
+        total += chunk.length;
+        if (total > 16000) {
+          res.statusCode = 413;
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify({ error: 'too_large' }));
+          return;
+        }
+        chunks.push(chunk);
+      }
+      const headers = {
+        'content-type': req.headers['content-type'] || 'application/json',
+        'x-forwarded-for':
+          req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '',
+        'x-forwarded-host': req.headers.host || '127.0.0.1:5173',
+      };
+      if (req.headers.origin) headers.origin = req.headers.origin;
       const request = new Request('http://127.0.0.1/api/chat', {
         method: 'POST',
-        headers: {
-          'content-type': req.headers['content-type'] || 'application/json',
-        },
+        headers,
         body: Buffer.concat(chunks),
       });
       const response = await geminiPost(request);
@@ -61,6 +76,8 @@ function geminiDevProxy(env) {
         response.headers.get('content-type') || 'application/json'
       );
       res.setHeader('cache-control', 'no-store');
+      const retryAfter = response.headers.get('retry-after');
+      if (retryAfter) res.setHeader('retry-after', retryAfter);
       if (!response.body) {
         res.end();
         return;
