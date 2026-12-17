@@ -52,8 +52,45 @@ function webllmCacheNames() {
   return caches.keys().then((names) => names.filter((name) => name.startsWith('webllm/')));
 }
 
-// Checks the browser cache that WebLLM uses for model weights.
+const READY_KEY_PREFIX = 'tomo:model-ready:';
+
+function readReadyMarker(modelId) {
+  try {
+    return window.localStorage.getItem(`${READY_KEY_PREFIX}${modelId}`) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeReadyMarker(modelId, ready) {
+  try {
+    const key = `${READY_KEY_PREFIX}${modelId}`;
+    if (ready) window.localStorage.setItem(key, '1');
+    else window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+function clearAllReadyMarkers() {
+  try {
+    for (let i = window.localStorage.length - 1; i >= 0; i -= 1) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith(READY_KEY_PREFIX)) {
+        window.localStorage.removeItem(key);
+      }
+    }
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+// Checks both our completion marker and the browser cache that WebLLM uses.
+// Requiring the completion marker prevents a partial/aborted download (where
+// only the config JSON was cached at 0%) from showing up as "Downloaded".
 export async function modelCached(model) {
+  if (!model?.id) return false;
+  if (!readReadyMarker(model.id)) return false;
   try {
     const names = await webllmCacheNames();
     const modelCaches = names.filter((name) => name === 'webllm/model' || name.startsWith('webllm/model'));
@@ -64,6 +101,7 @@ export async function modelCached(model) {
         return true;
       }
     }
+    writeReadyMarker(model.id, false);
     return false;
   } catch {
     return false;
@@ -74,6 +112,30 @@ let engine = null;
 let engineId = null;
 let loading = null;
 let progressHandler = null;
+const listeners = new Set();
+
+let downloadState = {
+  phase: 'idle', // 'idle' | 'downloading' | 'ready' | 'error'
+  modelId: null,
+  progress: 0,
+  text: '',
+  error: '',
+};
+
+function setDownloadState(patch) {
+  downloadState = { ...downloadState, ...patch };
+  listeners.forEach((fn) => fn(downloadState));
+}
+
+export function getDownloadState() {
+  return downloadState;
+}
+
+export function subscribeModelState(listener) {
+  listeners.add(listener);
+  listener(downloadState);
+  return () => listeners.delete(listener);
+}
 
 export function onModelProgress(handler) {
   progressHandler = handler;
@@ -84,25 +146,53 @@ export async function ensureEngine(model) {
   if (engine && engineId === model.id) return engine;
   if (loading && engineId === model.id) return loading;
   engineId = model.id;
+  setDownloadState({
+    phase: 'downloading',
+    modelId: model.id,
+    progress: 0,
+    text: 'Starting download…',
+    error: '',
+  });
   loading = import('@mlc-ai/web-llm')
     .then((webllm) =>
       webllm.CreateMLCEngine(model.id, {
         initProgressCallback: (report) => {
-          progressHandler?.({
-            progress: typeof report.progress === 'number' ? report.progress : 0,
-            text: report.text || '',
+          const progress = typeof report.progress === 'number' ? report.progress : 0;
+          const text = report.text || '';
+          setDownloadState({
+            phase: 'downloading',
+            modelId: model.id,
+            progress,
+            text,
+            error: '',
           });
+          progressHandler?.({ progress, text });
         },
       })
     )
     .then((created) => {
       engine = created;
       loading = null;
+      writeReadyMarker(model.id, true);
+      setDownloadState({
+        phase: 'ready',
+        modelId: model.id,
+        progress: 1,
+        text: 'Ready on this device.',
+        error: '',
+      });
       return created;
     })
     .catch((error) => {
       loading = null;
       engineId = null;
+      setDownloadState({
+        phase: 'error',
+        modelId: model.id,
+        progress: 0,
+        text: '',
+        error: String(error?.message || 'Download failed.'),
+      });
       throw error;
     });
   return loading;
@@ -117,11 +207,16 @@ export function unloadEngine() {
   engine = null;
   engineId = null;
   loading = null;
+  if (downloadState.phase === 'downloading') {
+    setDownloadState({ phase: 'idle', modelId: null, progress: 0, text: '', error: '' });
+  }
 }
 
 // Removes the downloaded model files from this browser.
 export async function deleteLocalModel() {
   unloadEngine();
+  clearAllReadyMarkers();
+  setDownloadState({ phase: 'idle', modelId: null, progress: 0, text: '', error: '' });
   try {
     const names = await webllmCacheNames();
     for (const name of names) await caches.delete(name);

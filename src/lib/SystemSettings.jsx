@@ -1,11 +1,23 @@
 import { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
 import { IconClose, IconCheckCircle } from './icons.jsx';
 import { requestNotificationPermission, scheduleMealReminders } from './reminders.js';
+import { applyAppUpdate, checkForUpdate } from './updater.js';
 
-export default function SystemSettings({ open, prefs, onPrefsChange, onClose, onOfflineCheck }) {
+export default function SystemSettings({
+  open,
+  prefs,
+  onPrefsChange,
+  onClose,
+  onOfflineCheck,
+  updateInfo,
+  onUpdateFound,
+}) {
   const [permission, setPermission] = useState(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
   );
+  const [updateStatus, setUpdateStatus] = useState('');
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   useEffect(() => {
     scheduleMealReminders(Boolean(prefs?.mealReminders));
@@ -26,13 +38,36 @@ export default function SystemSettings({ open, prefs, onPrefsChange, onClose, on
     onPrefsChange({ ...prefs, mealReminders: !prefs.mealReminders });
   };
 
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateStatus('Checking for updates…');
+    const result = await checkForUpdate();
+    setCheckingUpdate(false);
+    if (result.available) {
+      onUpdateFound?.(result);
+      setUpdateStatus('A new version of Tomo is ready.');
+    } else if (result.reason === 'offline') {
+      setUpdateStatus('Could not check while offline.');
+    } else {
+      setUpdateStatus('You are on the latest version.');
+    }
+  };
+
   return (
-    <div
-      className="fixed inset-0 z-[75] flex items-end justify-center bg-scrim animate-scrim-in sm:items-center sm:p-6"
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.16 }}
+      className="fixed inset-0 z-[75] flex items-end justify-center bg-scrim sm:items-center sm:p-6"
       onClick={onClose}
     >
-      <div
-        className="flex max-h-[92dvh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-2xl bg-paper animate-msg-in sm:rounded-2xl"
+      <motion.div
+        initial={{ opacity: 0, y: 18, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 12, scale: 0.98 }}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        className="flex max-h-[92dvh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-2xl bg-paper sm:rounded-2xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="system-settings-title"
@@ -53,6 +88,24 @@ export default function SystemSettings({ open, prefs, onPrefsChange, onClose, on
         </header>
 
         <div className="overflow-y-auto overscroll-contain px-4 py-4 space-y-4">
+          <div>
+            <label className="block">
+              <span className="text-body font-semibold text-ink">Profile name</span>
+              <input
+                type="text"
+                value={prefs.profileName || ''}
+                onChange={(event) =>
+                  onPrefsChange({ ...prefs, profileName: event.target.value })
+                }
+                placeholder="For example: Sam"
+                className="ui-input mt-1.5"
+              />
+            </label>
+            <p className="mt-1 text-sm text-ink-mute text-pretty">
+              Used in Nib&apos;s greeting. Saved only on this device.
+            </p>
+          </div>
+
           <ToggleRow
             label="Auto sync"
             description="Back up chat and kitchen automatically when online."
@@ -66,8 +119,8 @@ export default function SystemSettings({ open, prefs, onPrefsChange, onClose, on
               permission === 'unsupported'
                 ? 'This browser does not support notifications.'
                 : permission === 'denied'
-                  ? 'Notifications are blocked in this browser.'
-                  : 'Notify at breakfast, lunch and dinner.'
+                  ? 'Notifications are blocked in your browser settings.'
+                  : 'Notify at 8:00 AM, 12:30 PM, and 6:30 PM while Tomo is open.'
             }
             checked={Boolean(prefs.mealReminders)}
             onChange={toggleReminders}
@@ -75,6 +128,27 @@ export default function SystemSettings({ open, prefs, onPrefsChange, onClose, on
           />
 
           <div className="border-t border-line pt-3 space-y-2">
+            {updateInfo?.available ? (
+              <button
+                type="button"
+                onClick={() => applyAppUpdate(updateInfo.apkUrl)}
+                className="ui-btn-primary w-full"
+              >
+                Update Tomo now
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={checkingUpdate}
+                onClick={handleCheckUpdate}
+                className="ui-btn-secondary w-full disabled:opacity-50"
+              >
+                {checkingUpdate ? 'Checking…' : 'Check for updates'}
+              </button>
+            )}
+            {updateStatus && (
+              <p className="text-sm text-ink-mute text-pretty">{updateStatus}</p>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -92,11 +166,11 @@ export default function SystemSettings({ open, prefs, onPrefsChange, onClose, on
           </div>
 
           <p className="text-label text-ink-mute">
-            TOMO — Today's Original Meal Options
+            TOMO — Today&apos;s Original Meal Options
           </p>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 

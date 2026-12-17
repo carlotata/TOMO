@@ -4,8 +4,11 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { POST as geminiPost } from './api/chat.js';
 
+const BUILD_ID = new Date().toISOString().replace(/[:.]/g, '-');
+
 // Builds public/sw.js from sw.template.js and injects the hashed JS, CSS and
 // font files, so the service worker can precache all of them on install.
+// Also emits version.json so Web and APK can check for live updates.
 // Lazy chunks (the optional on-device model library) are left out on purpose.
 function tomoServiceWorker() {
   return {
@@ -29,6 +32,11 @@ function tomoServiceWorker() {
         built.map((file) => JSON.stringify(file)).join(',\n  ')
       );
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({ build: BUILD_ID, apkUrl: 'https://tomokitchen.vercel.app/tomo.apk' }, null, 2),
+      });
     },
   };
 }
@@ -108,6 +116,9 @@ function geminiDevProxy(env) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
+    define: {
+      __APP_BUILD__: JSON.stringify(BUILD_ID),
+    },
     plugins: [react(), tailwindcss(), tomoServiceWorker(), geminiDevProxy(env)],
     server: { host: '127.0.0.1', port: 5173 },
     preview: { host: '127.0.0.1', port: 4173 },

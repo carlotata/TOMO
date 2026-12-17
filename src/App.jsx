@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { RECIPES } from './data/recipes.js';
 import { GROUPS, INGREDIENT_MAP } from './lib/ingredients.js';
 import { rankRecipes, scoreRecipes } from './lib/match.js';
@@ -12,7 +13,9 @@ import {
   generateLocal,
   modelCached,
   pickModel,
+  subscribeModelState,
 } from './lib/localModel.js';
+import { applyAppUpdate, checkForUpdate } from './lib/updater.js';
 import {
   clearMessages,
   DEFAULT_PREFS,
@@ -73,6 +76,9 @@ import {
 } from './lib/icons.jsx';
 
 const STORAGE_KEY = 'cook-from-what-you-have:pantry';
+const CUSTOM_ITEMS_KEY = 'cook-from-what-you-have:custom-items';
+const COOKED_COUNT_KEY = 'cook-from-what-you-have:cooked-count';
+const PAGE_SIZE = 12;
 
 const TABS = [
   { id: 'all', label: 'All' },
@@ -100,11 +106,33 @@ const STARTERS_EMPTY = [
   'What can I swap for cream?',
 ];
 
-function loadPantry() {
+function loadCustomItems() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(CUSTOM_ITEMS_KEY) || '[]');
+    if (!Array.isArray(saved)) return [];
+    return saved
+      .filter((item) => item && typeof item.id === 'string' && typeof item.name === 'string')
+      .slice(0, 80);
+  } catch {
+    return [];
+  }
+}
+
+function loadCookedCount() {
+  try {
+    const n = Number(window.localStorage.getItem(COOKED_COUNT_KEY) || 0);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function loadPantry(customList = []) {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '[]');
     if (!Array.isArray(saved)) return new Set();
-    return new Set(saved.filter((id) => INGREDIENT_MAP[id]));
+    const customIds = new Set(customList.map((item) => item.id));
+    return new Set(saved.filter((id) => INGREDIENT_MAP[id] || customIds.has(id)));
   } catch {
     return new Set();
   }
@@ -114,22 +142,16 @@ function ingredientName(id) {
   return INGREDIENT_MAP[id]?.name || id;
 }
 
-function newThread(id = newId()) {
-  const now = new Date().toISOString();
-  return { id, title: 'New chat', createdAt: now, updatedAt: now };
-}
-
-function titleFrom(text) {
-  const clean = String(text).replace(/\s+/g, ' ').trim();
-  return clean.length > 40 ? `${clean.slice(0, 39)}…` : clean || 'New chat';
-}
-
 export default function App() {
   const [booting, setBooting] = useState(true);
-  const [have, setHave] = useState(loadPantry);
+  const [customItems, setCustomItems] = useState(loadCustomItems);
+  const [have, setHave] = useState(() => loadPantry(loadCustomItems()));
+  const [cookedCount, setCookedCount] = useState(loadCookedCount);
+  const [updateInfo, setUpdateInfo] = useState(null);
   const [query, setQuery] = useState('');
   const [groupOpen, setGroupOpen] = useState({});
   const [tab, setTab] = useState('all');
+  const [page, setPage] = useState(1);
   const [activeId, setActiveId] = useState(null);
   const [mobileTab, setMobileTab] = useState('kitchen');
   const [chatOpen, setChatOpen] = useState(false);
@@ -191,6 +213,47 @@ export default function App() {
     }
   }, [have]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(customItems));
+    } catch {
+      // Ignore storage failures.
+    }
+  }, [customItems]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(COOKED_COUNT_KEY, String(cookedCount));
+    } catch {
+      // Ignore storage failures.
+    }
+  }, [cookedCount]);
+
+  // Keep prefs in sync if a background Tomo Model download finishes while settings are closed.
+  useEffect(() => {
+    return subscribeModelState((state) => {
+      if (state.phase === 'ready' && !prefsRef.current.aiEnabled) {
+        updatePrefs({ ...prefsRef.current, aiEnabled: true, chatEngine: 'local' });
+      }
+    });
+  }, []);
+
+  // Check for live Web/APK updates on load and when reconnecting.
+  useEffect(() => {
+    let alive = true;
+    const run = async () => {
+      const result = await checkForUpdate();
+      if (alive && result.available) setUpdateInfo(result);
+    };
+    run();
+    const onOnline = () => run();
+    window.addEventListener('online', onOnline);
+    return () => {
+      alive = false;
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
+
   // Load saved chat and settings from IndexedDB. One local chat: no accounts,
   // no chat history. Clearing removes every saved message.
   useEffect(() => {
@@ -244,10 +307,11 @@ export default function App() {
   const active = allRecipes.find((recipe) => recipe.id === activeId) || null;
 
   useEffect(() => {
-    if (!active && !chatOpen && !offlineOpen) return undefined;
+    if (!active && !chatOpen && !offlineOpen && !systemOpen) return undefined;
     const onKey = (event) => {
       if (event.key !== 'Escape') return;
       if (active) setActiveId(null);
+      else if (systemOpen) setSystemOpen(false);
       else if (offlineOpen) setOfflineOpen(false);
       else setChatOpen(false);
     };
@@ -258,7 +322,7 @@ export default function App() {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [active, chatOpen, offlineOpen]);
+  }, [active, chatOpen, offlineOpen, systemOpen]);
 
   useEffect(() => {
     if (active) closeRef.current?.focus();
@@ -333,19 +397,69 @@ export default function App() {
     return true;
   });
 
+  const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedVisible = visible.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, have, learned]);
+
+  const addCustomItem = (rawName) => {
+    const clean = String(rawName || '').trim().replace(/\s+/g, ' ');
+    if (!clean) return;
+    const id = clean.toLowerCase();
+    if (!INGREDIENT_MAP[id] && !customItems.some((item) => item.id === id)) {
+      const label = clean.charAt(0).toUpperCase() + clean.slice(1);
+      setCustomItems((prev) => [{ id, name: label }, ...prev]);
+    }
+    setHave((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+    setQuery('');
+  };
+
+  const pickStarterStaples = () => {
+    setHave((prev) => {
+      const next = new Set(prev);
+      ['egg', 'rice', 'onion', 'garlic', 'soy sauce', 'olive oil'].forEach((id) =>
+        next.add(id)
+      );
+      return next;
+    });
+  };
+
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return GROUPS.map((group) => ({
-      ...group,
-      pickedCount: group.items.filter((item) => have.has(item.id)).length,
-      items: group.items.filter(
-        (item) =>
-          !q ||
-          item.name.toLowerCase().includes(q) ||
-          item.id.includes(q)
-      ),
-    })).filter((group) => group.items.length > 0);
-  }, [query, have]);
+    const baseGroups =
+      customItems.length > 0
+        ? [{ id: 'custom', label: 'My items', items: customItems }, ...GROUPS]
+        : GROUPS;
+    return baseGroups
+      .map((group) => ({
+        ...group,
+        pickedCount: group.items.filter((item) => have.has(item.id)).length,
+        items: group.items.filter(
+          (item) =>
+            !q ||
+            item.name.toLowerCase().includes(q) ||
+            item.id.includes(q)
+        ),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [query, have, customItems]);
+
+  const trimmedQuery = query.trim();
+  const queryAlreadyExists =
+    trimmedQuery.length > 0 &&
+    (Boolean(INGREDIENT_MAP[trimmedQuery.toLowerCase()]) ||
+      customItems.some((item) => item.id === trimmedQuery.toLowerCase()));
+  const topReady = ranked.find((recipe) => recipe.missing.length === 0) || null;
 
   const searching = query.trim().length > 0;
 
@@ -463,27 +577,6 @@ export default function App() {
     setMessages((prev) => [...prev, userMessage]);
     saveMessage(userMessage);
     setInput('');
-
-    const current = threadsRef.current.find(
-      (thread) => thread.id === activeThread
-    );
-    const nextTitle =
-      current && current.title && current.title !== 'New chat'
-        ? current.title
-        : titleFrom(text);
-    const updatedThread = {
-      ...(current || newThread(activeThread)),
-      id: activeThread,
-      title: nextTitle,
-      updatedAt: now,
-    };
-    const nextThreads = [
-      updatedThread,
-      ...threadsRef.current.filter((thread) => thread.id !== activeThread),
-    ];
-    threadsRef.current = nextThreads;
-    setThreads(nextThreads);
-    saveThread(updatedThread);
 
     const rag = askNib(text, haveNow);
     const plain = rag.paragraphs;
@@ -655,7 +748,42 @@ export default function App() {
   if (booting) return <Splash />;
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-dvh bg-paper text-ink">
+      <AnimatePresence>
+        {updateInfo?.available && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden border-b border-line bg-ink text-cream"
+            role="status"
+          >
+            <div className="ui-page flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+              <span className="font-semibold">
+                A new version of Tomo is ready.
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => applyAppUpdate(updateInfo.apkUrl)}
+                  className="rounded-md bg-cream px-3 py-1 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-opacity hover:opacity-90"
+                >
+                  Update now
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUpdateInfo(null)}
+                  aria-label="Dismiss update notice"
+                  className="text-xs font-semibold text-cream-soft hover:text-cream"
+                >
+                  Later
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <a
         href="#results"
         className="fixed left-3 top-3 z-[90] -translate-y-24 rounded-lg bg-ink px-3 py-2 text-sm font-semibold text-cream transition-transform focus:translate-y-0"
@@ -687,16 +815,6 @@ export default function App() {
               className="ui-icon-btn border-cream/60 bg-transparent text-cream hover:border-cream hover:bg-cream hover:text-tomato-deep"
             >
               <IconMenu width={18} height={18} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setOfflineOpen(true)}
-              aria-label="Offline check"
-              className="ui-btn-cream-outline px-2.5 sm:px-3.5"
-            >
-              <IconCheckCircle width={18} height={18} />
-              <span className="hidden sm:inline">Offline check</span>
             </button>
 
             <button
@@ -733,20 +851,20 @@ export default function App() {
             </div>
             <div className="flex flex-col gap-0.5 px-2">
               <span className="font-display text-status font-extrabold tabular leading-none">
-                {counts.almost}
+                {cookedCount}
               </span>
               <span className="text-label font-bold uppercase tracking-[0.08em] text-cream-soft">
-                One or two short
+                Meals cooked
               </span>
             </div>
           </div>
         </div>
       </header>
 
-      <main className="ui-page grid gap-6 pb-28 pt-5 sm:pt-6 lg:grid-cols-[332px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pb-16 lg:pt-7">
+      <main className="ui-page grid gap-6 pb-28 pt-5 sm:pt-6 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pb-16 lg:pt-7">
         {/* ---------------- Kitchen checklist ---------------- */}
         <aside
-          className={`ui-panel flex-col lg:sticky lg:top-5 lg:flex lg:max-h-[calc(100vh-40px)] ${
+          className={`ui-panel flex-col lg:flex ${
             mobileTab === 'kitchen' ? 'flex' : 'hidden'
           }`}
           aria-label="Your kitchen"
@@ -781,10 +899,23 @@ export default function App() {
             />
           </label>
 
-          <div className="mt-2 border-b border-line lg:-mr-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
-            {groups.length === 0 && (
+          {trimmedQuery && !queryAlreadyExists && (
+            <button
+              type="button"
+              onClick={() => addCustomItem(trimmedQuery)}
+              className="mt-2.5 flex w-full items-center justify-between gap-2 rounded-lg border border-dashed border-ink bg-panel px-3 py-2 text-left text-sm font-semibold text-ink transition-colors hover:bg-paper"
+            >
+              <span>+ Add “{trimmedQuery}” to my kitchen</span>
+              <span className="text-label uppercase tracking-[0.06em] text-ink-mute">
+                Custom
+              </span>
+            </button>
+          )}
+
+          <div className="mt-2 border-b border-line">
+            {groups.length === 0 && !trimmedQuery && (
               <p className="mx-0.5 mt-3.5 text-sm text-ink-mute text-pretty">
-                No ingredient matches “{query}”. Try a shorter word.
+                No ingredients yet.
               </p>
             )}
             {groups.map((group, index) => {
@@ -796,7 +927,7 @@ export default function App() {
                     onClick={() => toggleGroup(group.id, open)}
                     aria-expanded={open}
                     aria-controls={`ingredient-group-${group.id}`}
-                    className="flex w-full items-center justify-between gap-2 py-2.5 text-left transition-colors hover:text-ink"
+                    className="flex w-full items-center justify-between gap-2 py-3 text-left transition-colors hover:text-ink"
                   >
                     <span className="flex min-w-0 items-baseline gap-2">
                       <span className="ui-label text-ink">{group.label}</span>
@@ -824,7 +955,7 @@ export default function App() {
                   {open && (
                     <div
                       id={`ingredient-group-${group.id}`}
-                      className="flex flex-wrap gap-1.5 pb-3"
+                      className="flex flex-wrap gap-2 pb-3.5"
                     >
                       {group.items.map((item) => {
                         const picked = have.has(item.id);
@@ -852,6 +983,77 @@ export default function App() {
         {/* ---------------- Recipe index ---------------- */}
         <section id="results" aria-label="Recipes">
           <div className={mobileTab === 'recipes' ? 'block' : 'hidden lg:block'}>
+            <motion.div
+              layout
+              className="mb-5 rounded-xl border border-line-strong bg-panel p-4"
+            >
+              <p className="text-label font-bold uppercase tracking-[0.08em] text-tomato-deep">
+                Today&apos;s meal goal
+              </p>
+              {!hasAnything ? (
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
+                  <p className="max-w-[46ch] text-sm text-ink-soft text-pretty">
+                    1. Pick what&apos;s in your kitchen (or add your own items). 2. Cook what&apos;s ready or ask Nib. 3. Tap &ldquo;I cooked this!&rdquo; to track meals.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={pickStarterStaples}
+                    className="ui-btn-primary"
+                  >
+                    Try starter staples
+                  </button>
+                </div>
+              ) : topReady ? (
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-body font-bold text-ink">
+                      Ready to cook: {topReady.title}
+                    </p>
+                    <p className="text-sm text-ink-mute">
+                      {counts.ready} {counts.ready === 1 ? 'meal' : 'meals'} ready now from your {have.size} items.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveId(topReady.id)}
+                      className="ui-btn-primary"
+                    >
+                      Cook this now
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChatOpen(true)}
+                      className="ui-btn-secondary"
+                    >
+                      Ask Nib
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-body font-bold text-ink">
+                      You have {have.size} {have.size === 1 ? 'item' : 'items'} — let Nib invent a meal
+                    </p>
+                    <p className="text-sm text-ink-mute">
+                      No built-in recipe matches all items yet, or add 1–2 more staples.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChatOpen(true);
+                      ask(`What can I cook using only ${[...have].map(ingredientName).join(', ')}?`);
+                    }}
+                    className="ui-btn-primary"
+                  >
+                    Invent a meal with Nib
+                  </button>
+                </div>
+              )}
+            </motion.div>
+
             <div className="flex flex-col gap-4 pb-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-5">
               <div className="min-w-0">
                 <h2 className="ui-heading">
@@ -904,17 +1106,51 @@ export default function App() {
                   </p>
                 </div>
               ) : (
-                <ol className="list-none border-t-2 border-ink p-0">
-                  {visible.map((recipe) => (
-                    <RecipeRow
-                      key={recipe.id}
-                      recipe={recipe}
-                      have={have}
-                      showMatch={hasAnything}
-                      onOpen={() => setActiveId(recipe.id)}
-                    />
-                  ))}
-                </ol>
+                <>
+                  <ol className="list-none border-t-2 border-ink p-0">
+                    {pagedVisible.map((recipe) => (
+                      <RecipeRow
+                        key={recipe.id}
+                        recipe={recipe}
+                        have={have}
+                        showMatch={hasAnything}
+                        onOpen={() => setActiveId(recipe.id)}
+                      />
+                    ))}
+                  </ol>
+                  {totalPages > 1 && (
+                    <nav
+                      aria-label="Recipe pages"
+                      className="mt-5 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <button
+                        type="button"
+                        disabled={safePage <= 1}
+                        onClick={() => {
+                          setPage((p) => Math.max(1, p - 1));
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="ui-btn-secondary disabled:opacity-40"
+                      >
+                        Previous
+                      </button>
+                      <span className="text-sm font-semibold tabular text-ink-soft">
+                        Page {safePage} of {totalPages} ({visible.length} recipes)
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safePage >= totalPages}
+                        onClick={() => {
+                          setPage((p) => Math.min(totalPages, p + 1));
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="ui-btn-secondary disabled:opacity-40"
+                      >
+                        Next
+                      </button>
+                    </nav>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -953,6 +1189,7 @@ export default function App() {
           have={have}
           closeRef={closeRef}
           onClose={() => setActiveId(null)}
+          onCooked={() => setCookedCount((c) => c + 1)}
         />
       )}
 
@@ -965,13 +1202,19 @@ export default function App() {
         />
       )}
 
-      <SystemSettings
-        open={systemOpen}
-        prefs={prefs}
-        onPrefsChange={updatePrefs}
-        onClose={() => setSystemOpen(false)}
-        onOfflineCheck={() => setOfflineOpen(true)}
-      />
+      <AnimatePresence>
+        {systemOpen && (
+          <SystemSettings
+            open={systemOpen}
+            prefs={prefs}
+            onPrefsChange={updatePrefs}
+            onClose={() => setSystemOpen(false)}
+            onOfflineCheck={() => setOfflineOpen(true)}
+            updateInfo={updateInfo}
+            onUpdateFound={setUpdateInfo}
+          />
+        )}
+      </AnimatePresence>
 
       {/* ---------------- Ask Nib (online Gemini, on-device AI, RAG fallback) ---------------- */}
       {chatOpen && (
@@ -999,6 +1242,7 @@ export default function App() {
         </Suspense>
       )}
     </div>
+    </MotionConfig>
   );
 }
 
@@ -1137,7 +1381,8 @@ function RecipeRow({ recipe, have, showMatch, onOpen }) {
   );
 }
 
-function RecipeDrawer({ recipe, have, closeRef, onClose }) {
+function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked }) {
+  const [cookedNow, setCookedNow] = useState(false);
   const missing = recipe.ingredients.filter((id) => !have.has(id));
   const haveCount = recipe.ingredients.length - missing.length;
 
@@ -1279,6 +1524,30 @@ function RecipeDrawer({ recipe, have, closeRef, onClose }) {
               </li>
             ))}
           </ol>
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-panel p-4">
+            <div className="min-w-0">
+              <p className="text-body font-bold text-ink">
+                {cookedNow ? 'Nice work — meal logged!' : 'Finished cooking?'}
+              </p>
+              <p className="text-sm text-ink-mute">
+                {cookedNow
+                  ? 'Added to your Meals cooked counter.'
+                  : 'Mark it cooked to track your home-cooked meals.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={cookedNow}
+              onClick={() => {
+                setCookedNow(true);
+                onCooked?.();
+              }}
+              className="ui-btn-primary disabled:opacity-60"
+            >
+              {cookedNow ? 'Cooked!' : 'I cooked this!'}
+            </button>
+          </div>
         </div>
       </aside>
     </div>

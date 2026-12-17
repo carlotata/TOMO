@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { INGREDIENT_MAP } from './ingredients.js';
+import { getDownloadState, subscribeModelState } from './localModel.js';
 import Nib from './Nib.jsx';
 import AiSettings from './AiSettings.jsx';
 import {
@@ -51,12 +52,25 @@ export default function ChatPanel({
 }) {
   const [sheet, setSheet] = useState(null);
   const [plainId, setPlainId] = useState(null);
+  const [dlState, setDlState] = useState(() => getDownloadState());
   const sheetCloseRef = useRef(null);
+
+  useEffect(() => subscribeModelState(setDlState), []);
 
   const busy = thinking || generating !== null;
   const thinkingMood = busy;
   const chatStyle = prefs?.chatStyle || 'bubble';
   const profileName = prefs?.profileName || '';
+  const chatEngine = prefs?.chatEngine || (isNative ? 'local' : 'online');
+  const dlPct = Math.round(Math.min(1, Math.max(0, dlState.progress || 0)) * 100);
+  const modeStatus =
+    dlState.phase === 'downloading'
+      ? { label: `Downloading Tomo Model · ${dlPct}%`, dot: 'bg-basil animate-pulse' }
+      : !isNative && chatEngine === 'online' && online && !prefs?.forceOffline
+        ? { label: 'Tomo Cloud · online', dot: 'bg-basil' }
+        : prefs?.aiEnabled
+          ? { label: 'Tomo Model · on-device', dot: 'bg-basil' }
+          : { label: 'Tomo recipes · offline', dot: 'bg-tally' };
 
   useEffect(() => {
     if (!sheet) return undefined;
@@ -107,10 +121,10 @@ export default function ChatPanel({
             </h2>
             <p className="mt-1 flex items-center gap-1.5 text-label font-semibold text-ink-mute">
               <span
-                className="inline-block size-2 flex-none rounded-full bg-basil"
+                className={`inline-block size-2 flex-none rounded-full ${modeStatus.dot}`}
                 aria-hidden="true"
               />
-              Works offline
+              {modeStatus.label}
             </p>
           </div>
           <button
@@ -408,7 +422,6 @@ export default function ChatPanel({
               <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
                 <h3 id="chat-sheet-title" className="ui-title text-lg">
                   {sheet === 'menu' && 'Chat settings'}
-                  {sheet === 'profile' && 'Profile'}
                   {sheet === 'style' && 'Chat style'}
                   {sheet === 'settings' && 'AI settings'}
                 </h3>
@@ -427,18 +440,13 @@ export default function ChatPanel({
                 {sheet === 'menu' && (
                   <div className="space-y-2">
                     <MenuButton
-                      label="Profile"
-                      description="Your name in the chat."
-                      onClick={() => setSheet('profile')}
-                    />
-                    <MenuButton
                       label="Chat style"
                       description="Bubbles or plain text."
                       onClick={() => setSheet('style')}
                     />
                     <MenuButton
-                      label="Answer settings"
-                      description="Choose online or on-device answers."
+                      label="AI settings"
+                      description="Choose Tomo Cloud online or on-device Tomo Model."
                       onClick={() => setSheet('settings')}
                     />
                     <div className="border-t border-line pt-3">
@@ -453,33 +461,6 @@ export default function ChatPanel({
                         Clear chat history
                       </button>
                     </div>
-                  </div>
-                )}
-
-                {sheet === 'profile' && (
-                  <div className="space-y-3">
-                    <button
-                      type="button"
-                      onClick={() => setSheet('menu')}
-                      className="ui-link"
-                    >
-                      Back
-                    </button>
-                    <label className="block">
-                      <span className="ui-label">Your name</span>
-                      <input
-                        type="text"
-                        value={profileName}
-                        onChange={(event) =>
-                          updatePref('profileName', event.target.value)
-                        }
-                        placeholder="For example: Sam"
-                        className="ui-input mt-2"
-                      />
-                    </label>
-                    <p className="text-sm text-ink-mute text-pretty">
-                      Used for the greeting. Nothing is sent anywhere.
-                    </p>
                   </div>
                 )}
 

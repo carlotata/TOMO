@@ -17,7 +17,7 @@ const FEATURES = [
   {
     mark: '03',
     title: 'Ask Nib',
-    body: 'Online answers come from Gemini. Offline, add a small on-device model or use the plain recipe search. Recipe cards always come from the 40 local recipes.',
+    body: 'Online answers come from Tomo Cloud. Offline, add a small Tomo Model or use the plain recipe search. Recipe cards always come from the local recipes.',
     Icon: IconChat,
   },
 ];

@@ -3,16 +3,17 @@ import {
   checkWebGpu,
   deleteLocalModel,
   ensureEngine,
+  getDownloadState,
   modelCached,
-  onModelProgress,
   pickModel,
+  subscribeModelState,
   unloadEngine,
 } from './localModel.js';
 
 const PRIMARY = 'ui-btn-primary';
 const SECONDARY = 'ui-btn-secondary';
 
-// Answer settings inside Ask Nib: chat mode, on-device model and clearing chat.
+// AI settings inside Ask Nib: chat mode, on-device model and clearing chat.
 // The model never downloads until the cook presses the download button.
 export default function AiSettings({
   prefs,
@@ -21,11 +22,20 @@ export default function AiSettings({
   isNative,
   onClearChat,
 }) {
-  const [phase, setPhase] = useState('checking');
+  const [supportPhase, setSupportPhase] = useState('checking'); // 'checking' | 'unsupported' | 'ready'
   const [model, setModel] = useState(null);
   const [cached, setCached] = useState(false);
-  const [progress, setProgress] = useState({ value: 0, text: '' });
-  const [errorText, setErrorText] = useState('');
+  const [dlState, setDlState] = useState(() => getDownloadState());
+
+  useEffect(() => {
+    const unsubscribe = subscribeModelState((next) => {
+      setDlState(next);
+      if (next.phase === 'ready') {
+        setCached(true);
+      }
+    });
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -33,7 +43,7 @@ export default function AiSettings({
       const support = await checkWebGpu();
       if (!alive) return;
       if (!support.ok) {
-        setPhase('unsupported');
+        setSupportPhase('unsupported');
         return;
       }
       const nextModel = pickModel(support);
@@ -41,8 +51,8 @@ export default function AiSettings({
       const isCached = await modelCached(nextModel);
       if (!alive) return;
       setCached(isCached);
-      setPhase('idle');
-      if (prefs.aiEnabled && !isCached) {
+      setSupportPhase('ready');
+      if (prefs.aiEnabled && !isCached && getDownloadState().phase !== 'downloading') {
         onPrefsChange({ ...prefs, aiEnabled: false });
       }
     })();
@@ -53,20 +63,12 @@ export default function AiSettings({
 
   const download = async () => {
     if (!model) return;
-    setPhase('downloading');
-    setProgress({ value: 0, text: 'Starting…' });
-    setErrorText('');
-    onModelProgress((report) =>
-      setProgress({ value: report.progress || 0, text: report.text || '' })
-    );
     try {
       await ensureEngine(model);
       setCached(true);
-      setPhase('idle');
       onPrefsChange({ ...prefs, aiEnabled: true, chatEngine: 'local' });
-    } catch (error) {
-      setErrorText(String(error?.message || ''));
-      setPhase('error');
+    } catch {
+      // Error state is tracked in localModel.js via dlState.
     }
   };
 
@@ -80,21 +82,37 @@ export default function AiSettings({
   const remove = async () => {
     await deleteLocalModel();
     setCached(false);
-    setPhase('idle');
     onPrefsChange({ ...prefs, aiEnabled: false, chatEngine: 'online' });
   };
 
+  const isDownloading = dlState.phase === 'downloading';
+  const phase =
+    supportPhase !== 'ready'
+      ? supportPhase
+      : isDownloading
+        ? 'downloading'
+        : dlState.phase === 'error' && !cached
+          ? 'error'
+          : 'idle';
+
   const chatMode = prefs.chatEngine || (isNative ? 'local' : 'online');
-  const aiOn = prefs.aiEnabled && cached;
-  const pct = Math.round(Math.min(1, Math.max(0, progress.value || 0)) * 100);
+  const aiOn = prefs.aiEnabled && cached && !isDownloading;
+  const pct = Math.round(Math.min(1, Math.max(0, dlState.progress || 0)) * 100);
+  const statusBadge = isDownloading
+    ? `Downloading · ${pct}%`
+    : aiOn
+      ? 'On'
+      : cached
+        ? 'Downloaded · off'
+        : 'Not downloaded';
   const modeText =
     chatMode === 'local'
       ? aiOn
-        ? 'Now: Tomo Model on this device, with Tomo recipes as fallback.'
-        : 'Now: Tomo recipes on this device.'
+        ? 'Active: Tomo Model on this device (offline ready).'
+        : 'Active: Tomo recipes on this device. Download the Tomo Model below for richer offline wording.'
       : online
-        ? 'Now: Tomo Cloud online. Offline, Nib uses the Tomo Model or Tomo recipes.'
-        : 'Now: offline. Tomo recipes on this device.';
+        ? 'Active: Tomo Cloud (online). When offline, Nib falls back to the Tomo Model or Tomo recipes.'
+        : 'Active: offline. Using Tomo recipes on this device.';
 
   return (
     <div className="space-y-4 text-ink">
@@ -174,10 +192,10 @@ export default function AiSettings({
           <p className="text-body font-semibold text-ink">Tomo Model</p>
           <span
             className={`text-label font-bold uppercase tracking-[0.07em] ${
-              aiOn ? 'text-basil' : 'text-ink-mute'
+              aiOn || isDownloading ? 'text-basil' : 'text-ink-mute'
             }`}
           >
-            {aiOn ? 'On' : cached ? 'Downloaded · off' : 'Not downloaded'}
+            {statusBadge}
           </span>
         </div>
 
@@ -213,7 +231,7 @@ export default function AiSettings({
               </div>
             </div>
             <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-              {progress.text || 'Keep this tab open. The files are saved for offline use.'}
+              {dlState.text || 'Downloading in the background. You can close this panel — just keep the browser tab open.'}
             </p>
           </div>
         )}
@@ -223,7 +241,7 @@ export default function AiSettings({
             <p className="text-sm text-tomato-deep text-pretty">
               The model could not start on this device. Nib will use the Tomo
               recipes. {online ? '' : ' Connect to the internet and try again.'}
-              {errorText ? ` (${errorText.slice(0, 80)})` : ''}
+              {dlState.error ? ` (${dlState.error.slice(0, 80)})` : ''}
             </p>
             <button
               type="button"
