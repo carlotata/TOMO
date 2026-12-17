@@ -31,6 +31,8 @@ export const DEFAULT_PREFS = {
   chatStyle: 'bubble', // 'bubble' | 'plain'
   profileName: '',
   learnRecipes: true, // save new recipes Nib writes into the local cookbook
+  autoSync: true, // back up chat and kitchen automatically
+  mealReminders: false, // notify at breakfast, lunch and dinner
 };
 
 export function newId() {

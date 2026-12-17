@@ -410,7 +410,7 @@ export default function ChatPanel({
                   {sheet === 'menu' && 'Chat settings'}
                   {sheet === 'profile' && 'Profile'}
                   {sheet === 'style' && 'Chat style'}
-                  {sheet === 'settings' && 'Answer settings'}
+                  {sheet === 'settings' && 'AI settings'}
                 </h3>
                 <button
                   ref={sheetCloseRef}
@@ -438,7 +438,7 @@ export default function ChatPanel({
                     />
                     <MenuButton
                       label="Answer settings"
-                      description="Tomo Cloud, Tomo Model, offline mode."
+                      description="Choose online or on-device answers."
                       onClick={() => setSheet('settings')}
                     />
                     <div className="border-t border-line pt-3">

@@ -34,6 +34,8 @@ import {
   syncConfigured,
 } from './lib/sync.js';
 import OfflineDialog from './lib/OfflineCheck.jsx';
+import SystemSettings from './lib/SystemSettings.jsx';
+import { scheduleMealReminders } from './lib/reminders.js';
 const ChatPanel = lazy(() => import('./lib/ChatPanel.jsx'));
 function ChatSkeleton() {
   return (
@@ -63,6 +65,7 @@ import {
   IconCheckCircle,
   IconChevron,
   IconClock,
+  IconMenu,
   IconClose,
   IconKitchen,
   IconList,
@@ -131,6 +134,7 @@ export default function App() {
   const [mobileTab, setMobileTab] = useState('kitchen');
   const [chatOpen, setChatOpen] = useState(false);
   const [offlineOpen, setOfflineOpen] = useState(false);
+  const [systemOpen, setSystemOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [learned, setLearned] = useState([]);
   const isNative = isNativeApp();
@@ -205,6 +209,7 @@ export default function App() {
       const nextPrefs = { ...DEFAULT_PREFS, ...storedPrefs };
       prefsRef.current = nextPrefs;
       setPrefs(nextPrefs);
+      scheduleMealReminders(Boolean(nextPrefs.mealReminders));
     })();
     return () => {
       alive = false;
@@ -380,7 +385,7 @@ export default function App() {
   // Cloud backup: push unsynced messages, pull new ones, save kitchen state.
   // Without Supabase env values this does nothing.
   const syncNow = async () => {
-    if (!syncConfigured || !navigator.onLine || syncingRef.current) return;
+    if (!syncConfigured || !prefsRef.current.autoSync || !navigator.onLine || syncingRef.current) return;
     syncingRef.current = true;
     setSyncLabel('Syncing…');
     try {
@@ -675,15 +680,14 @@ export default function App() {
           </div>
 
           <div className="flex flex-none items-center gap-2">
-            <span className="hidden items-center gap-1.5 rounded-md border border-cream/40 px-2 py-1 text-label font-semibold text-cream sm:inline-flex">
-              <span
-                className={`inline-block size-2 flex-none rounded-full ${
-                  online ? 'bg-cream' : 'border border-cream bg-transparent'
-                }`}
-                aria-hidden="true"
-              />
-              {online ? (syncConfigured ? syncLabel : 'Online') : 'Offline'}
-            </span>
+            <button
+              type="button"
+              onClick={() => setSystemOpen(true)}
+              aria-label="System settings"
+              className="ui-icon-btn border-cream/60 bg-transparent text-cream hover:border-cream hover:bg-cream hover:text-tomato-deep"
+            >
+              <IconMenu width={18} height={18} />
+            </button>
 
             <button
               type="button"
@@ -960,6 +964,14 @@ export default function App() {
           onClose={() => setOfflineOpen(false)}
         />
       )}
+
+      <SystemSettings
+        open={systemOpen}
+        prefs={prefs}
+        onPrefsChange={updatePrefs}
+        onClose={() => setSystemOpen(false)}
+        onOfflineCheck={() => setOfflineOpen(true)}
+      />
 
       {/* ---------------- Ask Nib (online Gemini, on-device AI, RAG fallback) ---------------- */}
       {chatOpen && (

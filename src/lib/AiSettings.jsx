@@ -99,7 +99,7 @@ export default function AiSettings({
   return (
     <div className="space-y-4 text-ink">
       <div>
-        <h3 className="ui-title-sm">Answer settings</h3>
+        <h3 className="ui-title-sm">AI settings</h3>
         <p className="mt-1 text-sm text-ink-soft text-pretty">
           Recipe cards always come from the Tomo recipes. The wording can come
           from Tomo Cloud when online, or a small Tomo Model on this device.
@@ -268,8 +268,12 @@ export default function AiSettings({
                   disabled={!online}
                   className={PRIMARY}
                 >
-                  Download &amp; turn on · {model.sizeText}
+                  Download Tomo Model · {model.sizeText}
                 </button>
+                <p className="text-sm text-ink-mute text-pretty">
+                  This only downloads the on-device model. Tomo Cloud online
+                  answers still work when you are online.
+                </p>
                 {!online && (
                   <p className="text-sm text-ink-mute text-pretty">
                     Connect to the internet for the first download. After that it
