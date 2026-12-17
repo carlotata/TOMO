@@ -1,12 +1,19 @@
-// In-app update checker for Web/PWA and Capacitor Android APK.
+// In-app update checker and OTA bundle sync for Web/PWA and Capacitor Android APK.
 // Compares the running __APP_BUILD__ against /version.json (or the live
-// Vercel origin when running inside the native APK).
+// Vercel origin when running inside the native APK). On Android APK, syncs
+// the updated web bundle directly inside the app via TomoUpdaterPlugin so the
+// user never has to download and reinstall an APK again and again.
 
+import { registerPlugin } from '@capacitor/core';
 import { isNativeApp } from './platform.js';
+
+const TomoUpdater = registerPlugin('TomoUpdater');
 
 const LIVE_ORIGIN = 'https://tomokitchen.vercel.app';
 const CURRENT_BUILD =
   typeof __APP_BUILD__ !== 'undefined' ? __APP_BUILD__ : 'dev';
+const CURRENT_BUILD_TIME =
+  typeof __APP_BUILD_TIME__ !== 'undefined' ? Number(__APP_BUILD_TIME__) : 0;
 
 export function getCurrentBuild() {
   return CURRENT_BUILD;
@@ -24,7 +31,11 @@ export async function checkForUpdate() {
     if (!res.ok) return { available: false, reason: 'offline' };
     const data = await res.json();
     const remoteBuild = String(data?.build || '');
+    const remoteTime = Number(data?.buildTime || 0);
     if (!remoteBuild || remoteBuild === CURRENT_BUILD) {
+      return { available: false, remoteBuild: CURRENT_BUILD, reason: 'latest' };
+    }
+    if (CURRENT_BUILD_TIME > 0 && remoteTime > 0 && remoteTime <= CURRENT_BUILD_TIME) {
       return { available: false, remoteBuild: CURRENT_BUILD, reason: 'latest' };
     }
     return {
@@ -37,12 +48,22 @@ export async function checkForUpdate() {
   }
 }
 
-export async function applyAppUpdate(apkUrl) {
+export async function applyAppUpdate(onStatus) {
   if (isNativeApp()) {
-    // Inside the Android APK, reload from the latest live build or fetch the updated package.
-    window.location.href = apkUrl || `${LIVE_ORIGIN}/tomo.apk`;
-    return;
+    onStatus?.('Syncing update inside Tomo…');
+    try {
+      await TomoUpdater.syncUpdate({ origin: LIVE_ORIGIN });
+      onStatus?.('Update synced! Reloading…');
+      return { ok: true };
+    } catch (err) {
+      onStatus?.(
+        `Could not sync automatically (${err?.message || 'network error'}). Try again when online.`
+      );
+      return { ok: false, error: err?.message || 'sync_failed' };
+    }
   }
+
+  onStatus?.('Applying update…');
   try {
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
@@ -63,4 +84,5 @@ export async function applyAppUpdate(apkUrl) {
     // Continue to reload even if cache cleanup fails.
   }
   window.location.reload();
+  return { ok: true };
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { RECIPES } from '../data/recipes.js';
+import { isNativeApp } from './platform.js';
 import { askNib } from './rag.js';
 import Nib from './Nib.jsx';
 import { IconCheck, IconClose } from './icons.jsx';
@@ -23,7 +24,9 @@ const IOS_STEPS = [
 // On-device offline check. Reads the installed-app mode, the files saved by
 // Tomo's service worker, and the local recipe helper. Makes no network request.
 async function checkOffline(have) {
+  const native = isNativeApp();
   const standalone =
+    native ||
     window.matchMedia?.('(display-mode: standalone)').matches === true ||
     window.navigator.standalone === true;
 
@@ -57,12 +60,15 @@ async function checkOffline(have) {
     '/apple-touch-icon.png',
   ].every((path) => paths.has(path));
   const savedOk =
-    workerActive && hasShell && hasScript && hasStyle && fonts >= 2 && hasIcons;
-  const saveDetail = savedOk
-    ? `${paths.size} files saved on this device: app, script, styles, ${fonts} fonts and icons.`
-    : import.meta.env.DEV
-      ? 'This is the dev server. The built app and the installed app save files for offline use.'
-      : 'Files are not ready yet. Keep Tomo open online for a moment, then run the check again.';
+    native ||
+    (workerActive && hasShell && hasScript && hasStyle && fonts >= 2 && hasIcons);
+  const saveDetail = native
+    ? 'Bundled inside the Android app on this device. Works offline immediately.'
+    : savedOk
+      ? `${paths.size} files saved on this device: app, script, styles, ${fonts} fonts and icons.`
+      : import.meta.env.DEV
+        ? 'This is the dev server. The built app and the installed app save files for offline use.'
+        : 'Files are not ready yet. Keep Tomo open online for a moment, then run the check again.';
 
   let ragOk = false;
   let ragDetail = 'The recipe helper did not answer. Reload the app.';

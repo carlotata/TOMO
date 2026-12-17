@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { RECIPES } from './data/recipes.js';
-import { GROUPS, INGREDIENT_MAP } from './lib/ingredients.js';
+import { GROUPS, INGREDIENTS, INGREDIENT_MAP } from './lib/ingredients.js';
 import { rankRecipes, scoreRecipes } from './lib/match.js';
 import { normalizeLearnedList } from './lib/learn.js';
 import { isNativeApp } from './lib/platform.js';
@@ -36,7 +36,6 @@ import {
   pushState,
   syncConfigured,
 } from './lib/sync.js';
-import OfflineDialog from './lib/OfflineCheck.jsx';
 import SystemSettings from './lib/SystemSettings.jsx';
 import { scheduleMealReminders } from './lib/reminders.js';
 const ChatPanel = lazy(() => import('./lib/ChatPanel.jsx'));
@@ -84,6 +83,7 @@ const TABS = [
   { id: 'all', label: 'All' },
   { id: 'ready', label: 'Cook now' },
   { id: 'almost', label: '1–2 missing' },
+  { id: 'ai', label: 'AI recipes' },
 ];
 
 const NAV = [
@@ -151,6 +151,9 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [groupOpen, setGroupOpen] = useState({});
   const [tab, setTab] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [cooking, setCooking] = useState(false);
+  const [cookingRecipe, setCookingRecipe] = useState(null);
   const [page, setPage] = useState(1);
   const [activeId, setActiveId] = useState(null);
   const [mobileTab, setMobileTab] = useState('kitchen');
@@ -386,6 +389,7 @@ export default function App() {
       almost: ranked.filter(
         (recipe) => recipe.missing.length >= 1 && recipe.missing.length <= 2
       ).length,
+      ai: ranked.filter((recipe) => Boolean(recipe.learned)).length,
     }),
     [ranked]
   );
@@ -394,6 +398,7 @@ export default function App() {
     if (tab === 'ready') return recipe.missing.length === 0;
     if (tab === 'almost')
       return recipe.missing.length >= 1 && recipe.missing.length <= 2;
+    if (tab === 'ai') return Boolean(recipe.learned);
     return true;
   });
 
@@ -883,8 +888,8 @@ export default function App() {
           </div>
           <p className="mt-1.5 text-sm text-ink-mute text-pretty sm:text-meta">
             {hasAnything
-              ? `${have.size} picked. Open a group to add or remove items.`
-              : 'Tick everything you have at home. Groups open as you pick.'}
+              ? `${have.size} picked. Tap sprites to add or remove.`
+              : 'Tap the ingredients you have at home.'}
           </p>
 
           <label className="mt-4 flex h-11 items-center gap-2 rounded-lg border border-line-strong bg-paper px-3 text-ink-mute focus-within:border-ink focus-within:ring-1 focus-within:ring-ink">
@@ -912,77 +917,153 @@ export default function App() {
             </button>
           )}
 
-          <div className="mt-2 border-b border-line">
-            {groups.length === 0 && !trimmedQuery && (
-              <p className="mx-0.5 mt-3.5 text-sm text-ink-mute text-pretty">
-                No ingredients yet.
-              </p>
+          {/* Category filter pills */}
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('all')}
+              className={`rounded-full border px-3 py-1 text-label font-bold uppercase tracking-[0.06em] transition-colors ${
+                categoryFilter === 'all'
+                  ? 'border-ink bg-ink text-cream'
+                  : 'border-line-strong bg-paper text-ink-soft hover:text-ink'
+              }`}
+            >
+              All
+            </button>
+            {GROUPS.map((group) => (
+              <button
+                key={group.id}
+                type="button"
+                onClick={() => setCategoryFilter(group.id)}
+                className={`rounded-full border px-3 py-1 text-label font-bold uppercase tracking-[0.06em] transition-colors ${
+                  categoryFilter === group.id
+                    ? 'border-ink bg-ink text-cream'
+                    : 'border-line-strong bg-paper text-ink-soft hover:text-ink'
+                }`}
+              >
+                {group.label}
+              </button>
+            ))}
+            {customItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('custom')}
+                className={`rounded-full border px-3 py-1 text-label font-bold uppercase tracking-[0.06em] transition-colors ${
+                  categoryFilter === 'custom'
+                    ? 'border-ink bg-ink text-cream'
+                    : 'border-line-strong bg-paper text-ink-soft hover:text-ink'
+                }`}
+              >
+                My items
+              </button>
             )}
-            {groups.map((group, index) => {
-              const open = isGroupOpen(group, index);
-              return (
-                <section className="border-t border-line" key={group.id}>
+          </div>
+
+          {/* Visual sprite grid */}
+          <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {(categoryFilter === 'all'
+              ? [...INGREDIENTS, ...customItems.map((c) => ({ ...c, emoji: '🧺' }))]
+              : categoryFilter === 'custom'
+                ? customItems.map((c) => ({ ...c, emoji: '🧺' }))
+                : INGREDIENTS.filter(
+                    (item) =>
+                      GROUPS.find((g) => g.id === categoryFilter)?.items.some(
+                        (i) => i.id === item.id
+                      )
+                  )
+            )
+              .filter(
+                (item) =>
+                  !query.trim() ||
+                  item.name.toLowerCase().includes(query.trim().toLowerCase()) ||
+                  item.id.includes(query.trim().toLowerCase())
+              )
+              .map((item) => {
+                const picked = have.has(item.id);
+                return (
                   <button
+                    key={item.id}
                     type="button"
-                    onClick={() => toggleGroup(group.id, open)}
-                    aria-expanded={open}
-                    aria-controls={`ingredient-group-${group.id}`}
-                    className="flex w-full items-center justify-between gap-2 py-3 text-left transition-colors hover:text-ink"
+                    aria-pressed={picked}
+                    onClick={() => toggle(item.id)}
+                    className={`flex flex-col items-center gap-1 rounded-xl border-2 p-2 text-center transition-all ${
+                      picked
+                        ? 'border-basil bg-basil-tint scale-[1.02]'
+                        : 'border-line bg-paper hover:border-ink hover:bg-panel'
+                    }`}
                   >
-                    <span className="flex min-w-0 items-baseline gap-2">
-                      <span className="ui-label text-ink">{group.label}</span>
-                      <span className="text-label font-semibold tabular text-ink-mute">
-                        {group.pickedCount > 0
-                          ? `${group.pickedCount}/${group.items.length}`
-                          : group.items.length}
-                      </span>
+                    <span className="text-2xl leading-none" aria-hidden="true">
+                      {item.emoji || '🍽️'}
                     </span>
-                    <span className="flex flex-none items-center gap-2">
-                      {group.pickedCount > 0 && (
-                        <span className="rounded-sm bg-basil px-1.5 py-0.5 text-label font-bold tabular text-paper">
-                          {group.pickedCount}
-                        </span>
-                      )}
-                      <IconChevron
-                        width={16}
-                        height={16}
-                        className={`text-ink-mute transition-transform ${
-                          open ? 'rotate-180' : ''
-                        }`}
-                      />
+                    <span className="text-[11px] font-semibold leading-tight text-ink">
+                      {item.name}
                     </span>
                   </button>
-                  {open && (
-                    <div
-                      id={`ingredient-group-${group.id}`}
-                      className="flex flex-wrap gap-2 pb-3.5"
-                    >
-                      {group.items.map((item) => {
-                        const picked = have.has(item.id);
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            aria-pressed={picked}
-                            onClick={() => toggle(item.id)}
-                            className="ui-chip"
-                          >
-                            {picked && <IconCheck width={12} height={12} />}
-                            <span>{item.name}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
-              );
-            })}
+                );
+              })}
+          </div>
+
+          {/* Cook button */}
+          <div className="mt-4 border-t border-line pt-3">
+            <button
+              type="button"
+              disabled={!hasAnything}
+              onClick={() => {
+                if (!hasAnything) return;
+                setCooking(true);
+                setCookingRecipe(topReady);
+                window.setTimeout(() => {
+                  setCooking(false);
+                  if (topReady) setActiveId(topReady.id);
+                  else {
+                    setChatOpen(true);
+                    ask(
+                      `What can I cook using only ${[...have]
+                        .map(ingredientName)
+                        .join(', ')}?`
+                    );
+                  }
+                }, 1600);
+              }}
+              className="ui-btn-primary w-full disabled:opacity-40"
+            >
+              Cook with {have.size} {have.size === 1 ? 'item' : 'items'}
+            </button>
           </div>
         </aside>
 
         {/* ---------------- Recipe index ---------------- */}
         <section id="results" aria-label="Recipes">
           <div className={mobileTab === 'recipes' ? 'block' : 'hidden lg:block'}>
+            {/* Try this today suggestion */}
+            {ranked.length > 0 && (
+              <motion.div
+                layout
+                className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-basil/40 bg-basil-tint p-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-label font-bold uppercase tracking-[0.08em] text-basil">
+                    Try this today
+                  </p>
+                  <p className="mt-0.5 text-body font-bold text-ink">
+                    {(topReady || ranked[0]).title}
+                  </p>
+                  <p className="text-sm text-ink-mute">
+                    {(topReady || ranked[0]).missing.length === 0
+                      ? 'You have everything for this one.'
+                      : `You need ${(topReady || ranked[0]).missing.length} more item${(topReady || ranked[0]).missing.length === 1 ? '' : 's'}.`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveId((topReady || ranked[0]).id)}
+                  className="ui-btn-primary"
+                >
+                  Cook this
+                </button>
+              </motion.div>
+            )}
+
             <motion.div
               layout
               className="mb-5 rounded-xl border border-line-strong bg-panel p-4"
@@ -1100,9 +1181,11 @@ export default function App() {
                       : 'Nothing in this group yet'}
                   </h3>
                   <p className="mt-2 max-w-[46ch] text-sm text-ink-mute text-pretty">
-                    {tab === 'ready'
-                      ? 'Add one or two ingredients in your kitchen, or open “1–2 missing” for close matches.'
-                      : 'Add a few more ingredients in your kitchen to see recipes here.'}
+                    {tab === 'ai'
+                      ? 'No AI recipes yet. Ask Nib a question and it will learn new recipes for you.'
+                      : tab === 'ready'
+                        ? 'Add one or two ingredients in your kitchen, or open “1–2 missing” for close matches.'
+                        : 'Add a few more ingredients in your kitchen to see recipes here.'}
                   </p>
                 </div>
               ) : (
@@ -1182,6 +1265,47 @@ export default function App() {
         })}
       </nav>
 
+      {/* ---------------- Cooking animation ---------------- */}
+      <AnimatePresence>
+        {cooking && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[70] grid place-items-center bg-scrim"
+            role="status"
+            aria-live="polite"
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 12 }}
+              animate={{ scale: 1, y: 0 }}
+              className="flex flex-col items-center gap-4 rounded-2xl bg-paper px-8 py-7 shadow-drawer"
+            >
+              <motion.div
+                animate={{ rotate: [0, -8, 8, -8, 0], y: [0, -6, 0] }}
+                transition={{ duration: 1.2, repeat: Infinity }}
+                className="text-5xl"
+              >
+                🍳
+              </motion.div>
+              <p className="font-display text-lg font-bold uppercase tracking-[0.02em] text-ink">
+                Nib is cooking…
+              </p>
+              <div className="flex gap-1.5" aria-hidden="true">
+                {[0, 1, 2].map((i) => (
+                  <motion.span
+                    key={i}
+                    className="size-2 rounded-full bg-tomato"
+                    animate={{ y: [0, -8, 0] }}
+                    transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.15 }}
+                  />
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* ---------------- Recipe drawer ---------------- */}
       {active && (
         <RecipeDrawer
@@ -1193,15 +1317,6 @@ export default function App() {
         />
       )}
 
-      {/* ---------------- Offline check ---------------- */}
-      {offlineOpen && (
-        <OfflineDialog
-          have={have}
-          closeRef={offlineCloseRef}
-          onClose={() => setOfflineOpen(false)}
-        />
-      )}
-
       <AnimatePresence>
         {systemOpen && (
           <SystemSettings
@@ -1209,7 +1324,6 @@ export default function App() {
             prefs={prefs}
             onPrefsChange={updatePrefs}
             onClose={() => setSystemOpen(false)}
-            onOfflineCheck={() => setOfflineOpen(true)}
             updateInfo={updateInfo}
             onUpdateFound={setUpdateInfo}
           />

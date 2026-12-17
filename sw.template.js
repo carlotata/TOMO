@@ -4,7 +4,7 @@
 // everything cache-first so the app and the Nib assistant work with no network
 // after the very first visit.
 
-const CACHE = 'tomo-v3';
+const CACHE = __CACHE_VERSION__;
 const PRECACHE = [
   '/',
   '/index.html',
@@ -53,11 +53,22 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Always bypass cache for version checks and API endpoints.
+  if (url.pathname === '/version.json' || url.pathname.startsWith('/api/')) {
+    event.respondWith(fetch(request, { cache: 'no-store' }));
+    return;
+  }
 
   const MATCH = { ignoreVary: true };
   event.respondWith(

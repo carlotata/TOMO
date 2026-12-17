@@ -9,7 +9,6 @@ export default function SystemSettings({
   prefs,
   onPrefsChange,
   onClose,
-  onOfflineCheck,
   updateInfo,
   onUpdateFound,
 }) {
@@ -18,6 +17,7 @@ export default function SystemSettings({
   );
   const [updateStatus, setUpdateStatus] = useState('');
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [syncingUpdate, setSyncingUpdate] = useState(false);
 
   useEffect(() => {
     scheduleMealReminders(Boolean(prefs?.mealReminders));
@@ -131,10 +131,15 @@ export default function SystemSettings({
             {updateInfo?.available ? (
               <button
                 type="button"
-                onClick={() => applyAppUpdate(updateInfo.apkUrl)}
-                className="ui-btn-primary w-full"
+                disabled={syncingUpdate}
+                onClick={async () => {
+                  setSyncingUpdate(true);
+                  await applyAppUpdate((msg) => setUpdateStatus(msg));
+                  setSyncingUpdate(false);
+                }}
+                className="ui-btn-primary w-full disabled:opacity-60"
               >
-                Update Tomo now
+                {syncingUpdate ? 'Syncing update…' : 'Sync update inside Tomo'}
               </button>
             ) : (
               <button
@@ -149,17 +154,6 @@ export default function SystemSettings({
             {updateStatus && (
               <p className="text-sm text-ink-mute text-pretty">{updateStatus}</p>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOfflineCheck();
-              }}
-              className="ui-btn-secondary w-full"
-            >
-              <IconCheckCircle width={16} height={16} />
-              Offline check
-            </button>
             <a href="/landing" className="ui-btn-secondary w-full text-center">
               About Tomo
             </a>

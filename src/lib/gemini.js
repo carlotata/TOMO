@@ -2,8 +2,13 @@
 // key. The proxy streams plain text chunks. Any error throws, so the caller
 // can fall back to the on-device model or the plain recipe answers.
 
+import { isNativeApp } from './platform.js';
+
+const LIVE_CHAT_URL = 'https://tomokitchen.vercel.app/api/chat';
+
 export async function generateOnline({ system, user, onToken, signal }) {
-  const response = await fetch('/api/chat', {
+  const endpoint = isNativeApp() ? LIVE_CHAT_URL : '/api/chat';
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ system, user }),

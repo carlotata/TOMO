@@ -5,17 +5,23 @@ import tailwindcss from '@tailwindcss/vite';
 import { POST as geminiPost } from './api/chat.js';
 
 const BUILD_ID = new Date().toISOString().replace(/[:.]/g, '-');
+const BUILD_TIME = Date.now();
 
 // Builds public/sw.js from sw.template.js and injects the hashed JS, CSS and
 // font files, so the service worker can precache all of them on install.
-// Also emits version.json so Web and APK can check for live updates.
+// Also emits version.json with the full asset file list so both Web and the
+// Android APK can sync live updates directly inside the app.
 // Lazy chunks (the optional on-device model library) are left out on purpose.
 function tomoServiceWorker() {
   return {
     name: 'tomo-sw',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const built = Object.keys(bundle)
+      const allBuilt = Object.keys(bundle)
+        .filter((file) => /\.(js|css|woff2?|ttf|html)$/.test(file))
+        .map((file) => '/' + file)
+        .sort();
+      const precacheBuilt = Object.keys(bundle)
         .filter((file) => /\.(js|css|woff2?|ttf)$/.test(file))
         .filter((file) => {
           const item = bundle[file];
@@ -27,15 +33,42 @@ function tomoServiceWorker() {
         new URL('./sw.template.js', import.meta.url),
         'utf8'
       );
-      const source = template.replace(
-        '...__BUILT_ASSETS__',
-        built.map((file) => JSON.stringify(file)).join(',\n  ')
-      );
+      const source = template
+        .replace('__CACHE_VERSION__', JSON.stringify(`tomo-${BUILD_ID}`))
+        .replace(
+          '...__BUILT_ASSETS__',
+          precacheBuilt.map((file) => JSON.stringify(file)).join(',\n  ')
+        );
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+      const otaFiles = [
+        ...new Set([
+          '/index.html',
+          '/manifest.webmanifest',
+          '/icon.svg',
+          '/icon-maskable.svg',
+          '/icon-192.png',
+          '/icon-512.png',
+          '/icon-maskable-192.png',
+          '/icon-maskable-512.png',
+          '/apple-touch-icon.png',
+          '/nib.png',
+          ...precacheBuilt,
+          ...allBuilt.filter((f) => !f.includes('lib-')),
+        ]),
+      ];
       this.emitFile({
         type: 'asset',
         fileName: 'version.json',
-        source: JSON.stringify({ build: BUILD_ID, apkUrl: 'https://tomokitchen.vercel.app/tomo.apk' }, null, 2),
+        source: JSON.stringify(
+          {
+            build: BUILD_ID,
+            buildTime: BUILD_TIME,
+            apkUrl: 'https://tomokitchen.vercel.app/tomo.apk',
+            files: otaFiles,
+          },
+          null,
+          2
+        ),
       });
     },
   };
@@ -118,6 +151,7 @@ export default defineConfig(({ mode }) => {
   return {
     define: {
       __APP_BUILD__: JSON.stringify(BUILD_ID),
+      __APP_BUILD_TIME__: JSON.stringify(BUILD_TIME),
     },
     plugins: [react(), tailwindcss(), tomoServiceWorker(), geminiDevProxy(env)],
     server: { host: '127.0.0.1', port: 5173 },

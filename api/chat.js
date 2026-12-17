@@ -17,10 +17,31 @@ const UPSTREAM_TIMEOUT_MS = 30_000;
 // IP -> recent request timestamps. Cleared lazily as entries age out.
 const hits = new Map();
 
-function json(status, body, headers = {}) {
+const NATIVE_ORIGINS = new Set([
+  'https://localhost',
+  'http://localhost',
+  'capacitor://localhost',
+]);
+
+function corsHeaders(request) {
+  const origin = request.headers.get('origin') || '';
+  if (!NATIVE_ORIGINS.has(origin)) return {};
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    Vary: 'Origin',
+  };
+}
+
+function json(status, body, headers = {}, request = null) {
   return Response.json(body, {
     status,
-    headers: { 'Cache-Control': 'no-store', ...headers },
+    headers: {
+      'Cache-Control': 'no-store',
+      ...(request ? corsHeaders(request) : {}),
+      ...headers,
+    },
   });
 }
 
@@ -35,6 +56,7 @@ function clientIp(request) {
 function isSameOrigin(request) {
   const origin = request.headers.get('origin');
   if (!origin) return true;
+  if (NATIVE_ORIGINS.has(origin)) return true;
   try {
     const host =
       request.headers.get('x-forwarded-host') || request.headers.get('host');
@@ -43,6 +65,16 @@ function isSameOrigin(request) {
   } catch {
     return false;
   }
+}
+
+export async function OPTIONS(request) {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      'Cache-Control': 'no-store',
+      ...corsHeaders(request),
+    },
+  });
 }
 
 function rateLimit(ip, now = Date.now()) {
@@ -203,6 +235,7 @@ export async function POST(request) {
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',
       'Cache-Control': 'no-store',
+      ...corsHeaders(request),
     },
   });
 }
