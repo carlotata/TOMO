@@ -51,11 +51,14 @@ fix the cause of any failure. Do not add a test framework unless asked.
    fall back to the plain answer. Do not let a model invent recipes or
    ingredients.
 5. **Secrets stay out of the repo and the browser.** Never commit `.env`,
-   `.env.local` or any real key. Never read, print or paste the contents of
-   `.env.local`; ask the user to fill values themselves when needed. Only
-   `VITE_*` values reach the browser, and those must be safe public values
-   such as the Supabase URL and publishable key. `GEMINI_API_KEY` belongs on
-   the server (Vercel env or local `.env.local` used by the Vite proxy).
+   `.env.local` or any real key. Do not print or paste secret values in logs or
+   replies. The user may ask an agent to write a local key to `.env.local`;
+   that is acceptable for the ignored local file, but write it without echoing
+   it. Production secrets belong in Vercel env or another host secret store,
+   not in the repo. Only `VITE_*` values reach the browser, and those must be
+   safe public values such as the Supabase URL and publishable key.
+   `GEMINI_API_KEY` belongs on the server (Vercel env or local `.env.local`
+   used by the Vite proxy).
 6. **Hosted Supabase changes need permission.** Before anything changes in the
    hosted Supabase project, explain in plain words what will change and wait
    for the user's OK. This includes `db pull --remote`, `db push --remote`,
@@ -70,6 +73,11 @@ fix the cause of any failure. Do not add a test framework unless asked.
 9. **Do not touch local tool state.** `.impeccable/questions/` is ignored local
    state. `node_modules/`, `dist/`, `.env*` (except `.env.example`) and
    `supabase/.temp/` stay ignored.
+10. **Keep the docs in sync on every change.** When code, environment
+    variables, routes, API limits, SQL schema or deploy config change, update
+    the affected `.md` files in the same commit: `README.md`,
+    `docs/ARCHITECTURE.md`, `SECURITY.md`, `PRODUCT.md`, `DESIGN.md` and this
+    file. Do not let the docs describe an old state.
 
 ## App behaviour to preserve
 
@@ -122,24 +130,37 @@ fix the cause of any failure. Do not add a test framework unless asked.
 
 ## Supabase rollout state
 
-- Hosted project: `zztqyfpqgcquzeiwbyde`
-  (`https://zztqyfpqgcquzeiwbyde.supabase.co`).
-- Non-secret shell: project uses non-secret URL and publishable key. Local
-  `.env.local` was created with `VITE_SUPABASE_URL` and
-  `VITE_SUPABASE_ANON_KEY`; `GEMINI_API_KEY` is empty for the user to fill.
-- The user still needs to run `npx supabase login` in their own terminal.
-  After that: run `npx supabase link --project-ref zztqyfpqgcquzeiwbyde`, list
-  hosted tables, and proceed with the user's OK.
-- As last checked with the publishable key, `tomo_messages`, `tomo_state` and
-  `todos` did not exist. No table changes have been made to the hosted
-  project.
-- Planned connection check if the hosted database is empty: create a `todos`
+- Hosted project: `zztqyfpqgcquzeiwbyde` (`https://zztqyfpqgcquzeiwbyde.supabase.co`).
+- Supabase login is done (CLI also installed globally) and the project is
+  linked with `npx supabase link --project-ref zztqyfpqgcquzeiwbyde`.
+- Local `.env.local` holds `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
+  `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite`. Never commit it.
+- Read-only check: the hosted `public` schema had no tables. `tomo_messages`,
+  `tomo_state` and `todos` do not exist yet. Nothing has been created on the
+  hosted project.
+- Before any hosted change, explain it in plain words and wait for the user's
+  OK. Do not run `db pull --remote` without the user's OK.
+- Planned connection check when the hosted database is empty: create a `todos`
   table with a `title` column and one row, enable RLS with a public read
   policy, read it in the app, then ask the user whether to keep or drop it.
   `tomo_messages` and `tomo_state` are still needed for the backup feature.
-- Do not run `db pull --remote` without the user's OK.
 - Planned feature scope from the user: **database backup of chat and kitchen
   only** (no Auth, Storage, Realtime or Edge Functions for now).
+- Security rules for the hosted database are in `SECURITY.md`. The current
+  volunteer RLS policies are public and are not safe for private data.
+
+## Security checks after a change
+
+- Run `npm run build`.
+- Run `git grep -n -E 'AIza[0-9A-Za-z_-]{20,}|sb_secret_[A-Za-z0-9_-]{10,}|service_role'`
+  on tracked files and `git log --all -p | grep` for secrets before pushing.
+- After a build, check `dist/` does not contain the Gemini key or a Supabase
+  secret key. The WebLLM library has its own internal `AIza...` token string;
+  that is not our key.
+- Do not remove the controls in `api/chat.js` (same-origin check, JSON only,
+  16 KB body cap, 15 requests per IP per minute, 30 s upstream timeout) or the
+  headers in `vercel.json` without replacing them.
+- Update `SECURITY.md` with any new control, risk or next step.
 
 ## Git workflow
 

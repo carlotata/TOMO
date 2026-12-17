@@ -90,9 +90,18 @@ delete controls, and clearing chat history.
 - `api/chat.js` is a Vercel serverless function. It reads
   `GEMINI_API_KEY` and `GEMINI_MODEL` from the server environment, calls
   Gemini `streamGenerateContent`, and streams text chunks back. Default model:
-  `gemini-3.5-flash-lite`.
+  `gemini-3.5-flash-lite`. The generation config does not send
+  `thinkingConfig`; Gemini 3.5 Flash-Lite rejects the old `thinkingBudget: 0`
+  value with HTTP 400.
+- Security controls in the handler: same-origin browser requests only (403),
+  JSON POST only (415), body capped at 16 KB (413), 15 requests per IP per
+  60-second window (429 with `Retry-After`), system text capped at 6,000 chars,
+  user text capped at 5,000 chars, output capped at 260 tokens, and a 30-second
+  upstream timeout. Error responses do not include upstream details or keys.
+  The limiter is in memory per warm serverless instance; see `SECURITY.md`.
 - In dev, `vite.config.js` runs the same `POST` handler as middleware at
-  `/api/chat` and loads `GEMINI_API_KEY` / `GEMINI_MODEL` from env.
+  `/api/chat`, loads `GEMINI_API_KEY` / `GEMINI_MODEL` from env, forwards the
+  client IP and `Origin`, and caps the dev body at 16 KB.
 - Any error falls back to the next provider or the plain answer.
 
 ### 4.4 On-device path
@@ -136,8 +145,9 @@ Sync flow (`syncNow` in `App.jsx`):
 
 Schema is in `supabase/schema.sql`. There is no auth yet; rows are separated
 by random device id, and the current RLS policies allow public read/write for
-`anon` and `authenticated`. Do not store private data until Auth and
-per-user policies are added.
+`anon` and `authenticated`. **Do not store private data until Auth and per-user
+policies are added.** The publishable key is visible to everyone, so these
+policies let any visitor read or change all rows. See `SECURITY.md`.
 
 ## 6. Offline app shell (PWA)
 
@@ -159,7 +169,20 @@ per-user policies are added.
 - Dev server: `127.0.0.1:5173`. Preview: `127.0.0.1:4173`.
 - Vercel serves the Vite `dist` output and hosts `api/chat.js` with
   `GEMINI_API_KEY` in project environment variables.
+- `vercel.json` adds security headers: `X-Content-Type-Options`,
+  `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, HSTS and a
+  narrow CSP (`frame-ancestors 'none'; base-uri 'self'; object-src 'none'`).
 - For the installed PWA to update, a new build changes the generated
   `dist/sw.js` asset list.
 - Icons: regenerate with `node scripts/make-icons.mjs`; keep
   `public/nib-provenance.txt` with the generated mascot portrait.
+
+## 8. Security summary
+
+See `SECURITY.md` for full details and known risks. The main controls are:
+
+- Server-only Gemini key; no secret in `VITE_*` variables or the bundle.
+- Rate-limited, size-capped, same-origin `/api/chat` proxy.
+- Public Supabase RLS policies are a known risk until Auth is added.
+- Security headers from `vercel.json`.
+- Docs are updated in the same commit as any change to these controls.

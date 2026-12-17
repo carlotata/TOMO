@@ -60,8 +60,10 @@ with no internet once loaded or installed.
   optional on-device model through WebLLM when the cook turns it on (SmolLM2
   360M on phones, about 210 MB; Qwen2.5 1.5B on larger screens, about 870 MB;
   needs WebGPU and never downloads until the cook asks). Any error falls back to
-  the plain answer, which is always one tap away. Chat history and settings are
-  saved in IndexedDB (Dexie); "Stay offline only" skips Gemini.
+  the plain answer, which is always one tap away. The online proxy enforces a
+  per-IP rate limit, same-origin checks and a 16 KB request cap. Chat history
+  and settings are saved in IndexedDB (Dexie); "Stay offline only" skips
+  Gemini.
 - Routes: `/` is a landing page with a "Launch Tomo" link; `/app` is the
   workspace (see `vercel.json` rewrites).
 - Optional cloud backup: when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`

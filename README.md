@@ -13,15 +13,24 @@
   </p>
 </div>
 
-<p align="center">
-  <img src="docs/assets/workspace.png" alt="Tomo workspace: kitchen checklist beside ranked recipes" width="100%" />
-</p>
-
 Tomo is a pantry-first recipe matcher for home cooks. Tick the ingredients you
 already have. Tomo sorts 40 simple recipes by what is missing, names every
 missing item, and opens a clear Have/Need checklist and method. **Nib**, the
 tomato-red pixel sprite, helps from the chat panel — online, offline, or fully
 on the device.
+
+## Workspace
+
+<table>
+  <tr>
+    <th align="center">Phone (app layout)</th>
+    <th align="center">Desktop (web layout)</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/workspace-phone.png" alt="Tomo workspace on a phone: recipe list with bottom tab bar" width="260" /></td>
+    <td align="center"><img src="docs/assets/workspace-desktop.png" alt="Tomo workspace on desktop: kitchen checklist beside ranked recipes" width="660" /></td>
+  </tr>
+</table>
 
 ## At a glance
 
@@ -54,9 +63,16 @@ flowchart LR
 
 ### Ask Nib answers
 
-<p align="center">
-  <img src="docs/assets/ask-nib.png" alt="Ask Nib chat panel open beside the recipe workspace" width="100%" />
-</p>
+<table>
+  <tr>
+    <th align="center">Phone</th>
+    <th align="center">Desktop</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/ask-nib-phone.png" alt="Ask Nib chat panel on a phone" width="260" /></td>
+    <td align="center"><img src="docs/assets/ask-nib-desktop.png" alt="Ask Nib chat drawer on desktop" width="660" /></td>
+  </tr>
+</table>
 
 The plain recipe answer is always built on the device. A language model only
 rewrites a short answer from those recipe cards. Tomo tries the online model,
@@ -87,9 +103,16 @@ flowchart TD
 
 ## Landing page
 
-<p align="center">
-  <img src="docs/assets/landing.png" alt="Tomo landing page" width="55%" />
-</p>
+<table>
+  <tr>
+    <th align="center">Phone</th>
+    <th align="center">Desktop</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/landing-phone.png" alt="Tomo landing page on a phone" width="260" /></td>
+    <td align="center"><img src="docs/assets/landing-desktop.png" alt="Tomo landing page on desktop" width="660" /></td>
+  </tr>
+</table>
 
 ## Quick start
 
@@ -112,13 +135,15 @@ There is no test runner or linter. `npm run build` is the main check.
 ## Environment
 
 Copy `.env.example` to `.env.local` and fill values yourself. Never commit
-`.env.local` or paste secrets into chat.
+`.env.local` or paste secrets into chat. A local `.env.local` already holds
+the public Supabase values and the server-only Gemini key. Treat that file
+as secret.
 
 | Variable | Where | Notes |
 | --- | --- | --- |
 | `VITE_SUPABASE_URL` | browser | Supabase project URL. |
 | `VITE_SUPABASE_ANON_KEY` | browser | Supabase publishable key. Safe in browser only with RLS. |
-| `GEMINI_API_KEY` | server | Keep server-side. Empty in `.env.example`. |
+| `GEMINI_API_KEY` | server | Server-only. Set in `.env.local` or Vercel env. Never use `VITE_`. |
 | `GEMINI_MODEL` | server | Defaults to `gemini-3.5-flash-lite`. |
 
 `VITE_*` values are visible to anyone who loads the page. Never put a secret
@@ -144,13 +169,26 @@ key or database password in a `VITE_*` variable.
 
 ## Supabase status
 
-- Hosted project ref: `zztqyfpqgcquzeiwbyde`.
+- Hosted project ref: `zztqyfpqgcquzeiwbyde` (TOMO, Seoul).
+- Supabase login is done and the project is linked.
 - The backup feature expects `tomo_messages` and `tomo_state` (SQL in
   `supabase/schema.sql`).
-- The CLI is installed as a dev dependency. The project is **not linked yet**.
-- Run `npx supabase login` in your own terminal first. Then link the project.
+- The hosted `public` schema had no tables at the last read-only check.
+  Nothing has been created yet.
 - Before any hosted change, explain it in plain words and wait for the user's
   OK.
+
+## Security
+
+- Never commit `.env.local` or real keys. `VITE_*` values are public.
+- The Gemini key stays server-side in `api/chat.js`. The proxy accepts JSON
+  POST only, rejects cross-origin browser calls, caps the body at 16 KB, limits
+  each IP to 15 requests per minute per warm serverless instance, and times out
+  upstream calls.
+- `vercel.json` sends security headers on every response.
+- Supabase backup uses public RLS policies until Auth is added. Do not store
+  private data there yet.
+- Read `SECURITY.md` for the full list, known limits and next steps.
 
 ## Docs
 
@@ -161,3 +199,4 @@ key or database password in a `VITE_*` variable.
 | `docs/ARCHITECTURE.md` | End-to-end runtime flows and integrations. |
 | `AGENTS.md` | Rules and handoff notes for AI coding agents. |
 | `CLAUDE.md` | Pointer to `AGENTS.md` for Claude-based agents. |
+| `SECURITY.md` | Security controls, secrets rules, known risks and next steps. |

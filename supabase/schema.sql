@@ -1,9 +1,10 @@
 -- Tomo sync schema for Supabase. Run this in the Supabase SQL editor.
 --
--- Note: Tomo has no sign-in yet. Rows are separated by a random device id
--- kept in the browser, and the policies below allow the public anon key to
--- read and write them. Do not store anything private here until you add
--- Supabase Auth and replace the policies with `user_id = auth.uid()`.
+-- SECURITY WARNING: Tomo has no sign-in yet. Rows are separated by a random
+-- device id kept in the browser, but the policies below let anyone with the
+-- publishable key read and write EVERY row in both tables. Keep only
+-- non-private sync data here. Add Supabase Auth and replace the policies with
+-- `user_id = auth.uid()` before storing private messages. See SECURITY.md.
 
 create table if not exists public.tomo_messages (
   id uuid primary key,
