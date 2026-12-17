@@ -1,0 +1,83 @@
+// Optional cloud backup through Supabase. Runs only when both env values are
+// set and the browser is online. Local IndexedDB is always the first copy.
+// The Supabase client is loaded on first sync, not on page load.
+
+const url = import.meta.env.VITE_SUPABASE_URL;
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+export const syncConfigured = Boolean(url && anonKey);
+
+let clientPromise = null;
+function getClient() {
+  if (!clientPromise) {
+    clientPromise = import('@supabase/supabase-js')
+      .then(({ createClient }) => createClient(url, anonKey))
+      .catch((error) => {
+        clientPromise = null;
+        throw error;
+      });
+  }
+  return clientPromise;
+}
+
+function rowOf(message, deviceId) {
+  return {
+    id: message.id,
+    device_id: deviceId,
+    thread_id: 'main',
+    role: message.role,
+    text: message.text ?? null,
+    paragraphs: message.paragraphs ?? null,
+    plain: message.plain ?? null,
+    suggestions: message.suggestions ?? null,
+    source: message.source ?? null,
+    created_at: message.createdAt,
+    synced: true,
+  };
+}
+
+export async function pushMessages(deviceId, messages) {
+  if (!syncConfigured || messages.length === 0) return;
+  const client = await getClient();
+  const { error } = await client
+    .from('tomo_messages')
+    .upsert(messages.map((message) => rowOf(message, deviceId)));
+  if (error) throw error;
+}
+
+export async function pullMessages(deviceId, clearedAt) {
+  if (!syncConfigured) return [];
+  const client = await getClient();
+  let query = client
+    .from('tomo_messages')
+    .select('*')
+    .eq('device_id', deviceId)
+    .order('created_at', { ascending: true })
+    .limit(200);
+  if (clearedAt) query = query.gt('created_at', clearedAt);
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data || []).map((row) => ({
+    id: row.id,
+    role: row.role,
+    text: row.text ?? undefined,
+    paragraphs: row.paragraphs ?? [],
+    plain: row.plain ?? [],
+    suggestions: row.suggestions ?? [],
+    source: row.source ?? 'rag',
+    createdAt: row.created_at,
+    synced: true,
+  }));
+}
+
+export async function pushState(deviceId, state) {
+  if (!syncConfigured) return;
+  const client = await getClient();
+  const { error } = await client.from('tomo_state').upsert({
+    device_id: deviceId,
+    pantry: state.pantry,
+    prefs: state.prefs,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+}
