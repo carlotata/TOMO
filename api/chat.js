@@ -2,7 +2,7 @@
 // The API key stays on the server as GEMINI_API_KEY.
 // The browser sends { system, user } and receives plain UTF-8 text chunks.
 
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const MAX_SYSTEM = 6000;
 const MAX_USER = 5000;
 

@@ -83,7 +83,7 @@ export default function AiSettings({ prefs, onPrefsChange, online, onClearChat }
       ? aiOn
         ? `Now: ${model.label} on this device, with plain answers as fallback.`
         : 'Now: plain recipe answers on this device.'
-      : 'Now: Gemini 2.5 Flash (online). Offline, Nib uses the on-device model or plain answers.';
+      : 'Now: Gemini 3.5 Flash-Lite (online). Offline, Nib uses the on-device model or plain answers.';
 
   return (
     <div className="space-y-4 text-ink">

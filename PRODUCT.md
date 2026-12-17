@@ -55,7 +55,7 @@ with no internet once loaded or installed.
   thinking bubble while the assistant composes an answer.
 - Ask Nib chat: hybrid answers. `src/lib/rag.js` always retrieves the recipe
   cards (keyword scoring, intent filters, swaps, pantry-aware) and writes the
-  plain recipe answer. The wording can come from Gemini 2.5 Flash when online
+  plain recipe answer. The wording can come from Gemini 3.5 Flash-Lite when online
   through the server proxy `/api/chat` (key stays on the server), or from an
   optional on-device model through WebLLM when the cook turns it on (SmolLM2
   360M on phones, about 210 MB; Qwen2.5 1.5B on larger screens, about 870 MB;
