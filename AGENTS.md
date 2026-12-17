@@ -135,19 +135,19 @@ fix the cause of any failure. Do not add a test framework unless asked.
   linked with `npx supabase link --project-ref zztqyfpqgcquzeiwbyde`.
 - Local `.env.local` holds `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
   `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite`. Never commit it.
-- Migrations `20261217204909_create_tomo_backup_tables.sql` and
-  `20261217205047_create_todos_check.sql` were applied to the hosted project.
-  Tables `tomo_messages` and `tomo_state` exist for backup. Temporary `todos`
-  exists with one row (`Tomo connection check`) and a public read policy.
-- The `todos` table is waiting for the user's keep or drop choice. It is not
-  used by the app. If the user says drop it, add a new migration with
-  `npx supabase migration new drop_todos_check`, write `drop table if exists
-  public.todos;`, preview with `db push --dry-run --remote`, then push with
-  `--yes --remote`. Do not edit old migrations.
+- Migrations applied to the hosted project:
+  `20261217204909_create_tomo_backup_tables.sql`,
+  `20261217205047_create_todos_check.sql` and
+  `20261217205706_drop_todos_check.sql`. Tables `tomo_messages` and `tomo_state`
+  exist for backup. The temporary `todos` table was created for the
+  connection check, read back, then dropped at the user's request.
+- Connection check passed: the `todos` row read with the publishable key,
+  anonymous insert was blocked, and both backup tables are reachable.
 - Before any hosted change, explain it in plain words and wait for the user's
   OK. Do not run `db pull --remote` without the user's OK.
-- Connection check was verified with the publishable key: the `todos` row
-  reads back, anonymous insert is blocked, and both backup tables are ready.
+- Future hosted changes: create a migration with `npx supabase migration new
+  <name>`, write the SQL, preview with `db push --dry-run --remote`, then push
+  with `--yes --remote`. Do not edit old migrations.
 - Planned feature scope from the user: **database backup of chat and kitchen
   only** (no Auth, Storage, Realtime or Edge Functions for now).
 - Security rules for the hosted database are in `SECURITY.md`. The current

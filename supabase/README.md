@@ -10,8 +10,9 @@ The project is linked with the Supabase CLI.
   `tomo_messages` and `tomo_state` on the hosted project. `schema.sql` keeps
   the same SQL for reference.
 - `migrations/20261217205047_create_todos_check.sql` created a temporary
-  `todos` table with one row and a public read policy. It is pending keep or
-  drop.
+  `todos` table for the connection check. The check passed and
+  `migrations/20261217205706_drop_todos_check.sql` removed it after the user
+  chose to drop it.
 - Rerun checks with `npx supabase db push --dry-run --remote` before any new
   hosted push, and wait for the user's OK.
 - Security: the current SQL policies are public. Read `../SECURITY.md` before

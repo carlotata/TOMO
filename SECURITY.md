@@ -67,10 +67,9 @@ deployment config change.
    spend.
 2. **Supabase RLS policies are public.** The applied migrations allow `anon`
    and `authenticated` to read and write every row in `tomo_messages` and
-   `tomo_state` (and read the temporary `todos` test table). A publishable key
-   is visible to anyone. Until Supabase Auth and `user_id = auth.uid()`
-   policies exist, do not store private data in these tables. Device ids
-   separate rows but are not a security boundary.
+   `tomo_state`. A publishable key is visible to anyone. Until Supabase Auth
+   and `user_id = auth.uid()` policies exist, do not store private data in
+   these tables. Device ids separate rows but are not a security boundary.
 3. **The chat API has no user sign-in.** Anyone who can call `/api/chat`
    (outside a browser or with an allowed `Origin`) can spend Gemini quota,
    subject to the limiter. Add Supabase Auth JWT checks on the server if the

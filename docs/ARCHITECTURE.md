@@ -145,10 +145,10 @@ Sync flow (`syncNow` in `App.jsx`):
 
 Migrations in `supabase/migrations/` created `tomo_messages` and `tomo_state`
 in the hosted project; `supabase/schema.sql` keeps the same SQL for reference.
-A temporary `todos` table with a public read policy was added for the
-connection check and is pending keep/drop. There is no auth yet; rows are
-separated by random device id, and the current RLS policies allow public
-read/write for `anon` and `authenticated` on the backup tables. **Do not store
+A temporary `todos` table was used for the connection check and dropped after
+the check passed. There is no auth yet; rows are separated by random device
+id, and the current RLS policies allow public read/write for `anon` and
+`authenticated` on the backup tables. **Do not store
 private data until Auth and per-user policies are added.** The publishable key
 is visible to everyone, so these policies let any visitor read or change all
 rows. See `SECURITY.md`.
