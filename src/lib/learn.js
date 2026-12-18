@@ -108,7 +108,11 @@ export function normalizeLearnedRecipe(parsed, order = 0) {
   const now = new Date().toISOString();
   return {
     id: `learned-${newId()}`,
-    title: title.toUpperCase(),
+    title: title
+      .split(' ')
+      .filter(Boolean)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .join(' '),
     description:
       cleanText(parsed.description, 140) ||
       `A recipe Nib learned from your kitchen with ${ingredients.length} ingredients.`,

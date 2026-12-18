@@ -7,7 +7,7 @@ import { isNativeApp } from './lib/platform.js';
 import { getSession, onAuthStateChange, signInWithGoogle, signOut } from './lib/auth.js';
 import { createFamily, joinFamily, leaveFamily, loadFamilyState, saveFamilyState, loadFamilyMessages, sendFamilyMessage } from './lib/family.js';
 import { askNib, setLearnedRecipes, findIngredients } from './lib/rag.js';
-import { formulateRecipe } from './lib/generate.js';
+import { formulateRecipePool } from './lib/generate.js';
 import { buildPrompt, extractLearned, forStorage, splitAnswer, SYSTEM_PROMPT } from './lib/ai.js';
 import { generateOnline } from './lib/gemini.js';
 import {
@@ -194,13 +194,7 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [syncLabel, setSyncLabel] = useState('Saved on this device');
   const [authUser, setAuthUser] = useState(null);
-  const [guestMode, setGuestMode] = useState(() => {
-    try {
-      return window.localStorage.getItem('tomo:guest') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [guestMode, setGuestMode] = useState(true);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [familyId, setFamilyId] = useState(null);
   const [familyCode, setFamilyCode] = useState('');
@@ -782,7 +776,7 @@ export default function App() {
     const suggestions = rag.suggestions;
     const ingredientIds = findIngredients(text);
     const generatedRecipes =
-      ingredientIds.length > 0 ? [formulateRecipe(ingredientIds)] : [];
+      ingredientIds.length > 0 ? formulateRecipePool(ingredientIds, 3) : [];
 
     const parseGenerated = (raw) => {
       if (!prefsRef.current.learnRecipes) return [];
@@ -970,14 +964,18 @@ export default function App() {
   const saveRecipeToBook = async (recipe) => {
     if (!recipe) return;
     const toSave = { ...recipe, learned: true, source: 'tomo', userId: authUser?.id || null, updatedAt: new Date().toISOString() };
-    await saveLearnedRecipe(toSave);
-    setLearned((prev) => {
-      if (prev.some((item) => item.id === toSave.id)) return prev;
-      const next = [toSave, ...prev];
-      setLearnedRecipes(next);
-      return next;
-    });
-    if (authUser) syncNow();
+    try {
+      await saveLearnedRecipe(toSave);
+      setLearned((prev) => {
+        if (prev.some((item) => item.id === toSave.id)) return prev;
+        const next = [toSave, ...prev];
+        setLearnedRecipes(next);
+        return next;
+      });
+      if (authUser) syncNow();
+    } catch (error) {
+      console.error('saveRecipeToBook failed:', error);
+    }
   };
 
   const isRecipeOwner = (recipe) => {
@@ -1023,7 +1021,7 @@ export default function App() {
   };
 
   const openRecipeEditor = (recipe = null) => {
-    if (!authUser && !recipe) return;
+    // Guests can also create recipes; everything is saved on this device.
     setRecipeFormError('');
     setRecipeDraft(
       recipe
@@ -1118,6 +1116,11 @@ export default function App() {
     setRecipeEditorOpen(false);
     setRecipeDraft(null);
     if (authUser) syncNow();
+    } catch (error) {
+      setRecipeFormError(
+        error?.message || 'Could not save this recipe. Try again.'
+      );
+      console.error('saveRecipeDraft failed:', error);
     } finally {
       setSavingRecipe(false);
     }
@@ -1527,10 +1530,6 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  if (!authUser) {
-                    setOnboardingOpen(true);
-                    return;
-                  }
                   openRecipeEditor();
                 }}
                 className="ui-btn-primary"
@@ -2119,7 +2118,7 @@ export default function App() {
 function CookingView({ have, onClose, onSaveRecipe, onPickStaples }) {
   const ingredientIds = [...have];
   const hasAnything = ingredientIds.length > 0;
-  const generated = hasAnything ? formulateRecipe(ingredientIds) : null;
+  const generated = hasAnything ? (formulateRecipePool(ingredientIds, 1)[0] || null) : null;
   const [saved, setSaved] = useState(false);
 
   return (

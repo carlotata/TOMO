@@ -8,13 +8,15 @@ import { isPhoneDevice } from './platform.js';
 export const PHONE_MODEL = {
   id: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
   altId: 'SmolLM2-360M-Instruct-q4f32_1-MLC',
+  fallbackId: 'SmolLM2-360M-Instruct-q4f32_1-MLC',
   label: 'Tomo Model · small',
   sizeText: 'about 210 MB',
 };
 
 export const DESKTOP_MODEL = {
   id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
-  altId: null,
+  altId: 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC',
+  fallbackId: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
   label: 'Tomo Model · large',
   sizeText: 'about 870 MB',
 };
@@ -31,7 +33,20 @@ export function checkWebGpu() {
       try {
         const adapter = await navigator.gpu.requestAdapter();
         if (!adapter) return { ok: false, reason: 'no-adapter', f16: false };
-        return { ok: true, reason: '', f16: adapter.features.has('shader-f16') };
+        const f16 = adapter.features.has('shader-f16');
+        // Some GPUs (e.g. Intel integrated) expose too few storage textures
+        // per shader stage for WebLLM's kernels, which then fail to compile.
+        const maxStorageTextures =
+          adapter.limits?.maxStorageTexturesPerShaderStage ?? 0;
+        if (maxStorageTextures > 0 && maxStorageTextures < 8) {
+          return { ok: false, reason: 'low-storage-textures', f16 };
+        }
+        const maxWorkgroupStorage =
+          adapter.limits?.maxComputeWorkgroupStorageSize ?? 0;
+        if (maxWorkgroupStorage > 0 && maxWorkgroupStorage < 16384) {
+          return { ok: false, reason: 'low-workgroup-storage', f16 };
+        }
+        return { ok: true, reason: '', f16 };
       } catch {
         return { ok: false, reason: 'error', f16: false };
       }
@@ -41,7 +56,13 @@ export function checkWebGpu() {
 }
 
 export function pickModel(support) {
-  if (!isPhoneDevice()) return DESKTOP_MODEL;
+  if (!isPhoneDevice()) {
+    // Qwen2.5 q4f16 needs shader-f16. Without it, use the q4f32 build.
+    if (support && support.f16 === false) {
+      return { ...DESKTOP_MODEL, id: DESKTOP_MODEL.altId };
+    }
+    return DESKTOP_MODEL;
+  }
   // SmolLM2 q4f16 needs shader-f16. Without it, use the q4f32 build.
   if (support && support.f16 === false) return { ...PHONE_MODEL, id: PHONE_MODEL.altId };
   return PHONE_MODEL;
@@ -85,19 +106,28 @@ function clearAllReadyMarkers() {
   }
 }
 
+// Candidate ids to try for a given model, in order.
+function candidateIds(model) {
+  return [model?.id, model?.altId, model?.fallbackId].filter(
+    (id, index, list) => id && list.indexOf(id) === index
+  );
+}
+
 // Checks both our completion marker and the browser cache that WebLLM uses.
 // Requiring the completion marker prevents a partial/aborted download (where
 // only the config JSON was cached at 0%) from showing up as "Downloaded".
 export async function modelCached(model) {
   if (!model?.id) return false;
-  if (!readReadyMarker(model.id)) return false;
+  const ids = candidateIds(model);
+  const ready = ids.some((id) => readReadyMarker(id));
+  if (!ready) return false;
   try {
     const names = await webllmCacheNames();
     const modelCaches = names.filter((name) => name === 'webllm/model' || name.startsWith('webllm/model'));
     for (const name of modelCaches) {
       const cache = await caches.open(name);
       const keys = await cache.keys();
-      if (keys.some((request) => request.url.toLowerCase().includes(String(model.id).toLowerCase()))) {
+      if (ids.some((id) => keys.some((request) => request.url.toLowerCase().includes(String(id).toLowerCase())))) {
         return true;
       }
     }
@@ -142,60 +172,81 @@ export function onModelProgress(handler) {
 }
 
 // Loads (and on first use, downloads) the model. Reports progress 0..1.
-export async function ensureEngine(model) {
-  if (engine && engineId === model.id) return engine;
-  if (loading && engineId === model.id) return loading;
-  engineId = model.id;
-  setDownloadState({
-    phase: 'downloading',
-    modelId: model.id,
-    progress: 0,
-    text: 'Starting download…',
-    error: '',
-  });
-  loading = import('@mlc-ai/web-llm')
-    .then((webllm) =>
-      webllm.CreateMLCEngine(model.id, {
-        initProgressCallback: (report) => {
-          const progress = typeof report.progress === 'number' ? report.progress : 0;
-          const text = report.text || '';
-          setDownloadState({
-            phase: 'downloading',
-            modelId: model.id,
-            progress,
-            text,
-            error: '',
-          });
-          progressHandler?.({ progress, text });
-        },
-      })
-    )
-    .then((created) => {
-      engine = created;
-      loading = null;
-      writeReadyMarker(model.id, true);
+// Tries the primary id first, then the q4f32 build, then the smaller model,
+// so a shader incompatibility on one build can still succeed on another.
+export function ensureEngine(model) {
+  if (engine && candidateIds(model).includes(engineId)) return Promise.resolve(engine);
+  if (loading) return loading;
+
+  const ids = candidateIds(model);
+  loading = (async () => {
+    let lastError = null;
+    for (let i = 0; i < ids.length; i += 1) {
+      const id = ids[i];
+      engineId = id;
       setDownloadState({
-        phase: 'ready',
-        modelId: model.id,
-        progress: 1,
-        text: 'Ready on this device.',
+        phase: 'downloading',
+        modelId: id,
+        progress: 0,
+        text: 'Starting download…',
         error: '',
       });
-      return created;
-    })
-    .catch((error) => {
-      loading = null;
-      engineId = null;
-      setDownloadState({
-        phase: 'error',
-        modelId: model.id,
-        progress: 0,
-        text: '',
-        error: String(error?.message || 'Download failed.'),
-      });
-      throw error;
+      try {
+        const webllm = await import('@mlc-ai/web-llm');
+        const created = await webllm.CreateMLCEngine(id, {
+          initProgressCallback: (report) => {
+            const progress = typeof report.progress === 'number' ? report.progress : 0;
+            const text = report.text || '';
+            setDownloadState({
+              phase: 'downloading',
+              modelId: id,
+              progress,
+              text,
+              error: '',
+            });
+            progressHandler?.({ progress, text });
+          },
+        });
+        engine = created;
+        writeReadyMarker(id, true);
+        setDownloadState({
+          phase: 'ready',
+          modelId: id,
+          progress: 1,
+          text: 'Ready on this device.',
+          error: '',
+        });
+        return created;
+      } catch (error) {
+        lastError = error;
+        console.error('ensureEngine failed for', id, error);
+        engine = null;
+        engineId = null;
+      }
+    }
+
+    engineId = null;
+    const message = String(lastError?.message || lastError || 'Download failed.');
+    setDownloadState({
+      phase: 'error',
+      modelId: model?.id ?? null,
+      progress: 0,
+      text: '',
+      error: message,
     });
-  return loading;
+    throw lastError;
+  })();
+
+  return loading.then(
+    (value) => {
+      loading = null;
+      return value;
+    },
+    (error) => {
+      loading = null;
+      throw error;
+    }
+  );
 }
 
 export function unloadEngine() {

@@ -23,6 +23,7 @@ export default function AiSettings({
   onClearChat,
 }) {
   const [supportPhase, setSupportPhase] = useState('checking'); // 'checking' | 'unsupported' | 'ready'
+  const [supportReason, setSupportReason] = useState('');
   const [model, setModel] = useState(null);
   const [cached, setCached] = useState(false);
   const [dlState, setDlState] = useState(() => getDownloadState());
@@ -43,6 +44,7 @@ export default function AiSettings({
       const support = await checkWebGpu();
       if (!alive) return;
       if (!support.ok) {
+        setSupportReason(support.reason || 'error');
         setSupportPhase('unsupported');
         return;
       }
@@ -67,8 +69,9 @@ export default function AiSettings({
       await ensureEngine(model);
       setCached(true);
       onPrefsChange({ ...prefs, aiEnabled: true, chatEngine: 'local' });
-    } catch {
+    } catch (error) {
       // Error state is tracked in localModel.js via dlState.
+      console.error('Model download failed:', error);
     }
   };
 
@@ -205,9 +208,13 @@ export default function AiSettings({
 
         {phase === 'unsupported' && (
           <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-            This browser cannot run the Tomo Model. It needs WebGPU (Safari 26
-            or iOS 26+, or Chrome 121+ on Android 12+). Nib still works offline
-            with the Tomo recipes.
+            {supportReason === 'no-webgpu' || supportReason === 'no-adapter'
+              ? 'This browser cannot run the Tomo Model. It needs WebGPU (Safari 26 or iOS 26+, or Chrome 121+ on Android 12+). Nib still works offline with the Tomo recipes.'
+              : supportReason === 'low-storage-textures'
+                ? 'This device\u2019s graphics chip does not expose enough storage textures for the Tomo Model. Nib still works offline with the Tomo recipes.'
+                : supportReason === 'low-workgroup-storage'
+                  ? 'This device\u2019s graphics chip does not expose enough workgroup storage for the Tomo Model. Nib still works offline with the Tomo recipes.'
+                  : 'This browser could not start WebGPU for the Tomo Model. Nib still works offline with the Tomo recipes.'}
           </p>
         )}
 
@@ -241,7 +248,7 @@ export default function AiSettings({
             <p className="text-sm text-tomato-deep text-pretty">
               The model could not start on this device. Nib will use the Tomo
               recipes. {online ? '' : ' Connect to the internet and try again.'}
-              {dlState.error ? ` (${dlState.error.slice(0, 80)})` : ''}
+              {dlState.error ? ` (${dlState.error.slice(0, 200)})` : ''}
             </p>
             <button
               type="button"

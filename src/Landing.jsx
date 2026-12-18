@@ -59,13 +59,6 @@ export default function Landing() {
               </p>
             </div>
           </div>
-          <a
-            href="/app"
-            className="ui-btn-cream"
-          >
-            Launch the app
-            <IconArrow width={16} height={16} />
-          </a>
         </div>
       </header>
 
@@ -90,8 +83,16 @@ export default function Landing() {
               Launch Tomo
               <IconArrow width={16} height={16} />
             </a>
+            <a
+              href="https://github.com/carlotata/TOMO/releases/latest/download/tomo.apk"
+              download
+              className="ui-btn-secondary min-h-11 px-4"
+            >
+              Download Android app
+              <IconArrow width={16} height={16} />
+            </a>
             <span className="text-meta font-medium text-ink-mute">
-              Free. No account. Install it as an app if you like.
+              Free. No account. Works offline.
             </span>
           </div>
         </section>
