@@ -13,21 +13,10 @@ export default function SystemSettings({
   onUpdateFound,
   authUser,
   guestMode,
-  familyId,
-  familyCode,
-  familyStatus,
   onSignIn,
   onSignOut,
-  onCreateFamily,
-  onJoinFamily,
-  onLeaveFamily,
-  onOpenFamilyChat,
-  onExportRecipes,
   signingIn = false,
-  exportingRecipes = false,
 }) {
-  const [familyNameInput, setFamilyNameInput] = useState('');
-  const [joinCodeInput, setJoinCodeInput] = useState('');
   const [permission, setPermission] = useState(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
   );
@@ -176,7 +165,7 @@ export default function SystemSettings({
                 </button>
                 <p className="text-sm text-ink-mute text-pretty">
                   By signing in you agree to our{' '}
-                  <span className="underline underline-offset-2">Terms and Services</span>.
+                  <a href="/terms" className="underline underline-offset-2">Terms and Services</a>.
                 </p>
               </div>
             )}
@@ -214,7 +203,7 @@ export default function SystemSettings({
             </a>
             <p className="text-sm text-ink-mute text-pretty">
               By signing in you agree to our{' '}
-              <span className="underline underline-offset-2">Terms and Services</span>.
+              <a href="/terms" className="underline underline-offset-2">Terms and Services</a>.
             </p>
           </div>
 

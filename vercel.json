@@ -64,6 +64,7 @@
   "rewrites": [
     { "source": "/app", "destination": "/index.html" },
     { "source": "/app/:path*", "destination": "/index.html" },
-    { "source": "/landing", "destination": "/index.html" }
+    { "source": "/landing", "destination": "/index.html" },
+    { "source": "/terms", "destination": "/index.html" }
   ]
 }

@@ -5,18 +5,24 @@ import Nib from './lib/Nib.jsx';
 import './index.css';
 
 const Landing = lazy(() => import('./Landing.jsx'));
+const Terms = lazy(() => import('./Terms.jsx'));
 
 // The workspace is the app: `/` and `/app` both open it, so a refresh, the
 // installed app and the Android APK always land in the kitchen. The landing
-// page lives at `/landing`.
+// page lives at `/landing`. Terms and Services live at `/terms`.
 const path = window.location.pathname.replace(/\/+$/, '') || '/';
 const isLanding = path === '/landing';
+const isTerms = path === '/terms';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     {isLanding ? (
       <Suspense fallback={<PageSkeleton />}>
         <Landing />
+      </Suspense>
+    ) : isTerms ? (
+      <Suspense fallback={<PageSkeleton />}>
+        <Terms />
       </Suspense>
     ) : (
       <App />

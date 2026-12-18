@@ -1926,9 +1926,6 @@ export default function App() {
             onUpdateFound={setUpdateInfo}
             authUser={authUser}
             guestMode={guestMode}
-            familyId={familyId}
-            familyCode={familyCode}
-            familyStatus={familyStatus}
             onSignIn={handleSignIn}
             signingIn={signingIn}
             onSignOut={async () => {
@@ -1943,38 +1940,6 @@ export default function App() {
                 // Ignore storage failures.
               }
             }}
-            onCreateFamily={async (name) => {
-              if (!authUser) return;
-              try {
-                const result = await createFamily(authUser.id, name);
-                setFamilyId(result.id);
-                setFamilyCode(result.code);
-                setFamilyStatus('Family created. Share the code to invite members.');
-              } catch (error) {
-                setFamilyStatus(error?.message || 'Could not create family.');
-              }
-            }}
-            onJoinFamily={async (code) => {
-              if (!authUser) return;
-              try {
-                const result = await joinFamily(authUser.id, code);
-                setFamilyId(result.id);
-                setFamilyCode(result.code);
-                setFamilyStatus('Joined family kitchen.');
-              } catch (error) {
-                setFamilyStatus(error?.message || 'Could not join family.');
-              }
-            }}
-            onLeaveFamily={async () => {
-              if (!authUser) return;
-              await leaveFamily(authUser.id);
-              setFamilyId(null);
-              setFamilyCode('');
-              setFamilyStatus('Left family kitchen.');
-            }}
-            onOpenFamilyChat={() => setFamilyChatOpen(true)}
-            onExportRecipes={exportRecipeBook}
-            exportingRecipes={exportingRecipes}
           />
         )}
       </AnimatePresence>
@@ -2061,7 +2026,7 @@ export default function App() {
                 </button>
                 <p className="text-sm text-ink-mute text-pretty">
                   By signing in you agree to our{' '}
-                  <span className="underline underline-offset-2">Terms and Services</span>.
+                  <a href="/terms" className="underline underline-offset-2">Terms and Services</a>.
                 </p>
               </div>
             </motion.div>
