@@ -1784,7 +1784,6 @@ export default function App() {
                 </div>
                 <ul className="space-y-2 text-sm text-ink-soft">
                   <li>Tick the ingredients in your kitchen.</li>
-                  <li>See which of the 40 recipes you can make now.</li>
                   <li>Ask Nib for ideas, online or offline.</li>
                 </ul>
                 <button
