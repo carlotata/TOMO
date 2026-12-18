@@ -183,6 +183,8 @@ export default function App() {
   const [learned, setLearned] = useState([]);
   const [recipeEditorOpen, setRecipeEditorOpen] = useState(false);
   const [savingRecipe, setSavingRecipe] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [exportingRecipes, setExportingRecipes] = useState(false);
   const [recipeDraft, setRecipeDraft] = useState(null);
   const [recipeFormError, setRecipeFormError] = useState('');
   const isNative = isNativeApp();
@@ -940,16 +942,31 @@ export default function App() {
     busyRef.current = false;
   };
 
-  const exportRecipeBook = () => {
-    const blob = new Blob([JSON.stringify(learned, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'tomo-recipe-book.json';
-    link.click();
-    URL.revokeObjectURL(url);
+  const exportRecipeBook = async () => {
+    setExportingRecipes(true);
+    try {
+      const blob = new Blob([JSON.stringify(learned, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'tomo-recipe-book.json';
+      link.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setExportingRecipes(false);
+    }
+  };
+
+  const handleSignIn = async () => {
+    if (signingIn) return;
+    setSigningIn(true);
+    try {
+      await signInWithGoogle();
+    } finally {
+      setSigningIn(false);
+    }
   };
 
   const saveRecipeToBook = async (recipe) => {
@@ -1974,7 +1991,8 @@ export default function App() {
             familyId={familyId}
             familyCode={familyCode}
             familyStatus={familyStatus}
-            onSignIn={() => signInWithGoogle()}
+            onSignIn={handleSignIn}
+            signingIn={signingIn}
             onSignOut={async () => {
               await signOut();
               setAuthUser(null);
@@ -2018,6 +2036,7 @@ export default function App() {
             }}
             onOpenFamilyChat={() => setFamilyChatOpen(true)}
             onExportRecipes={exportRecipeBook}
+            exportingRecipes={exportingRecipes}
           />
         )}
       </AnimatePresence>
@@ -2095,9 +2114,11 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => signInWithGoogle()}
+                  onClick={handleSignIn}
+                  disabled={signingIn}
                   className="ui-btn-primary w-full"
                 >
+                  {signingIn && <span className="ui-spinner" aria-hidden="true" />}
                   Sign in with Google
                 </button>
               </div>
