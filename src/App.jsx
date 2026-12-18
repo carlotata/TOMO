@@ -4,8 +4,6 @@ import { GROUPS, INGREDIENTS, INGREDIENT_MAP } from './lib/ingredients.js';
 import { rankRecipes, scoreRecipes } from './lib/match.js';
 import { normalizeLearnedList } from './lib/learn.js';
 import { isNativeApp } from './lib/platform.js';
-import { getSession, onAuthStateChange, signInWithGoogle, signOut } from './lib/auth.js';
-import { createFamily, joinFamily, leaveFamily, loadFamilyState, saveFamilyState, loadFamilyMessages, sendFamilyMessage } from './lib/family.js';
 import { askNib, setLearnedRecipes, findIngredients } from './lib/rag.js';
 import { formulateRecipePool } from './lib/generate.js';
 import { buildPrompt, extractLearned, forStorage, splitAnswer, SYSTEM_PROMPT } from './lib/ai.js';
@@ -33,15 +31,7 @@ import {
   saveMessage,
   setSetting,
 } from './lib/db.js';
-import {
-  pullMessages,
-  pushMessages,
-  pushRecipes,
-  pullRecipes,
-  deleteRemoteRecipe,
-  pushState,
-  syncConfigured,
-} from './lib/sync.js';
+
 import SystemSettings from './lib/SystemSettings.jsx';
 import { scheduleMealReminders } from './lib/reminders.js';
 const ChatPanel = lazy(() => import('./lib/ChatPanel.jsx'));
@@ -193,16 +183,10 @@ export default function App() {
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [syncLabel, setSyncLabel] = useState('Saved on this device');
-  const [authUser, setAuthUser] = useState(null);
-  const [guestMode, setGuestMode] = useState(true);
+  const authUser = null;
+  const [guestMode] = useState(true);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
-  const [familyId, setFamilyId] = useState(null);
-  const [familyCode, setFamilyCode] = useState('');
-  const [familyName, setFamilyName] = useState('');
-  const [joinCode, setJoinCode] = useState('');
-  const [familyMessages, setFamilyMessages] = useState([]);
-  const [familyChatOpen, setFamilyChatOpen] = useState(false);
-  const [familyStatus, setFamilyStatus] = useState('');
+
 
   const closeRef = useRef(null);
   const chatCloseRef = useRef(null);
@@ -330,7 +314,6 @@ export default function App() {
   useEffect(() => {
     const goOnline = () => {
       setOnline(true);
-      syncNow();
     };
     const goOffline = () => setOnline(false);
     window.addEventListener('online', goOnline);
@@ -346,102 +329,10 @@ export default function App() {
     if (!syncConfigured) return undefined;
     window.clearTimeout(syncTimerRef.current);
     syncTimerRef.current = window.setTimeout(() => {
-      syncNow();
     }, 900);
     return () => window.clearTimeout(syncTimerRef.current);
   }, [have, prefs]);
 
-  // Google-only account state. Guest mode keeps everything on this device.
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const session = await getSession();
-      if (!alive) return;
-      if (session?.user) {
-        setAuthUser(session.user);
-        setGuestMode(false);
-        try {
-          window.localStorage.removeItem('tomo:guest');
-        } catch {
-          // Ignore storage failures.
-        }
-        try {
-          const profile = await (await import('./lib/auth.js')).getProfile(session.user.id);
-          if (profile?.family_id) setFamilyId(profile.family_id);
-        } catch {
-          // Ignore profile load failures.
-        }
-      } else if (!guestMode) {
-        setOnboardingOpen(true);
-      }
-    })();
-    const { data } = onAuthStateChange(async (_event, session) => {
-      if (!alive) return;
-      if (session?.user) {
-        setAuthUser(session.user);
-        setGuestMode(false);
-        setOnboardingOpen(false);
-        try {
-          window.localStorage.removeItem('tomo:guest');
-        } catch {
-          // Ignore storage failures.
-        }
-        try {
-          const { getProfile } = await import('./lib/auth.js');
-          const profile = await getProfile(session.user.id);
-          if (profile?.family_id) setFamilyId(profile.family_id);
-        } catch {
-          // Ignore profile load failures.
-        }
-      } else {
-        setAuthUser(null);
-        try {
-          if (window.localStorage.getItem('tomo:guest') !== '1') {
-            setOnboardingOpen(true);
-          }
-        } catch {
-          setOnboardingOpen(true);
-        }
-      }
-    });
-    return () => {
-      alive = false;
-      data.subscription.unsubscribe();
-    };
-  }, []);
-
-  // Load and save the shared family pantry when signed in to a family.
-  useEffect(() => {
-    if (!familyId) return undefined;
-    let alive = true;
-    (async () => {
-      const pantry = await loadFamilyState(familyId);
-      if (alive && Array.isArray(pantry)) setHave(new Set(pantry));
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [familyId]);
-
-  useEffect(() => {
-    if (!familyId || !authUser) return undefined;
-    const timer = window.setTimeout(() => {
-      saveFamilyState(familyId, [...have], authUser.id).catch(() => {});
-    }, 900);
-    return () => window.clearTimeout(timer);
-  }, [have, familyId, authUser]);
-
-  useEffect(() => {
-    if (!familyChatOpen || !familyId) return undefined;
-    let alive = true;
-    (async () => {
-      const messages = await loadFamilyMessages(familyId);
-      if (alive) setFamilyMessages(messages);
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [familyChatOpen, familyId]);
 
   const allRecipes = useMemo(
     () =>
@@ -652,87 +543,7 @@ export default function App() {
 
   // Cloud backup: push unsynced messages, pull new ones, save kitchen state.
   // Without Supabase env values this does nothing.
-  const syncNow = async () => {
-    if (!syncConfigured || !prefsRef.current.autoSync || !navigator.onLine || syncingRef.current) return;
-    syncingRef.current = true;
-    setSyncLabel('Syncing…');
-    try {
-      const userId = authUser?.id || null;
-      const deviceId = userId || (await ensureDeviceId());
-      const unsynced = await getUnsyncedMessages();
-      if (unsynced.length > 0) {
-        await pushMessages(deviceId, unsynced, userId);
-        await markSynced(unsynced.map((message) => message.id));
-      }
-      const clearedAt = await getSetting('clearedAt', null);
-      const remote = await pullMessages(deviceId, clearedAt, userId);
-      const activeId = threadIdRef.current;
-      const local = await loadMessages(activeId);
-      const known = new Set(local.map((message) => message.id));
-      const fresh = remote.filter(
-        (message) =>
-          !known.has(message.id) &&
-          (message.threadId || 'main') === activeId
-      );
-      if (fresh.length > 0) {
-        for (const message of fresh) await saveMessage(message);
-        setMessages((prev) => {
-          const ids = new Set(prev.map((message) => message.id));
-          return [
-            ...prev,
-            ...fresh.filter((message) => !ids.has(message.id)),
-          ].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
-        });
-      }
-      if (userId) {
-        try {
-          const remoteRecipes = await pullRecipes(userId);
-          const localRecipes = await loadLearnedRecipes();
-          const remoteById = new Map(remoteRecipes.map((recipe) => [recipe.id, recipe]));
-          for (const remote of remoteRecipes) {
-            const local = localRecipes.find((recipe) => recipe.id === remote.id);
-            if (
-              !local ||
-              new Date(remote.updatedAt || remote.createdAt) >
-                new Date(local.updatedAt || local.createdAt)
-            ) {
-              await saveLearnedRecipe(remote);
-            }
-          }
-          const merged = await loadLearnedRecipes();
-          const toPush = merged.filter((recipe) => {
-            const remote = remoteById.get(recipe.id);
-            return (
-              !remote ||
-              new Date(recipe.updatedAt || recipe.createdAt) >
-                new Date(remote.updatedAt || remote.createdAt)
-            );
-          });
-          if (toPush.length > 0) await pushRecipes(userId, toPush);
-          setLearned(merged);
-          setLearnedRecipes(merged);
-        } catch {
-          // Keep local recipes if cloud sync fails.
-        }
-      } else {
-        await pushState(deviceId, {
-          pantry: [...haveRef.current],
-          prefs: prefsRef.current,
-        });
-      }
-      setSyncLabel('Synced');
-    } catch {
-      setSyncLabel('Saved on this device');
-    } finally {
-      syncingRef.current = false;
-    }
-  };
 
-  // Pull account chat memory when sign-in state changes.
-  useEffect(() => {
-    if (!syncConfigured) return;
-    syncNow();
-  }, [authUser]);
 
   const updatePrefs = (next) => {
     prefsRef.current = next;
@@ -747,7 +558,6 @@ export default function App() {
       )
     );
     await saveMessage(forStorage(message));
-    syncNow();
   };
 
   // Hybrid answer: Gemini when online (proxy), on-device model when turned on
@@ -918,7 +728,6 @@ export default function App() {
       }
       await saveMessage(answer);
       busyRef.current = false;
-      syncNow();
     }, 300);
   };
 
@@ -951,16 +760,6 @@ export default function App() {
     }
   };
 
-  const handleSignIn = async () => {
-    if (signingIn) return;
-    setSigningIn(true);
-    try {
-      await signInWithGoogle();
-    } finally {
-      setSigningIn(false);
-    }
-  };
-
   const saveRecipeToBook = async (recipe) => {
     if (!recipe) return;
     const toSave = { ...recipe, learned: true, source: 'tomo', userId: authUser?.id || null, updatedAt: new Date().toISOString() };
@@ -972,7 +771,6 @@ export default function App() {
         setLearnedRecipes(next);
         return next;
       });
-      if (authUser) syncNow();
     } catch (error) {
       console.error('saveRecipeToBook failed:', error);
     }
@@ -1115,7 +913,6 @@ export default function App() {
     });
     setRecipeEditorOpen(false);
     setRecipeDraft(null);
-    if (authUser) syncNow();
     } catch (error) {
       setRecipeFormError(
         error?.message || 'Could not save this recipe. Try again.'
@@ -1923,22 +1720,11 @@ export default function App() {
             onClose={() => setSystemOpen(false)}
             updateInfo={updateInfo}
             onUpdateFound={setUpdateInfo}
-            authUser={authUser}
-            guestMode={guestMode}
-            onSignIn={handleSignIn}
-            signingIn={signingIn}
-            onSignOut={async () => {
-              await signOut();
-              setAuthUser(null);
-              setFamilyId(null);
-              setFamilyCode('');
-              setGuestMode(true);
-              try {
-                window.localStorage.setItem('tomo:guest', '1');
-              } catch {
-                // Ignore storage failures.
-              }
-            }}
+            authUser={null}
+            guestMode={true}
+            onSignIn={() => {}}
+            signingIn={false}
+            onSignOut={() => {}}
           />
         )}
       </AnimatePresence>
@@ -2016,8 +1802,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleSignIn}
-                  disabled={signingIn}
+                  disabled
                   className="ui-btn-primary w-full"
                 >
                   {signingIn && <span className="ui-spinner" aria-hidden="true" />}
