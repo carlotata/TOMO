@@ -186,6 +186,10 @@ export default function App() {
   const authUser = null;
   const [guestMode] = useState(true);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [onboardingName, setOnboardingName] = useState('');
+  useEffect(() => {
+    if (!prefs.profileName) setOnboardingOpen(true);
+  }, [prefs.profileName]);
 
 
   const closeRef = useRef(null);
@@ -1761,137 +1765,58 @@ export default function App() {
       {/* Onboarding: guest or Google account */}
       <AnimatePresence>
         {onboardingOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[90] grid place-items-center bg-scrim p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="onboarding-title"
-          >
-            <motion.div
-              initial={{ opacity: 0, y: 12, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.98 }}
-              className="w-full max-w-md rounded-2xl bg-paper p-5 shadow-drawer"
-            >
-              <h2 id="onboarding-title" className="ui-title text-xl">
-                Welcome to Tomo
-              </h2>
-              <p className="mt-2 text-sm text-ink-mute text-pretty">
-                Choose how you want to use Tomo. Guest keeps everything on this
-                device. An account uses Google sign-in and unlocks family
-                sharing and sync.
-              </p>
-              <div className="mt-4 space-y-2">
+          <div className="fixed inset-0 z-[90] overflow-y-auto bg-paper">
+            <div className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 px-5 py-10">
+              <div>
+                <h1 className="font-display text-hero-sm font-extrabold uppercase tracking-[0.012em] text-ink">
+                  Welcome to Tomo
+                </h1>
+                <p className="mt-2 text-sm text-ink-mute text-pretty">
+                  Cook from what you have. Everything stays on this device.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <label className="ui-label" htmlFor="onboarding-name">
+                  Your name
+                </label>
+                <input
+                  id="onboarding-name"
+                  type="text"
+                  value={onboardingName}
+                  onChange={(event) => setOnboardingName(event.target.value)}
+                  placeholder="e.g. Alex"
+                  className="ui-input w-full"
+                />
+              </div>
+              <div className="space-y-2">
+                <p className="ui-label">How should Tomo answer?</p>
                 <button
                   type="button"
                   onClick={() => {
-                    try {
-                      window.localStorage.setItem('tomo:guest', '1');
-                    } catch {
-                      // Ignore storage failures.
-                    }
-                    setGuestMode(true);
+                    updatePrefs({ profileName: onboardingName.trim(), chatEngine: 'online', aiEnabled: false });
                     setOnboardingOpen(false);
                   }}
-                  className="ui-btn-secondary w-full"
+                  className="ui-btn-secondary w-full justify-start"
                 >
-                  Continue as guest
+                  Use free online chat (needs internet)
                 </button>
                 <button
                   type="button"
-                  disabled
-                  className="ui-btn-primary w-full"
+                  onClick={() => {
+                    updatePrefs({ profileName: onboardingName.trim(), chatEngine: 'local', aiEnabled: false });
+                    setOnboardingOpen(false);
+                  }}
+                  className="ui-btn-primary w-full justify-start"
                 >
-                  {signingIn && <span className="ui-spinner" aria-hidden="true" />}
-                  Sign in with Google
+                  Download the offline Tomo Model (works anywhere)
                 </button>
-                <p className="text-sm text-ink-mute text-pretty">
-                  By signing in you agree to our{' '}
-                  <a href="/terms" className="underline underline-offset-2">Terms and Services</a>.
-                </p>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Family chat */}
-      <AnimatePresence>
-        {familyChatOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[85] flex justify-end bg-scrim"
-            onClick={() => setFamilyChatOpen(false)}
-          >
-            <motion.aside
-              initial={{ x: 40, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: 40, opacity: 0 }}
-              className="flex h-full w-full flex-col bg-paper shadow-drawer sm:w-[430px]"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <header className="flex items-center justify-between gap-3 border-b border-line bg-panel px-4 py-3">
-                <h2 className="ui-title text-lg">Family chat</h2>
-                <button
-                  type="button"
-                  onClick={() => setFamilyChatOpen(false)}
-                  aria-label="Close family chat"
-                  className="ui-icon-btn"
-                >
-                  <IconClose width={18} height={18} />
-                </button>
-              </header>
-              <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-                {familyMessages.length === 0 && (
-                  <p className="text-sm text-ink-mute text-pretty">
-                    No family messages yet. Say hello.
-                  </p>
-                )}
-                {familyMessages.map((message) => (
-                  <div key={message.id} className="rounded-lg border border-line bg-panel p-2.5">
-                    <p className="text-label font-bold uppercase tracking-[0.08em] text-tomato-deep">
-                      {message.display_name || 'Family member'}
-                    </p>
-                    <p className="mt-1 text-sm text-ink">{message.text}</p>
-                  </div>
-                ))}
-              </div>
-              <form
-                className="flex items-center gap-2 border-t border-line px-4 py-3"
-                onSubmit={async (event) => {
-                  event.preventDefault();
-                  const form = event.currentTarget;
-                  const input = form.elements.namedItem('familyMessage');
-                  const text = input?.value?.trim() || '';
-                  if (!text || !familyId || !authUser) return;
-                  await sendFamilyMessage(
-                    familyId,
-                    authUser.id,
-                    authUser.email || 'Family member',
-                    text
-                  );
-                  if (input) input.value = '';
-                  const messages = await loadFamilyMessages(familyId);
-                  setFamilyMessages(messages);
-                }}
-              >
-                <input
-                  name="familyMessage"
-                  type="text"
-                  placeholder="Message family"
-                  className="ui-input min-w-0 flex-1"
-                />
-                <button type="submit" className="ui-btn-primary">
-                  Send
-                </button>
-              </form>
-            </motion.aside>
-          </motion.div>
+              <p className="text-xs text-ink-mute text-pretty">
+                You can change this later in Settings. The offline model downloads
+                only when you turn it on.
+              </p>
+            </div>
+          </div>
         )}
       </AnimatePresence>
 
