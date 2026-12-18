@@ -4,6 +4,7 @@ import { GROUPS, INGREDIENTS, INGREDIENT_MAP } from './lib/ingredients.js';
 import { rankRecipes, scoreRecipes } from './lib/match.js';
 import { normalizeLearnedList } from './lib/learn.js';
 import { isNativeApp } from './lib/platform.js';
+import Onboarding from './Onboarding.jsx';
 import { askNib, setLearnedRecipes, findIngredients } from './lib/rag.js';
 import { formulateRecipePool } from './lib/generate.js';
 import { buildPrompt, extractLearned, forStorage, splitAnswer, SYSTEM_PROMPT } from './lib/ai.js';
@@ -207,8 +208,6 @@ export default function App() {
   const authUser = null;
   const [guestMode] = useState(true);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
-  const [onboardingName, setOnboardingName] = useState('');
-  const [onboardingStep, setOnboardingStep] = useState(1);
   useEffect(() => {
     if (!prefs.profileName) setOnboardingOpen(true);
   }, [prefs.profileName]);
@@ -1767,98 +1766,7 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Onboarding: guest or Google account */}
-      <AnimatePresence>
-        {onboardingOpen && (
-          <div className="fixed inset-0 z-[90] overflow-y-auto bg-paper">
-            <div className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 px-5 py-10">
-              {onboardingStep === 1 ? (
-              <>
-                <div>
-                  <h1 className="font-display text-hero-sm font-extrabold uppercase tracking-[0.012em] text-ink">
-                    Welcome to Tomo
-                  </h1>
-                  <p className="mt-2 text-sm text-ink-mute text-pretty">
-                    Cook from what you have. Everything stays on this device.
-                  </p>
-                </div>
-                <ul className="space-y-2 text-sm text-ink-soft">
-                  <li>Tick the ingredients in your kitchen.</li>
-                  <li>Ask Nib for ideas, online or offline.</li>
-                </ul>
-                <button
-                  type="button"
-                  onClick={() => setOnboardingStep(2)}
-                  className="ui-btn-primary w-full"
-                >
-                  Get started
-                </button>
-              </>
-            ) : (
-              <>
-                <div>
-                  <h1 className="font-display text-hero-sm font-extrabold uppercase tracking-[0.012em] text-ink">
-                    Set up Tomo
-                  </h1>
-                  <p className="mt-2 text-sm text-ink-mute text-pretty">
-                    This happens once. Your choices are saved on this device.
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <label className="ui-label" htmlFor="onboarding-name">
-                    Your name
-                  </label>
-                  <input
-                    id="onboarding-name"
-                    type="text"
-                    value={onboardingName}
-                    onChange={(event) => setOnboardingName(event.target.value)}
-                    placeholder="e.g. Alex"
-                    className="ui-input w-full"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <p className="ui-label">How should Tomo answer?</p>
-                  <button
-                    type="button"
-                    disabled={!onboardingName.trim()}
-                    onClick={() => {
-                      updatePrefs({ profileName: onboardingName.trim(), chatEngine: 'online', aiEnabled: false });
-                      setOnboardingOpen(false);
-                    }}
-                    className="ui-btn-secondary w-full justify-start disabled:opacity-50"
-                  >
-                    Use free online chat (needs internet)
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!onboardingName.trim()}
-                    onClick={() => {
-                      updatePrefs({ profileName: onboardingName.trim(), chatEngine: 'local', aiEnabled: false });
-                      setOnboardingOpen(false);
-                    }}
-                    className="ui-btn-primary w-full justify-start disabled:opacity-50"
-                  >
-                    Download the offline Tomo Model (works anywhere)
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setOnboardingStep(1)}
-                  className="ui-btn-secondary w-full"
-                >
-                  Back
-                </button>
-              </>
-            )}
-              <p className="text-xs text-ink-mute text-pretty">
-                You can change this later in Settings. The offline model downloads
-                only when you turn it on.
-              </p>
-            </div>
-          </div>
-        )}
-      </AnimatePresence>
+      <Onboarding open={onboardingOpen} updatePrefs={updatePrefs} onClose={() => setOnboardingOpen(false)} />
 
     </div>
     </MotionConfig>
