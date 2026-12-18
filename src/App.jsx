@@ -967,7 +967,7 @@ export default function App() {
             initial={{ y: 24, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 24, opacity: 0 }}
-            className="fixed inset-x-0 bottom-0 z-[95] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2"
+            className="fixed inset-x-0 bottom-0 z-[95] mb-16 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 lg:mb-0"
             role="status"
           >
             <div className="mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-ink px-4 py-3 text-cream shadow-drawer">
