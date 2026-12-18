@@ -23,6 +23,8 @@ export default function SystemSettings({
   onLeaveFamily,
   onOpenFamilyChat,
   onExportRecipes,
+  signingIn = false,
+  exportingRecipes = false,
 }) {
   const [familyNameInput, setFamilyNameInput] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState('');
@@ -166,8 +168,10 @@ export default function SystemSettings({
                 <button
                   type="button"
                   onClick={onSignIn}
+                  disabled={signingIn}
                   className="ui-btn-primary w-full"
                 >
+                  {signingIn && <span className="ui-spinner" aria-hidden="true" />}
                   Sign in with Google
                 </button>
               </div>
@@ -242,8 +246,10 @@ export default function SystemSettings({
             <button
               type="button"
               onClick={onExportRecipes}
+              disabled={exportingRecipes}
               className="ui-btn-secondary w-full"
             >
+              {exportingRecipes && <span className="ui-spinner" aria-hidden="true" />}
               Export recipe book
             </button>
           </div>
