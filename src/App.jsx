@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { RECIPES } from './data/recipes.js';
 import { GROUPS, INGREDIENTS, INGREDIENT_MAP } from './lib/ingredients.js';
 import { rankRecipes, scoreRecipes } from './lib/match.js';
 import { normalizeLearnedList } from './lib/learn.js';
@@ -30,6 +29,7 @@ import {
   markSynced,
   newId,
   saveLearnedRecipe,
+  deleteLearnedRecipe,
   saveMessage,
   setSetting,
 } from './lib/db.js';
@@ -166,6 +166,8 @@ export default function App() {
   const [systemOpen, setSystemOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [learned, setLearned] = useState([]);
+  const [recipeEditorOpen, setRecipeEditorOpen] = useState(false);
+  const [recipeDraft, setRecipeDraft] = useState(null);
   const isNative = isNativeApp();
   const threadId = 'main';
   const [input, setInput] = useState('');
@@ -418,7 +420,7 @@ export default function App() {
     };
   }, [familyChatOpen, familyId]);
 
-  const allRecipes = useMemo(() => [...RECIPES, ...learned], [learned]);
+  const allRecipes = useMemo(() => [...learned], [learned]);
   const active = allRecipes.find((recipe) => recipe.id === activeId) || null;
 
   useEffect(() => {
@@ -880,6 +882,86 @@ export default function App() {
     });
   };
 
+  const deleteRecipe = async (id) => {
+    if (!id) return;
+    await deleteLearnedRecipe(id);
+    setLearned((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      setLearnedRecipes(next);
+      return next;
+    });
+    if (activeId === id) setActiveId(null);
+  };
+
+  const openRecipeEditor = (recipe = null) => {
+    if (!authUser && !recipe) return;
+    setRecipeDraft(
+      recipe
+        ? {
+            ...recipe,
+            ingredientsText: (recipe.ingredients || []).join(', '),
+            stepsText: (recipe.steps || []).join('\n'),
+          }
+        : {
+            id: `user-${newId()}`,
+            title: '',
+            time: 20,
+            serves: 2,
+            level: 'Easy',
+            category: 'Quick bite',
+            ingredientsText: '',
+            stepsText: '',
+            description: '',
+            learned: true,
+            createdAt: new Date().toISOString(),
+          }
+    );
+    setRecipeEditorOpen(true);
+  };
+
+  const saveRecipeDraft = async () => {
+    if (!recipeDraft || !recipeDraft.title.trim()) return;
+    const ingredientIds = recipeDraft.ingredientsText
+      .split(',')
+      .map((part) => part.trim().toLowerCase())
+      .filter(Boolean)
+      .map((name) => {
+        const found = Object.entries(INGREDIENT_MAP || {}).find(
+          ([id, item]) =>
+            id === name || String(item?.name || '').toLowerCase() === name
+        );
+        return found ? found[0] : name;
+      });
+    const toSave = {
+      id: recipeDraft.id,
+      title: recipeDraft.title.trim(),
+      time: Number(recipeDraft.time) || 15,
+      serves: Number(recipeDraft.serves) || 2,
+      level: recipeDraft.level,
+      category: recipeDraft.category,
+      ingredients: ingredientIds,
+      steps: recipeDraft.stepsText
+        .split('\n')
+        .map((step) => step.trim())
+        .filter(Boolean),
+      description: recipeDraft.description.trim(),
+      learned: true,
+      createdAt: recipeDraft.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    await saveLearnedRecipe(toSave);
+    setLearned((prev) => {
+      const exists = prev.some((item) => item.id === toSave.id);
+      const next = exists
+        ? prev.map((item) => (item.id === toSave.id ? toSave : item))
+        : [toSave, ...prev];
+      setLearnedRecipes(next);
+      return next;
+    });
+    setRecipeEditorOpen(false);
+    setRecipeDraft(null);
+  };
+
   const clearChat = async () => {
     resetBusy();
     await clearMessages();
@@ -1310,6 +1392,19 @@ export default function App() {
                   {resultsSummary}
                 </p>
               </div>
+              {authUser ? (
+                <button
+                  type="button"
+                  onClick={() => openRecipeEditor()}
+                  className="ui-btn-primary"
+                >
+                  New recipe
+                </button>
+              ) : (
+                <p className="text-sm font-semibold text-ink-mute">
+                  Sign in to create recipes.
+                </p>
+              )}
               <div
                 className="inline-flex w-full flex-wrap gap-0.5 rounded-lg border border-line-strong bg-panel p-[3px] sm:w-auto"
                 role="tablist"
@@ -1493,7 +1588,155 @@ export default function App() {
           onClose={() => setActiveId(null)}
           onCooked={() => setCookedCount((c) => c + 1)}
           onToggleIngredient={toggle}
+          onEdit={openRecipeEditor}
+          onDelete={deleteRecipe}
         />
+      )}
+
+      {recipeEditorOpen && recipeDraft && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-scrim p-4">
+          <div className="w-full max-w-[620px] rounded-2xl bg-paper p-5 shadow-drawer">
+            <h2 className="ui-title-lg">
+              {recipeDraft.createdAt && learned.some((r) => r.id === recipeDraft.id)
+                ? 'Edit recipe'
+                : 'New recipe'}
+            </h2>
+            <div className="mt-4 grid gap-3">
+              <label className="grid gap-1 text-sm font-semibold text-ink">
+                Title
+                <input
+                  value={recipeDraft.title}
+                  onChange={(event) =>
+                    setRecipeDraft((draft) => ({
+                      ...draft,
+                      title: event.target.value,
+                    }))
+                  }
+                  className="rounded-lg border border-line-strong px-3 py-2"
+                />
+              </label>
+              <label className="grid gap-1 text-sm font-semibold text-ink">
+                Description
+                <input
+                  value={recipeDraft.description}
+                  onChange={(event) =>
+                    setRecipeDraft((draft) => ({
+                      ...draft,
+                      description: event.target.value,
+                    }))
+                  }
+                  className="rounded-lg border border-line-strong px-3 py-2"
+                />
+              </label>
+              <div className="grid grid-cols-3 gap-3">
+                <label className="grid gap-1 text-sm font-semibold text-ink">
+                  Time
+                  <input
+                    type="number"
+                    value={recipeDraft.time}
+                    onChange={(event) =>
+                      setRecipeDraft((draft) => ({
+                        ...draft,
+                        time: event.target.value,
+                      }))
+                    }
+                    className="rounded-lg border border-line-strong px-3 py-2"
+                  />
+                </label>
+                <label className="grid gap-1 text-sm font-semibold text-ink">
+                  Serves
+                  <input
+                    type="number"
+                    value={recipeDraft.serves}
+                    onChange={(event) =>
+                      setRecipeDraft((draft) => ({
+                        ...draft,
+                        serves: event.target.value,
+                      }))
+                    }
+                    className="rounded-lg border border-line-strong px-3 py-2"
+                  />
+                </label>
+                <label className="grid gap-1 text-sm font-semibold text-ink">
+                  Level
+                  <select
+                    value={recipeDraft.level}
+                    onChange={(event) =>
+                      setRecipeDraft((draft) => ({
+                        ...draft,
+                        level: event.target.value,
+                      }))
+                    }
+                    className="rounded-lg border border-line-strong px-3 py-2"
+                  >
+                    <option>Easy</option>
+                    <option>Medium</option>
+                    <option>Hard</option>
+                  </select>
+                </label>
+              </div>
+              <label className="grid gap-1 text-sm font-semibold text-ink">
+                Category
+                <input
+                  value={recipeDraft.category}
+                  onChange={(event) =>
+                    setRecipeDraft((draft) => ({
+                      ...draft,
+                      category: event.target.value,
+                    }))
+                  }
+                  className="rounded-lg border border-line-strong px-3 py-2"
+                />
+              </label>
+              <label className="grid gap-1 text-sm font-semibold text-ink">
+                Ingredients (comma separated)
+                <input
+                  value={recipeDraft.ingredientsText}
+                  onChange={(event) =>
+                    setRecipeDraft((draft) => ({
+                      ...draft,
+                      ingredientsText: event.target.value,
+                    }))
+                  }
+                  className="rounded-lg border border-line-strong px-3 py-2"
+                />
+              </label>
+              <label className="grid gap-1 text-sm font-semibold text-ink">
+                Steps (one per line)
+                <textarea
+                  value={recipeDraft.stepsText}
+                  onChange={(event) =>
+                    setRecipeDraft((draft) => ({
+                      ...draft,
+                      stepsText: event.target.value,
+                    }))
+                  }
+                  rows={5}
+                  className="rounded-lg border border-line-strong px-3 py-2"
+                />
+              </label>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setRecipeEditorOpen(false);
+                  setRecipeDraft(null);
+                }}
+                className="ui-btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={saveRecipeDraft}
+                className="ui-btn-primary"
+              >
+                Save recipe
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       <AnimatePresence>
@@ -1972,7 +2215,7 @@ function RecipeRow({ recipe, have, showMatch, onOpen }) {
   );
 }
 
-function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked, onToggleIngredient }) {
+function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked, onToggleIngredient, onEdit, onDelete }) {
   const [cookedNow, setCookedNow] = useState(false);
   const missing = recipe.ingredients.filter((id) => !have.has(id));
   const haveCount = recipe.ingredients.length - missing.length;
@@ -2119,6 +2362,30 @@ function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked, onToggleIngre
               </li>
             ))}
           </ol>
+
+          <div className="mt-6 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onEdit?.(recipe)}
+              className="ui-btn-secondary"
+            >
+              Edit recipe
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm('Delete this recipe?')) onDelete?.(recipe.id);
+              }}
+              className="ui-btn-secondary text-tomato-deep"
+            >
+              Delete recipe
+            </button>
+          </div>
+          {recipe.createdAt && (
+            <p className="mt-2 text-sm text-ink-mute">
+              Created {new Date(recipe.createdAt).toLocaleDateString()}
+            </p>
+          )}
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-panel p-4">
             <div className="min-w-0">

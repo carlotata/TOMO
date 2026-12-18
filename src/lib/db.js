@@ -159,3 +159,11 @@ export async function clearLearnedRecipes() {
     // Ignore storage failures.
   }
 }
+
+export async function deleteLearnedRecipe(id) {
+  try {
+    await db.learned.delete(id);
+  } catch {
+    // Ignore storage failures.
+  }
+}

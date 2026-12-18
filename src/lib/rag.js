@@ -5,7 +5,7 @@
 // No network call is made, so it works offline in the browser and in the
 // installed app (PWA).
 
-import { RECIPES } from '../data/recipes.js';
+
 import { INGREDIENT_MAP } from './ingredients.js';
 
 const STOP = new Set(
@@ -211,10 +211,10 @@ function buildCorpus(baseRecipes) {
   return { recipes, order, docs, df, totalDocs, idf };
 }
 
-let corpus = buildCorpus(RECIPES);
+let corpus = buildCorpus([]);
 
 export function setLearnedRecipes(list) {
-  corpus = buildCorpus([...RECIPES, ...(list || [])]);
+  corpus = buildCorpus(list || []);
 }
 
 const isVegetarian = (recipe) =>

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { RECIPES } from '../data/recipes.js';
 import { isNativeApp } from './platform.js';
 import { askNib } from './rag.js';
 import Nib from './Nib.jsx';
@@ -74,12 +73,9 @@ async function checkOffline(have) {
   let ragDetail = 'The recipe helper did not answer. Reload the app.';
   try {
     const answer = askNib('what can I cook with eggs and rice?', have);
-    ragOk =
-      RECIPES.length > 0 &&
-      answer.paragraphs.length > 0 &&
-      answer.suggestions.length > 0;
+    ragOk = answer.paragraphs.length > 0;
     if (ragOk) {
-      ragDetail = `${RECIPES.length} recipes are built into the app. Nib answers from them on this device.`;
+      ragDetail = 'Nib answers from your recipes on this device.';
     }
   } catch {
     // Keep the failure message above.
