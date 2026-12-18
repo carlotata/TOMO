@@ -226,7 +226,6 @@ export default function App() {
   const prefsRef = useRef(prefs);
   const busyRef = useRef(false);
   const syncingRef = useRef(false);
-  const syncTimerRef = useRef(null);
   const threadIdRef = useRef('main');
 
   useEffect(() => {
@@ -350,14 +349,6 @@ export default function App() {
     };
   }, []);
 
-  // Back up the kitchen and settings shortly after changes.
-  useEffect(() => {
-    if (!syncConfigured) return undefined;
-    window.clearTimeout(syncTimerRef.current);
-    syncTimerRef.current = window.setTimeout(() => {
-    }, 900);
-    return () => window.clearTimeout(syncTimerRef.current);
-  }, [have, prefs]);
 
 
   const allRecipes = useMemo(
