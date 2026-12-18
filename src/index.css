@@ -273,6 +273,9 @@
     @apply text-body leading-normal text-ink-soft text-pretty;
   }
 
+  button:not(:disabled) {
+    cursor: pointer;
+  }
   .ui-btn {
     @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }

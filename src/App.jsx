@@ -1198,7 +1198,7 @@ export default function App() {
               type="button"
               onClick={() => setSystemOpen(true)}
               aria-label="System settings"
-              className="ui-icon-btn border-cream/60 bg-transparent text-cream hover:border-cream hover:text-tomato-deep"
+              className="ui-icon-btn border-cream/60 bg-transparent text-cream hover:border-cream hover:text-cream/80"
             >
               <IconMenu width={18} height={18} />
             </button>
@@ -1726,7 +1726,7 @@ export default function App() {
           onCooked={() => markRecipeCooked(active.id)}
           onToggleIngredient={toggle}
           onEdit={openRecipeEditor}
-          onDelete={(id) => setPendingDeleteIds([id])}
+                     onDelete={(id) => setPendingDeleteId(id)}
           canEdit={isRecipeOwner(active)}
           customItems={customItems}
           ingredientName={(id) => ingredientName(id, customItems)}
@@ -1743,7 +1743,7 @@ export default function App() {
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setPendingDeleteIds(null)}
+                onClick={() => setPendingDeleteId(null)}
                 className="ui-btn-secondary"
               >
                 Cancel
@@ -2059,6 +2059,10 @@ export default function App() {
                   {signingIn && <span className="ui-spinner" aria-hidden="true" />}
                   Sign in with Google
                 </button>
+                <p className="text-sm text-ink-mute text-pretty">
+                  By signing in you agree to our{' '}
+                  <span className="underline underline-offset-2">Terms and Services</span>.
+                </p>
               </div>
             </motion.div>
           </motion.div>
@@ -2683,15 +2687,13 @@ function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked, onToggleIngre
               <button
                 type="button"
                 onClick={() => onEdit?.(recipe)}
-                className="text-sm font-semibold text-tomato-deep underline underline-offset-2"
+                className="text-sm font-semibold text-ink underline underline-offset-2"
               >
                 Edit recipe
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (window.confirm('Delete this recipe?')) onDelete?.(recipe.id);
-                }}
+                onClick={() => onDelete?.(recipe.id)}
                 className="text-sm font-semibold text-tomato-deep underline underline-offset-2"
               >
                 Delete recipe

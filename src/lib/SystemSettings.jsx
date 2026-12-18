@@ -174,84 +174,12 @@ export default function SystemSettings({
                   {signingIn && <span className="ui-spinner" aria-hidden="true" />}
                   Sign in with Google
                 </button>
+                <p className="text-sm text-ink-mute text-pretty">
+                  By signing in you agree to our{' '}
+                  <span className="underline underline-offset-2">Terms and Services</span>.
+                </p>
               </div>
             )}
-          </div>
-
-          {authUser && (
-            <div className="border-t border-line pt-3 space-y-3">
-              <p className="text-body font-semibold text-ink">Family kitchen</p>
-              {familyId ? (
-                <div className="space-y-2">
-                  <p className="text-sm text-ink-mute text-pretty">
-                    Shared family code: {familyCode || '—'}
-                  </p>
-                  {familyStatus && (
-                    <p className="text-sm text-ink-mute text-pretty">{familyStatus}</p>
-                  )}
-                  <button
-                    type="button"
-                    onClick={onOpenFamilyChat}
-                    className="ui-btn-secondary w-full"
-                  >
-                    Open family chat
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onLeaveFamily}
-                    className="ui-btn-secondary w-full"
-                  >
-                    Leave family kitchen
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <input
-                    type="text"
-                    value={familyNameInput}
-                    onChange={(event) => setFamilyNameInput(event.target.value)}
-                    placeholder="Family name"
-                    className="ui-input"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => onCreateFamily(familyNameInput)}
-                    className="ui-btn-primary w-full"
-                  >
-                    Create family kitchen
-                  </button>
-                  <input
-                    type="text"
-                    value={joinCodeInput}
-                    onChange={(event) => setJoinCodeInput(event.target.value)}
-                    placeholder="Enter family code"
-                    className="ui-input"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => onJoinFamily(joinCodeInput)}
-                    className="ui-btn-secondary w-full"
-                  >
-                    Join family kitchen
-                  </button>
-                  {familyStatus && (
-                    <p className="text-sm text-ink-mute text-pretty">{familyStatus}</p>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="border-t border-line pt-3 space-y-2">
-            <button
-              type="button"
-              onClick={onExportRecipes}
-              disabled={exportingRecipes}
-              className="ui-btn-secondary w-full"
-            >
-              {exportingRecipes && <span className="ui-spinner" aria-hidden="true" />}
-              Export recipe book
-            </button>
           </div>
 
           <div className="border-t border-line pt-3 space-y-2">
@@ -281,9 +209,13 @@ export default function SystemSettings({
             {updateStatus && (
               <p className="text-sm text-ink-mute text-pretty">{updateStatus}</p>
             )}
-            <a href="/landing" className="ui-btn-secondary w-full text-center">
+            <a href="/landing" className="text-sm font-semibold text-ink underline underline-offset-2">
               About Tomo
             </a>
+            <p className="text-sm text-ink-mute text-pretty">
+              By signing in you agree to our{' '}
+              <span className="underline underline-offset-2">Terms and Services</span>.
+            </p>
           </div>
 
           <p className="text-label text-ink-mute">
