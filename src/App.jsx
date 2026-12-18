@@ -168,6 +168,7 @@ export default function App() {
   const [learned, setLearned] = useState([]);
   const [recipeEditorOpen, setRecipeEditorOpen] = useState(false);
   const [recipeDraft, setRecipeDraft] = useState(null);
+  const [recipeFormError, setRecipeFormError] = useState('');
   const isNative = isNativeApp();
   const threadId = 'main';
   const [input, setInput] = useState('');
@@ -895,6 +896,7 @@ export default function App() {
 
   const openRecipeEditor = (recipe = null) => {
     if (!authUser && !recipe) return;
+    setRecipeFormError('');
     setRecipeDraft(
       recipe
         ? {
@@ -920,7 +922,7 @@ export default function App() {
   };
 
   const saveRecipeDraft = async () => {
-    if (!recipeDraft || !recipeDraft.title.trim()) return;
+    if (!recipeDraft) return;
     const ingredientIds = recipeDraft.ingredientsText
       .split(',')
       .map((part) => part.trim().toLowerCase())
@@ -932,6 +934,24 @@ export default function App() {
         );
         return found ? found[0] : name;
       });
+    const steps = recipeDraft.stepsText
+      .split('\n')
+      .map((step) => step.trim())
+      .filter(Boolean);
+    const errors = [];
+    if (!recipeDraft.title.trim()) errors.push('Title is required.');
+    if (!Number.isFinite(Number(recipeDraft.time)) || Number(recipeDraft.time) <= 0)
+      errors.push('Time must be a positive number.');
+    if (!Number.isFinite(Number(recipeDraft.serves)) || Number(recipeDraft.serves) <= 0)
+      errors.push('Serves must be a positive number.');
+    if (!recipeDraft.category.trim()) errors.push('Category is required.');
+    if (ingredientIds.length === 0) errors.push('Add at least one ingredient.');
+    if (steps.length === 0) errors.push('Add at least one step.');
+    if (errors.length > 0) {
+      setRecipeFormError(errors.join(' '));
+      return;
+    }
+    setRecipeFormError('');
     const toSave = {
       id: recipeDraft.id,
       title: recipeDraft.title.trim(),
@@ -940,10 +960,7 @@ export default function App() {
       level: recipeDraft.level,
       category: recipeDraft.category,
       ingredients: ingredientIds,
-      steps: recipeDraft.stepsText
-        .split('\n')
-        .map((step) => step.trim())
-        .filter(Boolean),
+      steps,
       description: recipeDraft.description.trim(),
       learned: true,
       createdAt: recipeDraft.createdAt || new Date().toISOString(),
@@ -1716,6 +1733,11 @@ export default function App() {
                 />
               </label>
             </div>
+            {recipeFormError && (
+              <p className="mt-4 rounded-lg border border-tomato bg-tomato-tint px-3 py-2 text-sm font-semibold text-tomato-deep">
+                {recipeFormError}
+              </p>
+            )}
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
