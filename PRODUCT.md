@@ -69,8 +69,11 @@ with no internet once loaded or installed.
   workspace (see `vercel.json` rewrites).
 - Optional cloud backup: when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
   are set, unsynced messages and the kitchen state go to Supabase (schema in
-  `supabase/schema.sql`); local IndexedDB is always the first copy. No
-  sign-in yet, so rows are separated by a random device id.
+  `supabase/schema.sql`); local IndexedDB is always the first copy. Device ids
+  separate rows for guests.
+- Optional Google sign-in: users can sign in with Google or continue as a guest.
+  Signed-in users can create or join a family kitchen, share a pantry, chat
+  with family, and export the recipe book.
 - PWA: installable manifest and a cache-first service worker. Offline works in
   the browser after the first load and in the installed app. Lazy chunks (the
   on-device model library, the Supabase client) are not precached.

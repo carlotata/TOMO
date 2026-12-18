@@ -294,7 +294,7 @@
   }
 
   .ui-icon-btn {
-    @apply grid size-10 flex-none place-items-center rounded-lg border border-line-strong bg-paper text-ink transition-colors hover:border-ink hover:bg-ink hover:text-cream;
+    @apply grid size-10 flex-none place-items-center text-ink transition-colors hover:text-tomato;
   }
 
   .ui-input {
@@ -366,6 +366,19 @@
 @layer utilities {
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .px-safe {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  .pb-safe-2 {
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
   }
 
   .pb-safe-3 {

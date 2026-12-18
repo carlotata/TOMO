@@ -5,6 +5,8 @@ import { GROUPS, INGREDIENTS, INGREDIENT_MAP } from './lib/ingredients.js';
 import { rankRecipes, scoreRecipes } from './lib/match.js';
 import { normalizeLearnedList } from './lib/learn.js';
 import { isNativeApp } from './lib/platform.js';
+import { getSession, onAuthStateChange, signInWithGoogle, signOut } from './lib/auth.js';
+import { createFamily, joinFamily, leaveFamily, loadFamilyState, saveFamilyState, loadFamilyMessages, sendFamilyMessage } from './lib/family.js';
 import { askNib, setLearnedRecipes, findIngredients } from './lib/rag.js';
 import { formulateRecipe } from './lib/generate.js';
 import { buildPrompt, extractLearned, forStorage, splitAnswer, SYSTEM_PROMPT } from './lib/ai.js';
@@ -151,6 +153,7 @@ export default function App() {
   const [updateInfo, setUpdateInfo] = useState(null);
   const [query, setQuery] = useState('');
   const [groupOpen, setGroupOpen] = useState({});
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [tab, setTab] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [cooking, setCooking] = useState(false);
@@ -172,6 +175,22 @@ export default function App() {
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [syncLabel, setSyncLabel] = useState('Saved on this device');
+  const [authUser, setAuthUser] = useState(null);
+  const [guestMode, setGuestMode] = useState(() => {
+    try {
+      return window.localStorage.getItem('tomo:guest') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [familyId, setFamilyId] = useState(null);
+  const [familyCode, setFamilyCode] = useState('');
+  const [familyName, setFamilyName] = useState('');
+  const [joinCode, setJoinCode] = useState('');
+  const [familyMessages, setFamilyMessages] = useState([]);
+  const [familyChatOpen, setFamilyChatOpen] = useState(false);
+  const [familyStatus, setFamilyStatus] = useState('');
 
   const closeRef = useRef(null);
   const chatCloseRef = useRef(null);
@@ -307,6 +326,98 @@ export default function App() {
     }, 900);
     return () => window.clearTimeout(syncTimerRef.current);
   }, [have, prefs]);
+
+  // Google-only account state. Guest mode keeps everything on this device.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const session = await getSession();
+      if (!alive) return;
+      if (session?.user) {
+        setAuthUser(session.user);
+        setGuestMode(false);
+        try {
+          window.localStorage.removeItem('tomo:guest');
+        } catch {
+          // Ignore storage failures.
+        }
+        try {
+          const profile = await (await import('./lib/auth.js')).getProfile(session.user.id);
+          if (profile?.family_id) setFamilyId(profile.family_id);
+        } catch {
+          // Ignore profile load failures.
+        }
+      } else if (!guestMode) {
+        setOnboardingOpen(true);
+      }
+    })();
+    const { data } = onAuthStateChange(async (_event, session) => {
+      if (!alive) return;
+      if (session?.user) {
+        setAuthUser(session.user);
+        setGuestMode(false);
+        setOnboardingOpen(false);
+        try {
+          window.localStorage.removeItem('tomo:guest');
+        } catch {
+          // Ignore storage failures.
+        }
+        try {
+          const { getProfile } = await import('./lib/auth.js');
+          const profile = await getProfile(session.user.id);
+          if (profile?.family_id) setFamilyId(profile.family_id);
+        } catch {
+          // Ignore profile load failures.
+        }
+      } else {
+        setAuthUser(null);
+        try {
+          if (window.localStorage.getItem('tomo:guest') !== '1') {
+            setOnboardingOpen(true);
+          }
+        } catch {
+          setOnboardingOpen(true);
+        }
+      }
+    });
+    return () => {
+      alive = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Load and save the shared family pantry when signed in to a family.
+  useEffect(() => {
+    if (!familyId) return undefined;
+    let alive = true;
+    (async () => {
+      const pantry = await loadFamilyState(familyId);
+      if (alive && Array.isArray(pantry)) setHave(new Set(pantry));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [familyId]);
+
+  useEffect(() => {
+    if (!familyId || !authUser) return undefined;
+    const timer = window.setTimeout(() => {
+      saveFamilyState(familyId, [...have], authUser.id).catch(() => {});
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [have, familyId, authUser]);
+
+  useEffect(() => {
+    if (!familyChatOpen || !familyId) return undefined;
+    let alive = true;
+    (async () => {
+      const messages = await loadFamilyMessages(familyId);
+      if (alive) setFamilyMessages(messages);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [familyChatOpen, familyId]);
 
   const allRecipes = useMemo(() => [...RECIPES, ...learned], [learned]);
   const active = allRecipes.find((recipe) => recipe.id === activeId) || null;
@@ -736,6 +847,18 @@ export default function App() {
     busyRef.current = false;
   };
 
+  const exportRecipeBook = () => {
+    const blob = new Blob([JSON.stringify(learned, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'tomo-recipe-book.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const saveRecipeToBook = async (recipe) => {
     if (!recipe) return;
     const toSave = { ...recipe, learned: true };
@@ -802,7 +925,7 @@ export default function App() {
         Skip to recipes
       </a>
 
-      <header className="sticky top-0 z-20 bg-tomato text-cream">
+      <header className="sticky top-0 z-20 bg-tomato text-cream pt-safe">
         <div className="ui-page flex items-center justify-between gap-3 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="grid size-9 flex-none place-items-center rounded-lg bg-cream">
@@ -923,46 +1046,89 @@ export default function App() {
             </button>
           )}
 
-          {/* Category filter pills */}
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          {/* Category filter dropdown */}
+          <div className="relative mt-3">
             <button
               type="button"
-              onClick={() => setCategoryFilter('all')}
-              className={`rounded-full border px-3 py-1 text-label font-bold uppercase tracking-[0.06em] transition-colors ${
-                categoryFilter === 'all'
-                  ? 'border-ink bg-ink text-cream'
-                  : 'border-line-strong bg-paper text-ink-soft hover:text-ink'
-              }`}
+              onClick={() => setCategoryMenuOpen((value) => !value)}
+              aria-expanded={categoryMenuOpen}
+              className="ui-btn-secondary flex w-full items-center justify-between gap-2"
             >
-              All
+              <span className="truncate">
+                {categoryFilter === 'all'
+                  ? 'All ingredients'
+                  : categoryFilter === 'custom'
+                    ? 'My items'
+                    : GROUPS.find((group) => group.id === categoryFilter)?.label ||
+                      'Ingredients'}
+              </span>
+              <IconChevron
+                width={16}
+                height={16}
+                className={`transition-transform ${categoryMenuOpen ? 'rotate-180' : ''}`}
+              />
             </button>
-            {GROUPS.map((group) => (
-              <button
-                key={group.id}
-                type="button"
-                onClick={() => setCategoryFilter(group.id)}
-                className={`rounded-full border px-3 py-1 text-label font-bold uppercase tracking-[0.06em] transition-colors ${
-                  categoryFilter === group.id
-                    ? 'border-ink bg-ink text-cream'
-                    : 'border-line-strong bg-paper text-ink-soft hover:text-ink'
-                }`}
-              >
-                {group.label}
-              </button>
-            ))}
-            {customItems.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setCategoryFilter('custom')}
-                className={`rounded-full border px-3 py-1 text-label font-bold uppercase tracking-[0.06em] transition-colors ${
-                  categoryFilter === 'custom'
-                    ? 'border-ink bg-ink text-cream'
-                    : 'border-line-strong bg-paper text-ink-soft hover:text-ink'
-                }`}
-              >
-                My items
-              </button>
-            )}
+            <AnimatePresence>
+              {categoryMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute z-30 mt-1 w-full overflow-hidden rounded-lg border border-line-strong bg-paper shadow-drawer"
+                >
+                  <div className="max-h-64 overflow-y-auto p-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCategoryFilter('all');
+                        setCategoryMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors ${
+                        categoryFilter === 'all'
+                          ? 'bg-ink text-cream'
+                          : 'text-ink hover:bg-panel'
+                      }`}
+                    >
+                      All ingredients
+                    </button>
+                    {GROUPS.map((group) => (
+                      <button
+                        key={group.id}
+                        type="button"
+                        onClick={() => {
+                          setCategoryFilter(group.id);
+                          setCategoryMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors ${
+                          categoryFilter === group.id
+                            ? 'bg-ink text-cream'
+                            : 'text-ink hover:bg-panel'
+                        }`}
+                      >
+                        {group.label}
+                      </button>
+                    ))}
+                    {customItems.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCategoryFilter('custom');
+                          setCategoryMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors ${
+                          categoryFilter === 'custom'
+                            ? 'bg-ink text-cream'
+                            : 'text-ink hover:bg-panel'
+                        }`}
+                      >
+                        My items
+                      </button>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Visual sprite grid */}
@@ -1013,7 +1179,6 @@ export default function App() {
           <div className="mt-4 border-t border-line pt-3">
             <button
               type="button"
-              disabled={!hasAnything}
               onClick={() => {
                 setCookingOpen(true);
               }}
@@ -1235,7 +1400,7 @@ export default function App() {
       {/* ---------------- Mobile bottom navigation ---------------- */}
       <nav
         aria-label="Sections"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-line bg-paper pb-safe lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-line bg-paper pb-safe px-safe lg:hidden"
       >
         {NAV.map((item) => {
           const activeTab =
@@ -1274,11 +1439,11 @@ export default function App() {
               className="flex flex-col items-center gap-4 rounded-2xl bg-paper px-8 py-7 shadow-drawer"
             >
               <motion.div
-                animate={{ rotate: [0, -8, 8, -8, 0], y: [0, -6, 0] }}
-                transition={{ duration: 1.2, repeat: Infinity }}
-                className="text-5xl"
+                animate={{ rotate: [0, -12, 12, -12, 0], y: [0, -8, 0] }}
+                transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
+                className="grid place-items-center"
               >
-                🍳
+                <Nib size={72} mood="think" />
               </motion.div>
               <p className="font-display text-lg font-bold uppercase tracking-[0.02em] text-ink">
                 Nib is cooking…
@@ -1330,6 +1495,55 @@ export default function App() {
             onClose={() => setSystemOpen(false)}
             updateInfo={updateInfo}
             onUpdateFound={setUpdateInfo}
+            authUser={authUser}
+            guestMode={guestMode}
+            familyId={familyId}
+            familyCode={familyCode}
+            familyStatus={familyStatus}
+            onSignIn={() => signInWithGoogle()}
+            onSignOut={async () => {
+              await signOut();
+              setAuthUser(null);
+              setFamilyId(null);
+              setFamilyCode('');
+              setGuestMode(true);
+              try {
+                window.localStorage.setItem('tomo:guest', '1');
+              } catch {
+                // Ignore storage failures.
+              }
+            }}
+            onCreateFamily={async (name) => {
+              if (!authUser) return;
+              try {
+                const result = await createFamily(authUser.id, name);
+                setFamilyId(result.id);
+                setFamilyCode(result.code);
+                setFamilyStatus('Family created. Share the code to invite members.');
+              } catch (error) {
+                setFamilyStatus(error?.message || 'Could not create family.');
+              }
+            }}
+            onJoinFamily={async (code) => {
+              if (!authUser) return;
+              try {
+                const result = await joinFamily(authUser.id, code);
+                setFamilyId(result.id);
+                setFamilyCode(result.code);
+                setFamilyStatus('Joined family kitchen.');
+              } catch (error) {
+                setFamilyStatus(error?.message || 'Could not join family.');
+              }
+            }}
+            onLeaveFamily={async () => {
+              if (!authUser) return;
+              await leaveFamily(authUser.id);
+              setFamilyId(null);
+              setFamilyCode('');
+              setFamilyStatus('Left family kitchen.');
+            }}
+            onOpenFamilyChat={() => setFamilyChatOpen(true)}
+            onExportRecipes={exportRecipeBook}
           />
         )}
       </AnimatePresence>
@@ -1360,6 +1574,139 @@ export default function App() {
         />
         </Suspense>
       )}
+
+      {/* Onboarding: guest or Google account */}
+      <AnimatePresence>
+        {onboardingOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[90] grid place-items-center bg-scrim p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="onboarding-title"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              className="w-full max-w-md rounded-2xl bg-paper p-5 shadow-drawer"
+            >
+              <h2 id="onboarding-title" className="ui-title text-xl">
+                Welcome to Tomo
+              </h2>
+              <p className="mt-2 text-sm text-ink-mute text-pretty">
+                Choose how you want to use Tomo. Guest keeps everything on this
+                device. An account uses Google sign-in and unlocks family
+                sharing and sync.
+              </p>
+              <div className="mt-4 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      window.localStorage.setItem('tomo:guest', '1');
+                    } catch {
+                      // Ignore storage failures.
+                    }
+                    setGuestMode(true);
+                    setOnboardingOpen(false);
+                  }}
+                  className="ui-btn-secondary w-full"
+                >
+                  Continue as guest
+                </button>
+                <button
+                  type="button"
+                  onClick={() => signInWithGoogle()}
+                  className="ui-btn-primary w-full"
+                >
+                  Sign in with Google
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Family chat */}
+      <AnimatePresence>
+        {familyChatOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[85] flex justify-end bg-scrim"
+            onClick={() => setFamilyChatOpen(false)}
+          >
+            <motion.aside
+              initial={{ x: 40, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: 40, opacity: 0 }}
+              className="flex h-full w-full flex-col bg-paper shadow-drawer sm:w-[430px]"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <header className="flex items-center justify-between gap-3 border-b border-line bg-panel px-4 py-3">
+                <h2 className="ui-title text-lg">Family chat</h2>
+                <button
+                  type="button"
+                  onClick={() => setFamilyChatOpen(false)}
+                  aria-label="Close family chat"
+                  className="ui-icon-btn"
+                >
+                  <IconClose width={18} height={18} />
+                </button>
+              </header>
+              <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+                {familyMessages.length === 0 && (
+                  <p className="text-sm text-ink-mute text-pretty">
+                    No family messages yet. Say hello.
+                  </p>
+                )}
+                {familyMessages.map((message) => (
+                  <div key={message.id} className="rounded-lg border border-line bg-panel p-2.5">
+                    <p className="text-label font-bold uppercase tracking-[0.08em] text-tomato-deep">
+                      {message.display_name || 'Family member'}
+                    </p>
+                    <p className="mt-1 text-sm text-ink">{message.text}</p>
+                  </div>
+                ))}
+              </div>
+              <form
+                className="flex items-center gap-2 border-t border-line px-4 py-3"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  const form = event.currentTarget;
+                  const input = form.elements.namedItem('familyMessage');
+                  const text = input?.value?.trim() || '';
+                  if (!text || !familyId || !authUser) return;
+                  await sendFamilyMessage(
+                    familyId,
+                    authUser.id,
+                    authUser.email || 'Family member',
+                    text
+                  );
+                  if (input) input.value = '';
+                  const messages = await loadFamilyMessages(familyId);
+                  setFamilyMessages(messages);
+                }}
+              >
+                <input
+                  name="familyMessage"
+                  type="text"
+                  placeholder="Message family"
+                  className="ui-input min-w-0 flex-1"
+                />
+                <button type="submit" className="ui-btn-primary">
+                  Send
+                </button>
+              </form>
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
     </div>
     </MotionConfig>
   );

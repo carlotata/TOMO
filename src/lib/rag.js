@@ -71,7 +71,7 @@ const ALIASES = {
   'curry powder': ['curry powder', 'curry'],
   oregano: ['oregano'],
   'soy sauce': ['soy sauce', 'soy', 'soya'],
-  'olive oil': ['olive oil'],
+  'olive oil': ['olive oil', 'oil'],
   'sesame oil': ['sesame oil', 'sesame'],
   mustard: ['mustard'],
 };

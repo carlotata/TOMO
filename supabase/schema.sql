@@ -57,3 +57,6 @@ create policy "tomo anon messages" on public.tomo_messages
 drop policy if exists "tomo anon state" on public.tomo_state;
 create policy "tomo anon state" on public.tomo_state
   for all to anon, authenticated using (true) with check (true);
+
+-- Account and family sharing tables are defined in
+-- supabase/migrations/20261218000000_create_tomo_auth_family.sql.

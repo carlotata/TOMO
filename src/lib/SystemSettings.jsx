@@ -11,7 +11,21 @@ export default function SystemSettings({
   onClose,
   updateInfo,
   onUpdateFound,
+  authUser,
+  guestMode,
+  familyId,
+  familyCode,
+  familyStatus,
+  onSignIn,
+  onSignOut,
+  onCreateFamily,
+  onJoinFamily,
+  onLeaveFamily,
+  onOpenFamilyChat,
+  onExportRecipes,
 }) {
+  const [familyNameInput, setFamilyNameInput] = useState('');
+  const [joinCodeInput, setJoinCodeInput] = useState('');
   const [permission, setPermission] = useState(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
   );
@@ -126,6 +140,113 @@ export default function SystemSettings({
             onChange={toggleReminders}
             disabled={permission === 'unsupported' || permission === 'denied'}
           />
+
+          <div className="border-t border-line pt-3 space-y-3">
+            <p className="text-body font-semibold text-ink">Account</p>
+            {authUser ? (
+              <div className="space-y-2">
+                <p className="text-sm text-ink-mute text-pretty">
+                  Signed in with Google as {authUser.email || authUser.id}.
+                </p>
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="ui-btn-secondary w-full"
+                >
+                  Sign out
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-sm text-ink-mute text-pretty">
+                  {guestMode
+                    ? 'You are using Tomo as a guest. Your data stays on this device.'
+                    : 'Sign in with Google to sync and share.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={onSignIn}
+                  className="ui-btn-primary w-full"
+                >
+                  Sign in with Google
+                </button>
+              </div>
+            )}
+          </div>
+
+          {authUser && (
+            <div className="border-t border-line pt-3 space-y-3">
+              <p className="text-body font-semibold text-ink">Family kitchen</p>
+              {familyId ? (
+                <div className="space-y-2">
+                  <p className="text-sm text-ink-mute text-pretty">
+                    Shared family code: {familyCode || '—'}
+                  </p>
+                  {familyStatus && (
+                    <p className="text-sm text-ink-mute text-pretty">{familyStatus}</p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onOpenFamilyChat}
+                    className="ui-btn-secondary w-full"
+                  >
+                    Open family chat
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onLeaveFamily}
+                    className="ui-btn-secondary w-full"
+                  >
+                    Leave family kitchen
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    value={familyNameInput}
+                    onChange={(event) => setFamilyNameInput(event.target.value)}
+                    placeholder="Family name"
+                    className="ui-input"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onCreateFamily(familyNameInput)}
+                    className="ui-btn-primary w-full"
+                  >
+                    Create family kitchen
+                  </button>
+                  <input
+                    type="text"
+                    value={joinCodeInput}
+                    onChange={(event) => setJoinCodeInput(event.target.value)}
+                    placeholder="Enter family code"
+                    className="ui-input"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onJoinFamily(joinCodeInput)}
+                    className="ui-btn-secondary w-full"
+                  >
+                    Join family kitchen
+                  </button>
+                  {familyStatus && (
+                    <p className="text-sm text-ink-mute text-pretty">{familyStatus}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="border-t border-line pt-3 space-y-2">
+            <button
+              type="button"
+              onClick={onExportRecipes}
+              className="ui-btn-secondary w-full"
+            >
+              Export recipe book
+            </button>
+          </div>
 
           <div className="border-t border-line pt-3 space-y-2">
             {updateInfo?.available ? (

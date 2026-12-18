@@ -65,11 +65,16 @@ deployment config change.
    platform rate limits or a shared store (for example Upstash Redis) for
    production-grade limits. Consider per-IP daily caps and alerts on Gemini
    spend.
-2. **Supabase RLS policies are public.** The applied migrations allow `anon`
-   and `authenticated` to read and write every row in `tomo_messages` and
-   `tomo_state`. A publishable key is visible to anyone. Until Supabase Auth
-   and `user_id = auth.uid()` policies exist, do not store private data in
-   these tables. Device ids separate rows but are not a security boundary.
+2. **Supabase RLS policies are public for backup tables.** The applied
+   migrations allow `anon` and `authenticated` to read and write every row in
+   `tomo_messages`, `tomo_state` and `tomo_threads`. A publishable key is visible
+   to anyone. Until Supabase Auth and `user_id = auth.uid()` policies exist,
+   do not store private data in these tables. Device ids separate rows but are
+   not a security boundary.
+3. **Family tables use membership RLS.** `tomo_profiles`, `tomo_families`,
+   `tomo_family_members`, `tomo_family_state` and `tomo_family_messages` are
+   readable and writable only by authenticated family members. Google OAuth
+   must be enabled in Supabase before sign-in works.
 3. **The chat API has no user sign-in.** Anyone who can call `/api/chat`
    (outside a browser or with an allowed `Origin`) can spend Gemini quota,
    subject to the limiter. Add Supabase Auth JWT checks on the server if the
