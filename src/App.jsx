@@ -36,6 +36,9 @@ import {
 import {
   pullMessages,
   pushMessages,
+  pushRecipes,
+  pullRecipes,
+  deleteRemoteRecipe,
   pushState,
   syncConfigured,
 } from './lib/sync.js';
@@ -140,8 +143,9 @@ function loadPantry(customList = []) {
   }
 }
 
-function ingredientName(id) {
-  return INGREDIENT_MAP[id]?.name || id;
+function ingredientName(id, customItems = []) {
+  const custom = (customItems || []).find((item) => item.id === id);
+  return custom?.name || INGREDIENT_MAP[id]?.name || id;
 }
 
 export default function App() {
@@ -646,7 +650,37 @@ export default function App() {
           ].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
         });
       }
-      if (!userId) {
+      if (userId) {
+        try {
+          const remoteRecipes = await pullRecipes(userId);
+          const localRecipes = await loadLearnedRecipes();
+          const remoteById = new Map(remoteRecipes.map((recipe) => [recipe.id, recipe]));
+          for (const remote of remoteRecipes) {
+            const local = localRecipes.find((recipe) => recipe.id === remote.id);
+            if (
+              !local ||
+              new Date(remote.updatedAt || remote.createdAt) >
+                new Date(local.updatedAt || local.createdAt)
+            ) {
+              await saveLearnedRecipe(remote);
+            }
+          }
+          const merged = await loadLearnedRecipes();
+          const toPush = merged.filter((recipe) => {
+            const remote = remoteById.get(recipe.id);
+            return (
+              !remote ||
+              new Date(recipe.updatedAt || recipe.createdAt) >
+                new Date(remote.updatedAt || remote.createdAt)
+            );
+          });
+          if (toPush.length > 0) await pushRecipes(userId, toPush);
+          setLearned(merged);
+          setLearnedRecipes(merged);
+        } catch {
+          // Keep local recipes if cloud sync fails.
+        }
+      } else {
         await pushState(deviceId, {
           pantry: [...haveRef.current],
           prefs: prefsRef.current,
@@ -873,7 +907,7 @@ export default function App() {
 
   const saveRecipeToBook = async (recipe) => {
     if (!recipe) return;
-    const toSave = { ...recipe, learned: true };
+    const toSave = { ...recipe, learned: true, userId: authUser?.id || null, updatedAt: new Date().toISOString() };
     await saveLearnedRecipe(toSave);
     setLearned((prev) => {
       if (prev.some((item) => item.id === toSave.id)) return prev;
@@ -881,11 +915,13 @@ export default function App() {
       setLearnedRecipes(next);
       return next;
     });
+    if (authUser) syncNow();
   };
 
   const deleteRecipe = async (id) => {
     if (!id) return;
     await deleteLearnedRecipe(id);
+    if (authUser?.id) await deleteRemoteRecipe(authUser.id, id);
     setLearned((prev) => {
       const next = prev.filter((item) => item.id !== id);
       setLearnedRecipes(next);
@@ -923,17 +959,20 @@ export default function App() {
 
   const saveRecipeDraft = async () => {
     if (!recipeDraft) return;
+    const nameToId = new Map();
+    for (const [id, item] of Object.entries(INGREDIENT_MAP || {})) {
+      nameToId.set(id.toLowerCase(), id);
+      if (item?.name) nameToId.set(String(item.name).toLowerCase(), id);
+    }
+    for (const item of customItems || []) {
+      nameToId.set(item.id.toLowerCase(), item.id);
+      nameToId.set(String(item.name || '').toLowerCase(), item.id);
+    }
     const ingredientIds = recipeDraft.ingredientsText
       .split(',')
       .map((part) => part.trim().toLowerCase())
       .filter(Boolean)
-      .map((name) => {
-        const found = Object.entries(INGREDIENT_MAP || {}).find(
-          ([id, item]) =>
-            id === name || String(item?.name || '').toLowerCase() === name
-        );
-        return found ? found[0] : name;
-      });
+      .map((name) => nameToId.get(name) || name);
     const steps = recipeDraft.stepsText
       .split('\n')
       .map((step) => step.trim())
@@ -963,6 +1002,7 @@ export default function App() {
       steps,
       description: recipeDraft.description.trim(),
       learned: true,
+      userId: authUser?.id || null,
       createdAt: recipeDraft.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -977,6 +1017,7 @@ export default function App() {
     });
     setRecipeEditorOpen(false);
     setRecipeDraft(null);
+    if (authUser) syncNow();
   };
 
   const clearChat = async () => {
@@ -1607,6 +1648,8 @@ export default function App() {
           onToggleIngredient={toggle}
           onEdit={openRecipeEditor}
           onDelete={deleteRecipe}
+          customItems={customItems}
+          ingredientName={(id) => ingredientName(id, customItems)}
         />
       )}
 
@@ -2237,7 +2280,8 @@ function RecipeRow({ recipe, have, showMatch, onOpen }) {
   );
 }
 
-function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked, onToggleIngredient, onEdit, onDelete }) {
+function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked, onToggleIngredient, onEdit, onDelete, customItems, ingredientName: ingredientNameProp }) {
+  const nameOf = ingredientNameProp || ((id) => ingredientName(id, customItems));
   const [cookedNow, setCookedNow] = useState(false);
   const missing = recipe.ingredients.filter((id) => !have.has(id));
   const haveCount = recipe.ingredients.length - missing.length;
@@ -2343,7 +2387,7 @@ function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked, onToggleIngre
                     type="button"
                     onClick={() => onToggleIngredient?.(id)}
                     aria-pressed={got}
-                    aria-label={got ? `Remove ${ingredientName(id)} from kitchen` : `Add ${ingredientName(id)} to kitchen`}
+                    aria-label={got ? `Remove ${nameOf(id)} from kitchen` : `Add ${nameOf(id)} to kitchen`}
                     className={`grid size-5 flex-none place-items-center rounded-md border-2 text-paper transition-colors ${
                       got ? 'border-basil bg-basil' : 'border-tomato bg-transparent hover:border-ink'
                     }`}
@@ -2351,7 +2395,7 @@ function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked, onToggleIngre
                     {got && <IconCheck width={13} height={13} />}
                   </button>
                   <span className="flex-1 font-medium text-ink">
-                    {ingredientName(id)}
+                    {nameOf(id)}
                   </span>
                   <span
                     className={`text-label font-bold uppercase tracking-[0.08em] ${

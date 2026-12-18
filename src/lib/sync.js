@@ -116,6 +116,61 @@ export async function deleteRemoteThread(deviceId, threadId) {
     .eq('id', threadId);
 }
 
+export async function pushRecipes(userId, recipes) {
+  if (!syncConfigured || !userId || recipes.length === 0) return;
+  const client = await getClient();
+  const rows = recipes.map((recipe) => ({
+    id: recipe.id,
+    user_id: userId,
+    title: recipe.title,
+    description: recipe.description || null,
+    time: Number(recipe.time) || 15,
+    serves: Number(recipe.serves) || 2,
+    level: recipe.level || 'Easy',
+    category: recipe.category || 'Quick bite',
+    ingredients: recipe.ingredients || [],
+    steps: recipe.steps || [],
+    created_at: recipe.createdAt || new Date().toISOString(),
+    updated_at: recipe.updatedAt || recipe.createdAt || new Date().toISOString(),
+  }));
+  const { error } = await client.from('tomo_recipes').upsert(rows);
+  if (error) throw error;
+}
+
+export async function pullRecipes(userId) {
+  if (!syncConfigured || !userId) return [];
+  const client = await getClient();
+  const { data, error } = await client
+    .from('tomo_recipes')
+    .select('*')
+    .eq('user_id', userId)
+    .order('updated_at', { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return (data || []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    description: row.description || '',
+    time: row.time,
+    serves: row.serves,
+    level: row.level,
+    category: row.category,
+    ingredients: row.ingredients || [],
+    steps: row.steps || [],
+    learned: true,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    userId: row.user_id,
+    synced: true,
+  }));
+}
+
+export async function deleteRemoteRecipe(userId, id) {
+  if (!syncConfigured || !userId || !id) return;
+  const client = await getClient();
+  await client.from('tomo_recipes').delete().eq('user_id', userId).eq('id', id);
+}
+
 export async function pushState(deviceId, state) {
   if (!syncConfigured) return;
   const client = await getClient();
