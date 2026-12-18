@@ -86,9 +86,9 @@ const COOKED_COUNT_KEY = 'cook-from-what-you-have:cooked-count';
 const PAGE_SIZE = 12;
 
 const TABS = [
-  { id: 'all', label: 'All' },
+  { id: 'own', label: 'Own recipes' },
   { id: 'ready', label: 'Cook now' },
-  { id: 'ai', label: 'AI recipes' },
+  { id: 'tomo', label: 'TOMO recipes' },
 ];
 
 const NAV = [
@@ -157,7 +157,7 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [groupOpen, setGroupOpen] = useState({});
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
-  const [tab, setTab] = useState('all');
+  const [tab, setTab] = useState('own');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [cooking, setCooking] = useState(false);
   const [cookingRecipe, setCookingRecipe] = useState(null);
@@ -425,7 +425,16 @@ export default function App() {
     };
   }, [familyChatOpen, familyId]);
 
-  const allRecipes = useMemo(() => [...learned], [learned]);
+  const allRecipes = useMemo(
+    () =>
+      learned.map((recipe) => ({
+        ...recipe,
+        source:
+          recipe.source ||
+          (String(recipe.id || '').startsWith('generated-') ? 'tomo' : 'own'),
+      })),
+    [learned]
+  );
   const active = allRecipes.find((recipe) => recipe.id === activeId) || null;
 
   useEffect(() => {
@@ -489,7 +498,7 @@ export default function App() {
 
   const clearAll = () => {
     setHave(new Set());
-    setTab('all');
+    setTab('own');
     setQuery('');
   };
 
@@ -506,14 +515,16 @@ export default function App() {
       all: ranked.length,
       ready: ranked.filter((recipe) => recipe.missing.length === 0).length,
 
-      ai: ranked.filter((recipe) => Boolean(recipe.learned)).length,
+      own: ranked.filter((recipe) => recipe.source === 'own').length,
+      tomo: ranked.filter((recipe) => recipe.source === 'tomo').length,
     }),
     [ranked]
   );
 
   const visible = ranked.filter((recipe) => {
     if (tab === 'ready') return recipe.missing.length === 0;
-    if (tab === 'ai') return Boolean(recipe.learned);
+    if (tab === 'tomo') return recipe.source === 'tomo';
+    if (tab === 'own') return recipe.source === 'own';
     return true;
   });
 
@@ -907,7 +918,7 @@ export default function App() {
 
   const saveRecipeToBook = async (recipe) => {
     if (!recipe) return;
-    const toSave = { ...recipe, learned: true, userId: authUser?.id || null, updatedAt: new Date().toISOString() };
+    const toSave = { ...recipe, learned: true, source: 'tomo', userId: authUser?.id || null, updatedAt: new Date().toISOString() };
     await saveLearnedRecipe(toSave);
     setLearned((prev) => {
       if (prev.some((item) => item.id === toSave.id)) return prev;
@@ -937,7 +948,9 @@ export default function App() {
       recipe
         ? {
             ...recipe,
-            ingredientsText: (recipe.ingredients || []).join(', '),
+            ingredientsText: (recipe.ingredients || [])
+              .map((id) => ingredientName(id, customItems))
+              .join(', '),
             stepsText: (recipe.steps || []).join('\n'),
           }
         : {
@@ -1005,6 +1018,7 @@ export default function App() {
       steps,
       description: recipeDraft.description.trim(),
       learned: true,
+      source: 'own',
       userId: authUser?.id || null,
       createdAt: recipeDraft.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -1503,8 +1517,8 @@ export default function App() {
                       : 'Nothing in this group yet'}
                   </h3>
                   <p className="mt-2 max-w-[46ch] text-sm text-ink-mute text-pretty">
-                    {tab === 'ai'
-                      ? 'No AI recipes yet. Ask Nib a question and it will learn new recipes for you.'
+                    {tab === 'tomo'
+                      ? 'No TOMO recipes yet. Ask Nib a question and it will learn new recipes for you.'
                       : tab === 'ready'
                         ? 'Add one or two ingredients in your kitchen, or open “1–2 missing” for close matches.'
                         : 'Add a few more ingredients in your kitchen to see recipes here.'}
@@ -1520,6 +1534,8 @@ export default function App() {
                         have={have}
                         showMatch={hasAnything}
                         onOpen={() => setActiveId(recipe.id)}
+                        onEdit={() => openRecipeEditor(recipe)}
+                        onDelete={() => deleteRecipe(recipe.id)}
                       />
                     ))}
                   </ol>
@@ -2185,14 +2201,38 @@ function Splash() {
   );
 }
 
-function RecipeRow({ recipe, have, showMatch, onOpen }) {
+function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
   const ready = recipe.missing.length === 0;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pressTimer = useRef(null);
+
+  const clearPress = () => {
+    if (pressTimer.current) {
+      clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    }
+  };
+
+  const startPress = () => {
+    clearPress();
+    pressTimer.current = setTimeout(() => setMenuOpen(true), 450);
+  };
+
+  const openMenu = (event) => {
+    event.preventDefault();
+    setMenuOpen(true);
+  };
 
   return (
-    <li className="border-b border-line">
+    <li className="relative border-b border-line">
       <button
         type="button"
         onClick={onOpen}
+        onPointerDown={startPress}
+        onPointerUp={clearPress}
+        onPointerLeave={clearPress}
+        onPointerCancel={clearPress}
+        onContextMenu={openMenu}
         className={`grid w-full grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-3 px-1.5 py-3.5 text-left transition-colors focus-visible:outline-offset-[-2px] sm:grid-cols-[52px_minmax(0,1fr)_auto] sm:gap-4 sm:px-2.5 sm:py-4 ${
           showMatch && ready
             ? 'bg-basil-tint hover:bg-basil-tint-hover'
@@ -2279,6 +2319,38 @@ function RecipeRow({ recipe, have, showMatch, onOpen }) {
           </span>
         )}
       </button>
+      {menuOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Close recipe actions"
+            className="fixed inset-0 z-20 cursor-default bg-transparent"
+            onClick={() => setMenuOpen(false)}
+          />
+          <div className="absolute right-2 top-2 z-30 min-w-[150px] rounded-lg border border-line-strong bg-paper p-1 shadow-lg">
+            <button
+              type="button"
+              className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-panel"
+              onClick={() => {
+                setMenuOpen(false);
+                onEdit?.();
+              }}
+            >
+              Edit recipe
+            </button>
+            <button
+              type="button"
+              className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-tomato-deep hover:bg-tomato-tint"
+              onClick={() => {
+                setMenuOpen(false);
+                onDelete?.();
+              }}
+            >
+              Delete recipe
+            </button>
+          </div>
+        </>
+      )}
     </li>
   );
 }
