@@ -286,7 +286,7 @@
   }
 
   .ui-btn-cream {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-cream px-3.5 py-2 text-sm font-semibold text-tomato-deep transition-colors hover:bg-cream-soft;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-cream px-3.5 py-2 text-sm font-semibold text-tomato-deep transition-colors hover:bg-cream-soft disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .ui-btn-cream-outline {
@@ -294,7 +294,7 @@
   }
 
   .ui-icon-btn {
-    @apply grid size-10 flex-none place-items-center text-ink transition-colors hover:text-tomato;
+    @apply grid size-10 flex-none place-items-center text-ink transition-colors hover:text-tomato disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .ui-input {
@@ -303,6 +303,10 @@
 
   .ui-link {
     @apply text-meta font-semibold text-tomato-deep underline underline-offset-[3px] transition-colors hover:text-ink;
+  }
+
+  .ui-spinner {
+    @apply inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent;
   }
 
   .ui-avatar {
