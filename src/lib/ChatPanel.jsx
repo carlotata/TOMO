@@ -50,7 +50,14 @@ export default function ChatPanel({
   onPrefsChange,
   online,
   isNative,
+  authUser,
+  guestMode,
 }) {
+  const accountLabel = authUser
+    ? 'Signed in · chat memory on'
+    : guestMode
+      ? 'Guest · no cross-device memory'
+      : 'Signed out · no memory';
   const [sheet, setSheet] = useState(null);
   const [plainId, setPlainId] = useState(null);
   const [dlState, setDlState] = useState(() => getDownloadState());
@@ -126,6 +133,9 @@ export default function ChatPanel({
                 aria-hidden="true"
               />
               {modeStatus.label}
+            </p>
+            <p className="mt-0.5 text-label font-semibold text-ink-mute">
+              {accountLabel}
             </p>
           </div>
           <button

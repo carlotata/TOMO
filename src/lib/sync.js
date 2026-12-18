@@ -20,10 +20,11 @@ function getClient() {
   return clientPromise;
 }
 
-function rowOf(message, deviceId) {
+function rowOf(message, deviceId, userId = null) {
   return {
     id: message.id,
     device_id: deviceId,
+    user_id: userId,
     thread_id: message.threadId || 'main',
     role: message.role,
     text: message.text ?? null,
@@ -36,24 +37,25 @@ function rowOf(message, deviceId) {
   };
 }
 
-export async function pushMessages(deviceId, messages) {
+export async function pushMessages(deviceId, messages, userId = null) {
   if (!syncConfigured || messages.length === 0) return;
   const client = await getClient();
   const { error } = await client
     .from('tomo_messages')
-    .upsert(messages.map((message) => rowOf(message, deviceId)));
+    .upsert(messages.map((message) => rowOf(message, deviceId, userId)));
   if (error) throw error;
 }
 
-export async function pullMessages(deviceId, clearedAt) {
+export async function pullMessages(deviceId, clearedAt, userId = null) {
   if (!syncConfigured) return [];
   const client = await getClient();
   let query = client
     .from('tomo_messages')
     .select('*')
-    .eq('device_id', deviceId)
     .order('created_at', { ascending: true })
     .limit(200);
+  if (userId) query = query.eq('user_id', userId);
+  else query = query.eq('device_id', deviceId).is('user_id', null);
   if (clearedAt) query = query.gt('created_at', clearedAt);
   const { data, error } = await query;
   if (error) throw error;

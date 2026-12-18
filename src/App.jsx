@@ -85,7 +85,6 @@ const PAGE_SIZE = 12;
 const TABS = [
   { id: 'all', label: 'All' },
   { id: 'ready', label: 'Cook now' },
-  { id: 'almost', label: '1–2 missing' },
   { id: 'ai', label: 'AI recipes' },
 ];
 
@@ -499,9 +498,7 @@ export default function App() {
     () => ({
       all: ranked.length,
       ready: ranked.filter((recipe) => recipe.missing.length === 0).length,
-      almost: ranked.filter(
-        (recipe) => recipe.missing.length >= 1 && recipe.missing.length <= 2
-      ).length,
+
       ai: ranked.filter((recipe) => Boolean(recipe.learned)).length,
     }),
     [ranked]
@@ -509,8 +506,6 @@ export default function App() {
 
   const visible = ranked.filter((recipe) => {
     if (tab === 'ready') return recipe.missing.length === 0;
-    if (tab === 'almost')
-      return recipe.missing.length >= 1 && recipe.missing.length <= 2;
     if (tab === 'ai') return Boolean(recipe.learned);
     return true;
   });
@@ -621,14 +616,15 @@ export default function App() {
     syncingRef.current = true;
     setSyncLabel('Syncing…');
     try {
-      const deviceId = await ensureDeviceId();
+      const userId = authUser?.id || null;
+      const deviceId = userId || (await ensureDeviceId());
       const unsynced = await getUnsyncedMessages();
       if (unsynced.length > 0) {
-        await pushMessages(deviceId, unsynced);
+        await pushMessages(deviceId, unsynced, userId);
         await markSynced(unsynced.map((message) => message.id));
       }
       const clearedAt = await getSetting('clearedAt', null);
-      const remote = await pullMessages(deviceId, clearedAt);
+      const remote = await pullMessages(deviceId, clearedAt, userId);
       const activeId = threadIdRef.current;
       const local = await loadMessages(activeId);
       const known = new Set(local.map((message) => message.id));
@@ -647,10 +643,12 @@ export default function App() {
           ].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
         });
       }
-      await pushState(deviceId, {
-        pantry: [...haveRef.current],
-        prefs: prefsRef.current,
-      });
+      if (!userId) {
+        await pushState(deviceId, {
+          pantry: [...haveRef.current],
+          prefs: prefsRef.current,
+        });
+      }
       setSyncLabel('Synced');
     } catch {
       setSyncLabel('Saved on this device');
@@ -730,7 +728,12 @@ export default function App() {
         if (!(await modelCached(model))) continue;
       }
       const id = newId();
-      const prompt = buildPrompt(text, haveNow, rag);
+      const prompt = buildPrompt(
+        text,
+        haveNow,
+        rag,
+        authUser ? 'signed-in' : guestMode ? 'guest' : 'signed-out'
+      );
       const placeholder = {
         id,
         role: 'assistant',
@@ -1483,6 +1486,7 @@ export default function App() {
           closeRef={closeRef}
           onClose={() => setActiveId(null)}
           onCooked={() => setCookedCount((c) => c + 1)}
+          onToggleIngredient={toggle}
         />
       )}
 
@@ -1571,6 +1575,8 @@ export default function App() {
           onPrefsChange={updatePrefs}
           online={online}
           isNative={isNative}
+          authUser={authUser}
+          guestMode={guestMode}
         />
         </Suspense>
       )}
@@ -1900,14 +1906,6 @@ function RecipeRow({ recipe, have, showMatch, onOpen }) {
             <span>{recipe.level}</span>
             <span>{recipe.category}</span>
           </span>
-          {showMatch && !ready && (
-            <span className="mt-0.5 text-sm font-semibold leading-snug text-tomato-deep text-pretty">
-              <span className="mr-1.5 inline-block align-[1px] text-label font-bold uppercase tracking-[0.07em] text-ink-mute">
-                Still need
-              </span>
-              {recipe.missing.map(ingredientName).join(', ')}
-            </span>
-          )}
         </span>
 
         {showMatch ? (
@@ -1968,7 +1966,7 @@ function RecipeRow({ recipe, have, showMatch, onOpen }) {
   );
 }
 
-function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked }) {
+function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked, onToggleIngredient }) {
   const [cookedNow, setCookedNow] = useState(false);
   const missing = recipe.ingredients.filter((id) => !have.has(id));
   const haveCount = recipe.ingredients.length - missing.length;
@@ -2070,13 +2068,17 @@ function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked }) {
                   key={id}
                   className="flex items-center gap-2.5 border-b border-line px-0.5 py-2.5 text-body"
                 >
-                  <span
-                    className={`grid size-5 flex-none place-items-center rounded-md border-2 text-paper ${
-                      got ? 'border-basil bg-basil' : 'border-tomato bg-transparent'
+                  <button
+                    type="button"
+                    onClick={() => onToggleIngredient?.(id)}
+                    aria-pressed={got}
+                    aria-label={got ? `Remove ${ingredientName(id)} from kitchen` : `Add ${ingredientName(id)} to kitchen`}
+                    className={`grid size-5 flex-none place-items-center rounded-md border-2 text-paper transition-colors ${
+                      got ? 'border-basil bg-basil' : 'border-tomato bg-transparent hover:border-ink'
                     }`}
                   >
                     {got && <IconCheck width={13} height={13} />}
-                  </span>
+                  </button>
                   <span className="flex-1 font-medium text-ink">
                     {ingredientName(id)}
                   </span>

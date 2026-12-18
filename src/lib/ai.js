@@ -13,10 +13,11 @@ function nameOf(id) {
   return INGREDIENT_MAP[id]?.name || id;
 }
 
-export function buildPrompt(query, have, rag) {
+export function buildPrompt(query, have, rag, accountStatus = 'guest') {
   const lines = [];
   const haveNames = [...have].map(nameOf);
   lines.push(`Kitchen: ${haveNames.length ? haveNames.join(', ') : 'nothing ticked yet'}.`);
+  lines.push(`Account: ${accountStatus}. Guest chat has no cross-device memory; signed-in chat can persist.`);
   lines.push('Recipes:');
   const top = (rag.suggestions || []).slice(0, 3);
   if (top.length === 0) lines.push('(none matched the question)');
