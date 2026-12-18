@@ -7,7 +7,7 @@ import { isNativeApp } from './lib/platform.js';
 import { askNib, setLearnedRecipes, findIngredients } from './lib/rag.js';
 import { formulateRecipePool } from './lib/generate.js';
 import { buildPrompt, extractLearned, forStorage, splitAnswer, SYSTEM_PROMPT } from './lib/ai.js';
-import { generateOnline } from './lib/gemini.js';
+
 import {
   checkWebGpu,
   generateLocal,
@@ -620,16 +620,7 @@ export default function App() {
     };
 
     const prefsNow = prefsRef.current;
-    const chatEngine = prefsNow.chatEngine || (isNative ? 'local' : 'online');
     const providers = [];
-    if (
-      !isNative &&
-      chatEngine === 'online' &&
-      navigator.onLine &&
-      !prefsNow.forceOffline
-    ) {
-      providers.push('gemini');
-    }
     if (prefsNow.aiEnabled) providers.push('local');
 
     for (const provider of providers) {
@@ -680,8 +671,7 @@ export default function App() {
           onToken,
           signal: controller.signal,
         };
-        if (provider === 'gemini') await generateOnline(options);
-        else await generateLocal({ ...options, model });
+        await generateLocal({ ...options, model });
         const parts = splitAnswer(rawText);
         if (parts.length > 0) {
           const modelGenerated = parseGenerated(rawText);

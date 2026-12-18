@@ -19,13 +19,11 @@ function ingredientName(id) {
 }
 
 function sourceLabel(source) {
-  if (source === 'gemini') return 'Tomo Cloud · online';
   if (source === 'local') return 'Tomo Model · on this device';
   return 'Tomo recipes · offline';
 }
 
 function thinkingText(source) {
-  if (source === 'gemini') return 'Nib is asking the Tomo model…';
   if (source === 'local') return 'Nib is waking the Tomo model…';
   return 'Nib is searching the Tomo recipes…';
 }
