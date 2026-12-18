@@ -163,6 +163,7 @@ export default function App() {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedRecipeIds, setSelectedRecipeIds] = useState(() => new Set());
   const [pendingDeleteIds, setPendingDeleteIds] = useState(null);
+  const [deletingRecipe, setDeletingRecipe] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
   const [query, setQuery] = useState('');
   const [groupOpen, setGroupOpen] = useState({});
@@ -181,6 +182,7 @@ export default function App() {
   const [messages, setMessages] = useState([]);
   const [learned, setLearned] = useState([]);
   const [recipeEditorOpen, setRecipeEditorOpen] = useState(false);
+  const [savingRecipe, setSavingRecipe] = useState(false);
   const [recipeDraft, setRecipeDraft] = useState(null);
   const [recipeFormError, setRecipeFormError] = useState('');
   const isNative = isNativeApp();
@@ -995,7 +997,9 @@ export default function App() {
   };
 
   const confirmPendingDeletes = async () => {
-    if (!pendingDeleteIds) return;
+    if (!pendingDeleteIds || deletingRecipe) return;
+    setDeletingRecipe(true);
+    try {
     const ids = pendingDeleteIds.filter((id) => {
       const recipe = learned.find((item) => item.id === id);
       return recipe && isRecipeOwner(recipe);
@@ -1004,6 +1008,9 @@ export default function App() {
     setSelectedRecipeIds(new Set());
     setSelectionMode(false);
     setPendingDeleteIds(null);
+    } finally {
+      setDeletingRecipe(false);
+    }
   };
 
   const openRecipeEditor = (recipe = null) => {
@@ -1036,7 +1043,9 @@ export default function App() {
   };
 
   const saveRecipeDraft = async () => {
-    if (!recipeDraft) return;
+    if (!recipeDraft || savingRecipe) return;
+    setSavingRecipe(true);
+    try {
     const nameToId = new Map();
     for (const [id, item] of Object.entries(INGREDIENT_MAP || {})) {
       nameToId.set(id.toLowerCase(), id);
@@ -1100,6 +1109,9 @@ export default function App() {
     setRecipeEditorOpen(false);
     setRecipeDraft(null);
     if (authUser) syncNow();
+    } finally {
+      setSavingRecipe(false);
+    }
   };
 
   const clearChat = async () => {
@@ -1529,7 +1541,7 @@ export default function App() {
                     aria-selected={tab === t.id}
                     aria-controls="recipe-results"
                     onClick={() => setTab(t.id)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-2 text-sm font-semibold transition-colors sm:flex-none sm:px-3 aria-selected:bg-ink aria-selected:text-cream text-ink-soft hover:text-ink"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-2 text-sm font-semibold transition-colors sm:flex-none sm:px-3 aria-selected:bg-ink aria-selected:text-cream text-ink-soft hover:bg-ink/5 hover:text-tomato-deep"
                   >
                     {t.label}
                     <span
@@ -1784,8 +1796,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={confirmPendingDeletes}
+                disabled={deletingRecipe}
                 className="ui-btn-primary bg-tomato-deep"
               >
+                {deletingRecipe && <span className="ui-spinner" aria-hidden="true" />}
                 Delete
               </button>
             </div>
@@ -1935,8 +1949,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={saveRecipeDraft}
+                disabled={savingRecipe}
                 className="ui-btn-primary"
               >
+                {savingRecipe && <span className="ui-spinner" aria-hidden="true" />}
                 Save recipe
               </button>
             </div>
