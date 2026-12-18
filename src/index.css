@@ -277,23 +277,23 @@
     cursor: pointer;
   }
   .ui-btn {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .ui-btn-primary {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-ink px-3.5 py-2 text-sm font-semibold text-cream transition-colors hover:bg-ink-deep disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-ink px-3.5 py-2 text-sm font-semibold text-cream transition-colors hover:bg-ink-deep disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .ui-btn-secondary {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line-strong bg-paper px-3.5 py-2 text-sm font-semibold text-ink transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line-strong bg-paper px-3.5 py-2 text-sm font-semibold text-ink transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .ui-btn-cream {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-cream px-3.5 py-2 text-sm font-semibold text-tomato-deep transition-colors hover:bg-cream-soft disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-cream px-3.5 py-2 text-sm font-semibold text-tomato-deep transition-colors hover:bg-cream-soft disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .ui-btn-cream-outline {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-cream/60 px-3.5 py-2 text-sm font-semibold text-cream transition-colors hover:border-cream hover:bg-cream hover:text-tomato-deep;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-cream/60 px-3.5 py-2 text-sm font-semibold text-cream transition-colors hover:border-cream hover:bg-cream hover:text-tomato-deep;
   }
 
   .ui-icon-btn {
@@ -317,7 +317,7 @@
   }
 
   .ui-chip {
-    @apply inline-flex min-h-10 items-center gap-1.5 rounded-md border border-line-strong bg-paper px-2.5 py-1.5 text-sm font-medium leading-tight text-ink transition-colors hover:border-ink aria-pressed:border-basil aria-pressed:bg-basil aria-pressed:text-paper hover:aria-pressed:border-basil-deep hover:aria-pressed:bg-basil-deep sm:min-h-9;
+    @apply inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line-strong bg-paper px-2.5 py-1.5 text-sm font-medium leading-tight text-ink transition-colors hover:border-ink aria-pressed:border-basil aria-pressed:bg-basil aria-pressed:text-paper hover:aria-pressed:border-basil-deep hover:aria-pressed:bg-basil-deep sm:min-h-9;
   }
 }
 
