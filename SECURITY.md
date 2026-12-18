@@ -34,8 +34,8 @@ deployment config change.
   Gemini key. The serverless function returns generic errors and does not echo
   upstream details or keys.
 - **Rate limiting:** `api/chat.js` allows 15 POST requests per IP per 60-second
-  window and answers `429` with `Retry-After` after that. The limiter is in
-  memory, per warm serverless instance.
+  window and 200 per IP per day, and answers `429` with `Retry-After` after that.
+  The limiter is in memory, per warm serverless instance.
 - **Request limits:** JSON `POST` only (`415` otherwise), same-origin browser
   requests only (`403` for a different `Origin`), body capped at 16 KB (`413`),
   system text capped at 6,000 characters, user text capped at 5,000 characters,

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { GROUPS, INGREDIENTS, INGREDIENT_MAP } from './lib/ingredients.js';
 import { rankRecipes, scoreRecipes } from './lib/match.js';
@@ -153,6 +153,16 @@ export default function App() {
   const [customItems, setCustomItems] = useState(loadCustomItems);
   const [have, setHave] = useState(() => loadPantry(loadCustomItems()));
   const [cookedCount, setCookedCount] = useState(loadCookedCount);
+  const [cookedIds, setCookedIds] = useState(() => {
+    try {
+      return new Set(JSON.parse(window.localStorage.getItem('tomo:cooked-ids') || '[]'));
+    } catch {
+      return new Set();
+    }
+  });
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedRecipeIds, setSelectedRecipeIds] = useState(() => new Set());
+  const [pendingDeleteIds, setPendingDeleteIds] = useState(null);
   const [updateInfo, setUpdateInfo] = useState(null);
   const [query, setQuery] = useState('');
   const [groupOpen, setGroupOpen] = useState({});
@@ -258,6 +268,14 @@ export default function App() {
       // Ignore storage failures.
     }
   }, [cookedCount]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('tomo:cooked-ids', JSON.stringify([...cookedIds]));
+    } catch {
+      // Ignore storage failures.
+    }
+  }, [cookedIds]);
 
   // Keep prefs in sync if a background Tomo Model download finishes while settings are closed.
   useEffect(() => {
@@ -427,13 +445,18 @@ export default function App() {
 
   const allRecipes = useMemo(
     () =>
-      learned.map((recipe) => ({
-        ...recipe,
-        source:
-          recipe.source ||
-          (String(recipe.id || '').startsWith('generated-') ? 'tomo' : 'own'),
-      })),
-    [learned]
+      learned
+        .filter((recipe) => {
+          if (!recipe.userId) return true;
+          return recipe.userId === (authUser?.id || null);
+        })
+        .map((recipe) => ({
+          ...recipe,
+          source:
+            recipe.source ||
+            (String(recipe.id || '').startsWith('generated-') ? 'tomo' : 'own'),
+        })),
+    [learned, authUser]
   );
   const active = allRecipes.find((recipe) => recipe.id === activeId) || null;
 
@@ -866,16 +889,23 @@ export default function App() {
     }
 
     // Plain recipe answer: default when offline with no model, and fallback
-    // after any model error.
+    // after any model error. Always show something so the user is never left
+    // without a reply.
     setThinking(true);
     window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(async () => {
+      const fallbackParagraphs =
+        plain.length > 0
+          ? plain
+          : [
+              'I could not reach the model just now, but here are the best matches from your kitchen.',
+            ];
       const answer = {
         id: newId(),
         role: 'assistant',
         threadId: activeThread,
-        paragraphs: plain,
-        plain,
+        paragraphs: fallbackParagraphs,
+        plain: fallbackParagraphs,
         suggestions,
         generated: generatedRecipes,
         source: 'rag',
@@ -889,7 +919,7 @@ export default function App() {
       await saveMessage(answer);
       busyRef.current = false;
       syncNow();
-    }, 550);
+    }, 300);
   };
 
   const stop = () => {
@@ -929,7 +959,21 @@ export default function App() {
     if (authUser) syncNow();
   };
 
-  const deleteRecipe = async (id) => {
+  const isRecipeOwner = useCallback((recipe) => {
+    if (!recipe) return false;
+    if (!recipe.userId) return true;
+    return recipe.userId === authUser?.id;
+  }, [authUser]);
+
+  const markRecipeCooked = useCallback((id) => {
+    setCookedCount((c) => c + 1);
+    if (id) setCookedIds((prev) => new Set([...prev, id]));
+  }, []);
+
+  const performDelete = async (id) => {
+    const recipe = learned.find((item) => item.id === id);
+    if (recipe && !isRecipeOwner(recipe)) return;
+
     if (!id) return;
     await deleteLearnedRecipe(id);
     if (authUser?.id) await deleteRemoteRecipe(authUser.id, id);
@@ -939,6 +983,18 @@ export default function App() {
       return next;
     });
     if (activeId === id) setActiveId(null);
+  };
+
+  const confirmPendingDeletes = async () => {
+    if (!pendingDeleteIds) return;
+    const ids = pendingDeleteIds.filter((id) => {
+      const recipe = learned.find((item) => item.id === id);
+      return recipe && isRecipeOwner(recipe);
+    });
+    for (const id of ids) await performDelete(id);
+    setSelectedRecipeIds(new Set());
+    setSelectionMode(false);
+    setPendingDeleteIds(null);
   };
 
   const openRecipeEditor = (recipe = null) => {
@@ -1112,7 +1168,7 @@ export default function App() {
               type="button"
               onClick={() => setSystemOpen(true)}
               aria-label="System settings"
-              className="ui-icon-btn border-cream/60 bg-transparent text-cream hover:border-cream hover:bg-cream hover:text-tomato-deep"
+              className="ui-icon-btn border-cream/60 bg-transparent text-cream hover:border-cream hover:text-tomato-deep"
             >
               <IconMenu width={18} height={18} />
             </button>
@@ -1358,35 +1414,6 @@ export default function App() {
         {/* ---------------- Recipe index ---------------- */}
         <section id="results" aria-label="Recipes">
           <div className={mobileTab === 'recipes' ? 'block' : 'hidden lg:block'}>
-            {/* Try this today suggestion */}
-            {ranked.length > 0 && (
-              <motion.div
-                layout
-                className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-basil/40 bg-basil-tint p-3"
-              >
-                <div className="min-w-0">
-                  <p className="text-label font-bold uppercase tracking-[0.08em] text-basil">
-                    Try this today
-                  </p>
-                  <p className="mt-0.5 text-body font-bold text-ink">
-                    {(topReady || ranked[0]).title}
-                  </p>
-                  <p className="text-sm text-ink-mute">
-                    {(topReady || ranked[0]).missing.length === 0
-                      ? 'You have everything for this one.'
-                      : `You need ${(topReady || ranked[0]).missing.length} more item${(topReady || ranked[0]).missing.length === 1 ? '' : 's'}.`}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveId((topReady || ranked[0]).id)}
-                  className="ui-btn-primary"
-                >
-                  Cook this
-                </button>
-              </motion.div>
-            )}
-
             <motion.div
               layout
               className="mb-5 rounded-xl border border-line-strong bg-panel p-4"
@@ -1467,19 +1494,19 @@ export default function App() {
                   {resultsSummary}
                 </p>
               </div>
-              {authUser ? (
-                <button
-                  type="button"
-                  onClick={() => openRecipeEditor()}
-                  className="ui-btn-primary"
-                >
-                  New recipe
-                </button>
-              ) : (
-                <p className="text-sm font-semibold text-ink-mute">
-                  Sign in to create recipes.
-                </p>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (!authUser) {
+                    signInWithGoogle();
+                    return;
+                  }
+                  openRecipeEditor();
+                }}
+                className="ui-btn-primary"
+              >
+                {authUser ? 'New recipe' : '+ Add recipe'}
+              </button>
               <div
                 className="inline-flex w-full flex-wrap gap-0.5 rounded-lg border border-line-strong bg-panel p-[3px] sm:w-auto"
                 role="tablist"
@@ -1526,6 +1553,33 @@ export default function App() {
                 </div>
               ) : (
                 <>
+                  {selectionMode && (
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-strong bg-panel p-3">
+                      <span className="text-sm font-semibold text-ink">
+                        {selectedRecipeIds.size} selected
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPendingDeleteIds([...selectedRecipeIds])}
+                          disabled={selectedRecipeIds.size === 0}
+                          className="ui-btn-primary disabled:opacity-40"
+                        >
+                          Delete selected
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectionMode(false);
+                            setSelectedRecipeIds(new Set());
+                          }}
+                          className="ui-btn-secondary"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <ol className="list-none border-t-2 border-ink p-0">
                     {pagedVisible.map((recipe) => (
                       <RecipeRow
@@ -1533,9 +1587,37 @@ export default function App() {
                         recipe={recipe}
                         have={have}
                         showMatch={hasAnything}
-                        onOpen={() => setActiveId(recipe.id)}
+                        tab={tab}
+                        cooked={cookedIds.has(recipe.id)}
+                        canEdit={isRecipeOwner(recipe)}
+                        selectionMode={selectionMode}
+                        selected={selectedRecipeIds.has(recipe.id)}
+                        onOpen={() => {
+                          if (selectionMode) {
+                            setSelectedRecipeIds((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(recipe.id)) next.delete(recipe.id);
+                              else next.add(recipe.id);
+                              return next;
+                            });
+                            return;
+                          }
+                          setActiveId(recipe.id);
+                        }}
                         onEdit={() => openRecipeEditor(recipe)}
-                        onDelete={() => deleteRecipe(recipe.id)}
+                        onDelete={() => setPendingDeleteIds([recipe.id])}
+                        onToggleSelect={() => {
+                          setSelectedRecipeIds((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(recipe.id)) next.delete(recipe.id);
+                            else next.add(recipe.id);
+                            return next;
+                          });
+                        }}
+                        onEnterSelection={() => {
+                          setSelectionMode(true);
+                          setSelectedRecipeIds(new Set([recipe.id]));
+                        }}
                       />
                     ))}
                   </ol>
@@ -1663,13 +1745,43 @@ export default function App() {
           have={have}
           closeRef={closeRef}
           onClose={() => setActiveId(null)}
-          onCooked={() => setCookedCount((c) => c + 1)}
+          onCooked={() => markRecipeCooked(active.id)}
           onToggleIngredient={toggle}
           onEdit={openRecipeEditor}
-          onDelete={deleteRecipe}
+          onDelete={(id) => setPendingDeleteIds([id])}
+          canEdit={isRecipeOwner(active)}
           customItems={customItems}
           ingredientName={(id) => ingredientName(id, customItems)}
         />
+      )}
+
+      {pendingDeleteIds && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-scrim p-4">
+          <div className="w-full max-w-[420px] rounded-2xl bg-paper p-5 shadow-drawer">
+            <h2 className="ui-title-lg">Delete recipe?</h2>
+            <p className="mt-2 text-sm text-ink-soft text-pretty">
+              {pendingDeleteIds.length === 1
+                ? 'This recipe will be removed from this device.'
+                : `${pendingDeleteIds.length} recipes will be removed from this device.`}
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteIds(null)}
+                className="ui-btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmPendingDeletes}
+                className="ui-btn-primary bg-tomato-deep"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {recipeEditorOpen && recipeDraft && (
@@ -2201,29 +2313,41 @@ function Splash() {
   );
 }
 
-function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
+function RecipeRow({ recipe, have, showMatch, tab, cooked, canEdit, selectionMode, selected, onOpen, onEdit, onDelete, onToggleSelect, onEnterSelection }) {
   const ready = recipe.missing.length === 0;
   const [menuOpen, setMenuOpen] = useState(false);
   const [suppressClick, setSuppressClick] = useState(false);
   const pressTimer = useRef(null);
+  const pressStart = useRef(null);
 
   const clearPress = () => {
     if (pressTimer.current) {
       clearTimeout(pressTimer.current);
       pressTimer.current = null;
     }
+    pressStart.current = null;
   };
 
-  const startPress = () => {
+  const startPress = (event) => {
+    if (!canEdit || selectionMode) return;
     clearPress();
+    pressStart.current = { x: event.clientX, y: event.clientY };
     pressTimer.current = setTimeout(() => {
       setMenuOpen(true);
       setSuppressClick(true);
     }, 450);
   };
 
+  const handlePointerMove = (event) => {
+    if (!pressStart.current || !pressTimer.current) return;
+    const dx = event.clientX - pressStart.current.x;
+    const dy = event.clientY - pressStart.current.y;
+    if (Math.hypot(dx, dy) > 8) clearPress();
+  };
+
   const openMenu = (event) => {
-    event.preventDefault();
+    if (event) event.preventDefault();
+    if (!canEdit) return;
     setMenuOpen(true);
     setSuppressClick(true);
   };
@@ -2236,8 +2360,36 @@ function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
     onOpen();
   };
 
+  const handleKeyDown = (event) => {
+    if (event.key === 'Escape' && menuOpen) {
+      setMenuOpen(false);
+      setSuppressClick(false);
+      return;
+    }
+    if (canEdit && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+      event.preventDefault();
+      openMenu();
+    }
+  };
+
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setSuppressClick(false);
+  };
+
   return (
     <li className="relative border-b border-line">
+      {selectionMode && (
+        <span className="absolute left-2 top-1/2 z-10 -translate-y-1/2">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggleSelect?.()}
+            aria-label={`Select ${recipe.title}`}
+            className="size-5"
+          />
+        </span>
+      )}
       <button
         type="button"
         onClick={handleOpen}
@@ -2245,12 +2397,18 @@ function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
         onPointerUp={clearPress}
         onPointerLeave={clearPress}
         onPointerCancel={clearPress}
-        onContextMenu={openMenu}
+        onPointerMove={handlePointerMove}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          openMenu(event);
+        }}
+        onKeyDown={handleKeyDown}
+        style={{ touchAction: 'pan-y' }}
         className={`grid w-full grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-3 px-1.5 py-3.5 text-left transition-colors focus-visible:outline-offset-[-2px] sm:grid-cols-[52px_minmax(0,1fr)_auto] sm:gap-4 sm:px-2.5 sm:py-4 ${
           showMatch && ready
             ? 'bg-basil-tint hover:bg-basil-tint-hover'
             : 'bg-transparent hover:bg-panel'
-        }`}
+        } ${selectionMode ? 'pl-9' : ''}`}
       >
         <span
           className="grid size-11 place-items-center rounded-lg font-display text-title font-extrabold uppercase leading-none text-ink-deep select-none sm:size-13 sm:rounded-xl sm:text-heading"
@@ -2275,6 +2433,9 @@ function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
             <span>Serves {recipe.serves}</span>
             <span>{recipe.level}</span>
             <span>{recipe.category}</span>
+            {!canEdit && (
+              <span className="text-tomato-deep">Other account</span>
+            )}
           </span>
         </span>
 
@@ -2308,11 +2469,24 @@ function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
                 />
               ))}
             </span>
-            {ready ? (
-              <span className="inline-block animate-stamp-in rounded-sm border-2 border-basil px-1.5 py-0.5 font-display text-meta font-bold uppercase leading-none tracking-[0.09em] text-basil">
-                Cook now
-              </span>
-            ) : (
+            {ready && (
+              tab === 'ready' ? (
+                cooked ? (
+                  <span className="inline-block rounded-sm border-2 border-ink-mute px-1.5 py-0.5 font-display text-meta font-bold uppercase leading-none tracking-[0.09em] text-ink-mute line-through">
+                    Cook now
+                  </span>
+                ) : (
+                  <span className="inline-block animate-stamp-in rounded-sm border-2 border-tomato px-1.5 py-0.5 font-display text-meta font-bold uppercase leading-none tracking-[0.09em] text-tomato">
+                    Cook now
+                  </span>
+                )
+              ) : (
+                <span className="inline-block rounded-sm border-2 border-basil px-1.5 py-0.5 font-display text-meta font-bold uppercase leading-none tracking-[0.09em] text-basil">
+                  Ready
+                </span>
+              )
+            )}
+            {!ready && (
               <span className="hidden whitespace-nowrap text-label font-bold uppercase tracking-[0.06em] text-ink-mute sm:inline">
                 {recipe.missing.length === 1
                   ? '1 item short'
@@ -2332,24 +2506,24 @@ function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
           </span>
         )}
       </button>
-      {menuOpen && (
+      {menuOpen && canEdit && (
         <>
           <button
             type="button"
             aria-label="Close recipe actions"
             className="fixed inset-0 z-20 cursor-default bg-transparent"
-            onClick={() => {
-              setMenuOpen(false);
-              setSuppressClick(false);
-            }}
+            onClick={closeMenu}
           />
-          <div className="absolute right-2 top-2 z-30 min-w-[150px] rounded-lg border border-line-strong bg-paper p-1 shadow-lg">
+          <div
+            role="menu"
+            className="absolute right-2 top-2 z-30 min-w-[150px] rounded-lg border border-line-strong bg-paper p-1 shadow-lg"
+          >
             <button
               type="button"
-              className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-panel"
+              role="menuitem"
+              className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-panel focus:bg-panel focus:outline-none"
               onClick={() => {
-                setMenuOpen(false);
-                setSuppressClick(false);
+                closeMenu();
                 onEdit?.();
               }}
             >
@@ -2357,14 +2531,25 @@ function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
             </button>
             <button
               type="button"
-              className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-tomato-deep hover:bg-tomato-tint"
+              role="menuitem"
+              className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-tomato-deep hover:bg-tomato-tint focus:bg-tomato-tint focus:outline-none"
               onClick={() => {
-                setMenuOpen(false);
-                setSuppressClick(false);
+                closeMenu();
                 onDelete?.();
               }}
             >
               Delete recipe
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-panel focus:bg-panel focus:outline-none"
+              onClick={() => {
+                closeMenu();
+                onEnterSelection?.();
+              }}
+            >
+              Select
             </button>
           </div>
         </>
@@ -2373,7 +2558,8 @@ function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
   );
 }
 
-function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked, onToggleIngredient, onEdit, onDelete, customItems, ingredientName: ingredientNameProp }) {
+
+function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked, onToggleIngredient, onEdit, onDelete, canEdit = true, customItems, ingredientName: ingredientNameProp }) {
   const nameOf = ingredientNameProp || ((id) => ingredientName(id, customItems));
   const [cookedNow, setCookedNow] = useState(false);
   const missing = recipe.ingredients.filter((id) => !have.has(id));
@@ -2522,24 +2708,26 @@ function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked, onToggleIngre
             ))}
           </ol>
 
-          <div className="mt-6 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => onEdit?.(recipe)}
-              className="ui-btn-secondary"
-            >
-              Edit recipe
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm('Delete this recipe?')) onDelete?.(recipe.id);
-              }}
-              className="ui-btn-secondary text-tomato-deep"
-            >
-              Delete recipe
-            </button>
-          </div>
+          {canEdit && (
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => onEdit?.(recipe)}
+                className="text-sm font-semibold text-tomato-deep underline underline-offset-2"
+              >
+                Edit recipe
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('Delete this recipe?')) onDelete?.(recipe.id);
+                }}
+                className="text-sm font-semibold text-tomato-deep underline underline-offset-2"
+              >
+                Delete recipe
+              </button>
+            </div>
+          )}
           {recipe.createdAt && (
             <p className="mt-2 text-sm text-ink-mute">
               Created {new Date(recipe.createdAt).toLocaleDateString()}
