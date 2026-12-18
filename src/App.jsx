@@ -968,11 +968,12 @@ export default function App() {
       nameToId.set(item.id.toLowerCase(), item.id);
       nameToId.set(String(item.name || '').toLowerCase(), item.id);
     }
-    const ingredientIds = recipeDraft.ingredientsText
+    const ingredientNames = recipeDraft.ingredientsText
       .split(',')
       .map((part) => part.trim().toLowerCase())
-      .filter(Boolean)
-      .map((name) => nameToId.get(name) || name);
+      .filter(Boolean);
+    const unknownIngredients = ingredientNames.filter((name) => !nameToId.has(name));
+    const ingredientIds = ingredientNames.map((name) => nameToId.get(name) || name);
     const steps = recipeDraft.stepsText
       .split('\n')
       .map((step) => step.trim())
@@ -985,6 +986,8 @@ export default function App() {
       errors.push('Serves must be a positive number.');
     if (!recipeDraft.category.trim()) errors.push('Category is required.');
     if (ingredientIds.length === 0) errors.push('Add at least one ingredient.');
+    if (unknownIngredients.length > 0)
+      errors.push(`Unknown ingredients: ${unknownIngredients.join(', ')}. Use pantry item names.`);
     if (steps.length === 0) errors.push('Add at least one step.');
     if (errors.length > 0) {
       setRecipeFormError(errors.join(' '));
