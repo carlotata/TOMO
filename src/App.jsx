@@ -1528,7 +1528,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   if (!authUser) {
-                    signInWithGoogle();
+                    setOnboardingOpen(true);
                     return;
                   }
                   openRecipeEditor();
