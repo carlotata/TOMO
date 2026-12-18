@@ -160,9 +160,7 @@ export default function App() {
       return new Set();
     }
   });
-  const [selectionMode, setSelectionMode] = useState(false);
-  const [selectedRecipeIds, setSelectedRecipeIds] = useState(() => new Set());
-  const [pendingDeleteIds, setPendingDeleteIds] = useState(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const [deletingRecipe, setDeletingRecipe] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
   const [query, setQuery] = useState('');
@@ -1013,14 +1011,12 @@ export default function App() {
     if (activeId === id) setActiveId(null);
   };
 
-  const confirmPendingDeletes = async () => {
-    if (!pendingDeleteIds || deletingRecipe) return;
+  const confirmDelete = async () => {
+    if (!pendingDeleteId || deletingRecipe) return;
     setDeletingRecipe(true);
     try {
-    for (const id of pendingDeleteIds) await performDelete(id);
-    setSelectedRecipeIds(new Set());
-    setSelectionMode(false);
-    setPendingDeleteIds(null);
+      await performDelete(pendingDeleteId);
+      setPendingDeleteId(null);
     } finally {
       setDeletingRecipe(false);
     }
@@ -1587,33 +1583,6 @@ export default function App() {
                 </div>
               ) : (
                 <>
-                  {selectionMode && (
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-strong bg-panel p-3">
-                      <span className="text-sm font-semibold text-ink">
-                        {selectedRecipeIds.size} selected
-                      </span>
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setPendingDeleteIds([...selectedRecipeIds])}
-                          disabled={selectedRecipeIds.size === 0}
-                          className="ui-btn-primary disabled:opacity-40"
-                        >
-                          Delete selected
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectionMode(false);
-                            setSelectedRecipeIds(new Set());
-                          }}
-                          className="ui-btn-secondary"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  )}
                   <ol className="list-none border-t-2 border-ink p-0">
                     {pagedVisible.map((recipe) => (
                       <RecipeRow
@@ -1624,34 +1593,9 @@ export default function App() {
                         tab={tab}
                         cooked={cookedIds.has(recipe.id)}
                         canEdit={isRecipeOwner(recipe)}
-                        selectionMode={selectionMode}
-                        selected={selectedRecipeIds.has(recipe.id)}
-                        onOpen={() => {
-                          if (selectionMode) {
-                            setSelectedRecipeIds((prev) => {
-                              const next = new Set(prev);
-                              if (next.has(recipe.id)) next.delete(recipe.id);
-                              else next.add(recipe.id);
-                              return next;
-                            });
-                            return;
-                          }
-                          setActiveId(recipe.id);
-                        }}
+                        onOpen={() => setActiveId(recipe.id)}
                         onEdit={() => openRecipeEditor(recipe)}
-                        onDelete={() => setPendingDeleteIds([recipe.id])}
-                        onToggleSelect={() => {
-                          setSelectedRecipeIds((prev) => {
-                            const next = new Set(prev);
-                            if (next.has(recipe.id)) next.delete(recipe.id);
-                            else next.add(recipe.id);
-                            return next;
-                          });
-                        }}
-                        onEnterSelection={() => {
-                          setSelectionMode(true);
-                          setSelectedRecipeIds(new Set([recipe.id]));
-                        }}
+                        onDelete={() => setPendingDeleteId(recipe.id)}
                       />
                     ))}
                   </ol>
@@ -1789,14 +1733,12 @@ export default function App() {
         />
       )}
 
-      {pendingDeleteIds && (
+      {pendingDeleteId && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-scrim p-4">
           <div className="w-full max-w-[420px] rounded-2xl bg-paper p-5 shadow-drawer">
             <h2 className="ui-title-lg">Delete recipe?</h2>
             <p className="mt-2 text-sm text-ink-soft text-pretty">
-              {pendingDeleteIds.length === 1
-                ? 'This recipe will be removed from this device.'
-                : `${pendingDeleteIds.length} recipes will be removed from this device.`}
+                              'This recipe will be removed from this device.'
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -1808,7 +1750,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={confirmPendingDeletes}
+                onClick={confirmDelete}
                 disabled={deletingRecipe}
                 className="ui-btn-primary bg-tomato-deep"
               >
@@ -2355,7 +2297,7 @@ function Splash() {
   );
 }
 
-function RecipeRow({ recipe, have, showMatch, tab, cooked, canEdit, selectionMode, selected, onOpen, onEdit, onDelete, onToggleSelect, onEnterSelection }) {
+function RecipeRow({ recipe, have, showMatch, tab, cooked, canEdit, onOpen, onEdit, onDelete }) {
   const ready = recipe.missing.length === 0;
   const [menuOpen, setMenuOpen] = useState(false);
   const [suppressClick, setSuppressClick] = useState(false);
@@ -2378,7 +2320,7 @@ function RecipeRow({ recipe, have, showMatch, tab, cooked, canEdit, selectionMod
   };
 
   const startPress = (event) => {
-    if (!canEdit || selectionMode) return;
+    if (!canEdit) return;
     clearPress();
     pressStart.current = { x: event.clientX, y: event.clientY };
     pressTimer.current = setTimeout(() => {
@@ -2428,17 +2370,6 @@ function RecipeRow({ recipe, have, showMatch, tab, cooked, canEdit, selectionMod
 
   return (
     <li className="relative border-b border-line">
-      {selectionMode && (
-        <span className="absolute left-2 top-1/2 z-10 -translate-y-1/2">
-          <input
-            type="checkbox"
-            checked={selected}
-            onChange={() => onToggleSelect?.()}
-            aria-label={`Select ${recipe.title}`}
-            className="size-5"
-          />
-        </span>
-      )}
       <button
         type="button"
         onClick={handleOpen}
@@ -2457,7 +2388,7 @@ function RecipeRow({ recipe, have, showMatch, tab, cooked, canEdit, selectionMod
           showMatch && ready
             ? 'bg-basil-tint hover:bg-basil-tint-hover'
             : 'bg-transparent hover:bg-panel'
-        } ${selectionMode ? 'pl-9' : ''}`}
+        }`}
       >
         <span
           className="grid size-11 place-items-center rounded-lg font-display text-title font-extrabold uppercase leading-none text-ink-deep select-none sm:size-13 sm:rounded-xl sm:text-heading"
@@ -2589,17 +2520,6 @@ function RecipeRow({ recipe, have, showMatch, tab, cooked, canEdit, selectionMod
               }}
             >
               Delete recipe
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-panel focus:bg-panel focus:outline-none"
-              onClick={() => {
-                closeMenu();
-                onEnterSelection?.();
-              }}
-            >
-              Select
             </button>
           </div>
         </>
