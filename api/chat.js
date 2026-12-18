@@ -12,10 +12,13 @@ const MAX_USER = 5000;
 const MAX_BODY_BYTES = 16000;
 const RATE_LIMIT_MAX = 15;
 const RATE_WINDOW_MS = 60_000;
+const DAILY_LIMIT_MAX = 200;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const UPSTREAM_TIMEOUT_MS = 30_000;
 
 // IP -> recent request timestamps. Cleared lazily as entries age out.
 const hits = new Map();
+const dailyHits = new Map();
 
 const NATIVE_ORIGINS = new Set([
   'https://localhost',
@@ -86,11 +89,24 @@ function rateLimit(ip, now = Date.now()) {
     );
     return { ok: false, retryAfter: Math.max(1, retryAfter) };
   }
+  const dayRecent = (dailyHits.get(ip) || []).filter((time) => now - time < DAY_MS);
+  if (dayRecent.length >= DAILY_LIMIT_MAX) {
+    dailyHits.set(ip, dayRecent);
+    const retryAfter = Math.ceil((DAY_MS - (now - dayRecent[0])) / 1000);
+    return { ok: false, retryAfter: Math.max(60, retryAfter) };
+  }
   recent.push(now);
   hits.set(ip, recent);
+  dayRecent.push(now);
+  dailyHits.set(ip, dayRecent);
   if (hits.size > 2000) {
     for (const [key, times] of hits) {
       if (!times.some((time) => now - time < RATE_WINDOW_MS)) hits.delete(key);
+    }
+  }
+  if (dailyHits.size > 5000) {
+    for (const [key, times] of dailyHits) {
+      if (!times.some((time) => now - time < DAY_MS)) dailyHits.delete(key);
     }
   }
   return { ok: true };
