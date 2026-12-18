@@ -657,6 +657,12 @@ export default function App() {
     }
   };
 
+  // Pull account chat memory when sign-in state changes.
+  useEffect(() => {
+    if (!syncConfigured) return;
+    syncNow();
+  }, [authUser]);
+
   const updatePrefs = (next) => {
     prefsRef.current = next;
     setPrefs(next);
