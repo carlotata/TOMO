@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { GROUPS, INGREDIENTS, INGREDIENT_MAP } from './lib/ingredients.js';
 import { rankRecipes, scoreRecipes } from './lib/match.js';
@@ -982,13 +982,13 @@ export default function App() {
     if (authUser) syncNow();
   };
 
-  const isRecipeOwner = useCallback((recipe) => {
+  const isRecipeOwner = (recipe) => {
     if (!recipe) return false;
     if (!recipe.userId) return true;
     return recipe.userId === authUser?.id;
-  }, [authUser]);
+  };
 
-  const markRecipeCooked = useCallback((id) => {
+  const markRecipeCooked = (id) => {
     if (!id) return;
     setCookedIds((prev) => {
       if (prev.has(id)) return prev;
@@ -996,7 +996,7 @@ export default function App() {
       next.add(id);
       return next;
     });
-  }, []);
+  };
 
   const performDelete = async (id) => {
     const recipe = learned.find((item) => item.id === id);
@@ -1017,11 +1017,7 @@ export default function App() {
     if (!pendingDeleteIds || deletingRecipe) return;
     setDeletingRecipe(true);
     try {
-    const ids = pendingDeleteIds.filter((id) => {
-      const recipe = learned.find((item) => item.id === id);
-      return recipe && isRecipeOwner(recipe);
-    });
-    for (const id of ids) await performDelete(id);
+    for (const id of pendingDeleteIds) await performDelete(id);
     setSelectedRecipeIds(new Set());
     setSelectionMode(false);
     setPendingDeleteIds(null);
