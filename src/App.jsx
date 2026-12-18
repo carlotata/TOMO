@@ -2204,6 +2204,7 @@ function Splash() {
 function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
   const ready = recipe.missing.length === 0;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [suppressClick, setSuppressClick] = useState(false);
   const pressTimer = useRef(null);
 
   const clearPress = () => {
@@ -2215,19 +2216,31 @@ function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
 
   const startPress = () => {
     clearPress();
-    pressTimer.current = setTimeout(() => setMenuOpen(true), 450);
+    pressTimer.current = setTimeout(() => {
+      setMenuOpen(true);
+      setSuppressClick(true);
+    }, 450);
   };
 
   const openMenu = (event) => {
     event.preventDefault();
     setMenuOpen(true);
+    setSuppressClick(true);
+  };
+
+  const handleOpen = () => {
+    if (suppressClick) {
+      setSuppressClick(false);
+      return;
+    }
+    onOpen();
   };
 
   return (
     <li className="relative border-b border-line">
       <button
         type="button"
-        onClick={onOpen}
+        onClick={handleOpen}
         onPointerDown={startPress}
         onPointerUp={clearPress}
         onPointerLeave={clearPress}
@@ -2325,7 +2338,10 @@ function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
             type="button"
             aria-label="Close recipe actions"
             className="fixed inset-0 z-20 cursor-default bg-transparent"
-            onClick={() => setMenuOpen(false)}
+            onClick={() => {
+              setMenuOpen(false);
+              setSuppressClick(false);
+            }}
           />
           <div className="absolute right-2 top-2 z-30 min-w-[150px] rounded-lg border border-line-strong bg-paper p-1 shadow-lg">
             <button
@@ -2333,6 +2349,7 @@ function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
               className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-panel"
               onClick={() => {
                 setMenuOpen(false);
+                setSuppressClick(false);
                 onEdit?.();
               }}
             >
@@ -2343,6 +2360,7 @@ function RecipeRow({ recipe, have, showMatch, onOpen, onEdit, onDelete }) {
               className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-tomato-deep hover:bg-tomato-tint"
               onClick={() => {
                 setMenuOpen(false);
+                setSuppressClick(false);
                 onDelete?.();
               }}
             >
