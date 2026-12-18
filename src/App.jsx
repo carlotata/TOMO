@@ -964,21 +964,21 @@ export default function App() {
       <AnimatePresence>
         {updateInfo?.available && (
           <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden border-b border-line bg-ink text-cream"
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 24, opacity: 0 }}
+            className="fixed inset-x-0 bottom-0 z-[95] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2"
             role="status"
           >
-            <div className="ui-page flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-              <span className="font-semibold">
+            <div className="mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-ink px-4 py-3 text-cream shadow-drawer">
+              <span className="text-sm font-semibold">
                 A new version of Tomo is ready.
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => applyAppUpdate(updateInfo.apkUrl)}
-                  className="rounded-md bg-cream px-3 py-1 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-opacity hover:opacity-90"
+                  className="rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition active:scale-95"
                 >
                   Update now
                 </button>
