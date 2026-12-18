@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import Nib from './lib/Nib.jsx';
 import { IconArrow, IconChat, IconKitchen, IconList } from './lib/icons.jsx';
 
@@ -39,6 +40,15 @@ const IOS = [
 ];
 
 export default function Landing() {
+  const [downloading, setDownloading] = useState(false);
+  const handleDownload = (event) => {
+    if (downloading) {
+      event.preventDefault();
+      return;
+    }
+    setDownloading(true);
+    window.setTimeout(() => setDownloading(false), 6000);
+  };
   return (
     <div className="min-h-dvh bg-paper text-ink">
       <header className="bg-tomato text-cream">
@@ -86,10 +96,21 @@ export default function Landing() {
             <a
               href="https://github.com/carlotata/TOMO/releases/latest/download/tomo.apk"
               download
-              className="ui-btn-secondary min-h-11 px-4"
+              onClick={handleDownload}
+              aria-disabled={downloading}
+              className={`ui-btn-secondary min-h-11 px-4 ${downloading ? 'pointer-events-none opacity-70' : ''}`}
             >
-              Download Android app
-              <IconArrow width={16} height={16} />
+              {downloading ? (
+                <>
+                  <span className="ui-spinner" aria-hidden="true" />
+                  Downloading…
+                </>
+              ) : (
+                <>
+                  Download Android app
+                  <IconArrow width={16} height={16} />
+                </>
+              )}
             </a>
             <span className="text-meta font-medium text-ink-mute">
               Free. No account. Works offline.
@@ -143,9 +164,24 @@ export default function Landing() {
             like an app and keeps working without internet.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <a href="https://github.com/carlotata/TOMO/releases/latest/download/tomo.apk" download className="ui-btn-primary">
-              Download Android APK
-              <IconArrow width={16} height={16} />
+            <a
+              href="https://github.com/carlotata/TOMO/releases/latest/download/tomo.apk"
+              download
+              onClick={handleDownload}
+              aria-disabled={downloading}
+              className={`ui-btn-primary ${downloading ? 'pointer-events-none opacity-70' : ''}`}
+            >
+              {downloading ? (
+                <>
+                  <span className="ui-spinner" aria-hidden="true" />
+                  Downloading…
+                </>
+              ) : (
+                <>
+                  Download Android APK
+                  <IconArrow width={16} height={16} />
+                </>
+              )}
             </a>
             <span className="text-meta text-ink-mute">
               Direct install for Android. Allow installs from your browser when
