@@ -113,7 +113,7 @@ export default function Landing() {
               )}
             </a>
             <span className="text-meta font-medium text-ink-mute">
-              Free. No account. Works offline.
+              Free. Works offline.
             </span>
           </div>
         </section>
