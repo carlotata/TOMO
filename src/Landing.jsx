@@ -142,7 +142,7 @@ export default function Landing() {
             like an app and keeps working without internet.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <a href="/tomo.apk" download className="ui-btn-primary">
+            <a href="https://github.com/carlotata/TOMO/releases/latest/download/tomo.apk" download className="ui-btn-primary">
               Download Android APK
               <IconArrow width={16} height={16} />
             </a>

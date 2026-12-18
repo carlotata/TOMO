@@ -113,7 +113,7 @@ fix the cause of any failure. Do not add a test framework unless asked.
   JDK 21 (`~/.jdks/jbr-21.0.11`) and `ANDROID_HOME` at the local Android SDK.
   Copy `android/app/build/outputs/apk/debug/app-debug.apk` to
   `public/tomo.apk`. The APK is debug-signed and offline-first; the landing
-  page links to `/tomo.apk`. Online Gemini through `/api/chat` does not work
+  page links to the GitHub Releases APK. Online Gemini through `/api/chat` does not work
   inside the APK because the server checks same-origin.
 
 ## Data and integrations

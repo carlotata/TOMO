@@ -63,7 +63,7 @@ function tomoServiceWorker() {
           {
             build: BUILD_ID,
             buildTime: BUILD_TIME,
-            apkUrl: 'https://tomokitchen.vercel.app/tomo.apk',
+            apkUrl: 'https://github.com/carlotata/TOMO/releases/latest/download/tomo.apk',
             files: otaFiles,
           },
           null,

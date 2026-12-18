@@ -58,6 +58,9 @@
       ]
     }
   ],
+  "redirects": [
+    { "source": "/tomo.apk", "destination": "https://github.com/carlotata/TOMO/releases/latest/download/tomo.apk", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/app", "destination": "/index.html" },
     { "source": "/app/:path*", "destination": "/index.html" },
