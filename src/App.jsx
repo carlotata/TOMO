@@ -175,6 +175,27 @@ export default function App() {
   const [exportingRecipes, setExportingRecipes] = useState(false);
   const [recipeDraft, setRecipeDraft] = useState(null);
   const [recipeFormError, setRecipeFormError] = useState('');
+  const recipeDraftErrors = useMemo(() => {
+    if (!recipeDraft) return [];
+    const errors = [];
+    if (!recipeDraft.title.trim()) errors.push('Title is required.');
+    if (!Number.isFinite(Number(recipeDraft.time)) || Number(recipeDraft.time) <= 0)
+      errors.push('Time must be a positive number.');
+    if (!Number.isFinite(Number(recipeDraft.serves)) || Number(recipeDraft.serves) <= 0)
+      errors.push('Serves must be a positive number.');
+    if (!recipeDraft.category.trim()) errors.push('Category is required.');
+    const ingredientNames = recipeDraft.ingredientsText
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (ingredientNames.length === 0) errors.push('Add at least one ingredient.');
+    const steps = recipeDraft.stepsText
+      .split('\n')
+      .map((step) => step.trim())
+      .filter(Boolean);
+    if (steps.length === 0) errors.push('Add at least one step.');
+    return errors;
+  }, [recipeDraft]);
   const isNative = isNativeApp();
   const threadId = 'main';
   const [input, setInput] = useState('');
@@ -1563,8 +1584,8 @@ export default function App() {
       )}
 
       {recipeEditorOpen && recipeDraft && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-scrim p-4">
-          <div className="w-full max-w-[620px] rounded-2xl bg-paper p-5 shadow-drawer">
+        <div className="fixed inset-0 z-[70] overflow-y-auto bg-scrim p-4">
+          <div className="mx-auto w-full max-w-2xl rounded-2xl bg-paper p-6 shadow-drawer">
             <h2 className="ui-title-lg">
               {recipeDraft.createdAt && learned.some((r) => r.id === recipeDraft.id)
                 ? 'Edit recipe'
@@ -1581,7 +1602,7 @@ export default function App() {
                       title: event.target.value,
                     }))
                   }
-                  className="rounded-lg border border-line-strong px-3 py-2"
+                  className="ui-input"
                 />
               </label>
               <label className="grid gap-1 text-sm font-semibold text-ink">
@@ -1594,7 +1615,7 @@ export default function App() {
                       description: event.target.value,
                     }))
                   }
-                  className="rounded-lg border border-line-strong px-3 py-2"
+                  className="ui-input"
                 />
               </label>
               <div className="grid grid-cols-3 gap-3">
@@ -1609,7 +1630,7 @@ export default function App() {
                         time: event.target.value,
                       }))
                     }
-                    className="rounded-lg border border-line-strong px-3 py-2"
+                    className="ui-input"
                   />
                 </label>
                 <label className="grid gap-1 text-sm font-semibold text-ink">
@@ -1623,7 +1644,7 @@ export default function App() {
                         serves: event.target.value,
                       }))
                     }
-                    className="rounded-lg border border-line-strong px-3 py-2"
+                    className="ui-input"
                   />
                 </label>
                 <label className="grid gap-1 text-sm font-semibold text-ink">
@@ -1636,7 +1657,7 @@ export default function App() {
                         level: event.target.value,
                       }))
                     }
-                    className="rounded-lg border border-line-strong px-3 py-2"
+                    className="ui-input"
                   >
                     <option>Easy</option>
                     <option>Medium</option>
@@ -1654,7 +1675,7 @@ export default function App() {
                       category: event.target.value,
                     }))
                   }
-                  className="rounded-lg border border-line-strong px-3 py-2"
+                  className="ui-input"
                 />
               </label>
               <label className="grid gap-1 text-sm font-semibold text-ink">
@@ -1667,7 +1688,7 @@ export default function App() {
                       ingredientsText: event.target.value,
                     }))
                   }
-                  className="rounded-lg border border-line-strong px-3 py-2"
+                  className="ui-input"
                 />
               </label>
               <label className="grid gap-1 text-sm font-semibold text-ink">
@@ -1681,14 +1702,16 @@ export default function App() {
                     }))
                   }
                   rows={5}
-                  className="rounded-lg border border-line-strong px-3 py-2"
+                  className="ui-input"
                 />
               </label>
             </div>
-            {recipeFormError && (
-              <p className="mt-4 rounded-lg border border-tomato bg-tomato-tint px-3 py-2 text-sm font-semibold text-tomato-deep">
-                {recipeFormError}
-              </p>
+            {recipeDraftErrors.length > 0 && (
+              <ul className="mt-4 space-y-1 rounded-lg border border-tomato bg-tomato-tint px-3 py-2 text-sm font-semibold text-tomato-deep">
+                {recipeDraftErrors.map((error) => (
+                  <li key={error}>{error}</li>
+                ))}
+              </ul>
             )}
             <div className="mt-5 flex justify-end gap-2">
               <button
@@ -1704,7 +1727,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={saveRecipeDraft}
-                disabled={savingRecipe}
+                disabled={savingRecipe || recipeDraftErrors.length > 0}
                 className="ui-btn-primary"
               >
                 {savingRecipe && <span className="ui-spinner" aria-hidden="true" />}
