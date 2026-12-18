@@ -277,6 +277,10 @@ export default function App() {
     }
   }, [cookedIds]);
 
+  useEffect(() => {
+    setCookedCount(cookedIds.size);
+  }, [cookedIds]);
+
   // Keep prefs in sync if a background Tomo Model download finishes while settings are closed.
   useEffect(() => {
     return subscribeModelState((state) => {
@@ -966,8 +970,13 @@ export default function App() {
   }, [authUser]);
 
   const markRecipeCooked = useCallback((id) => {
-    setCookedCount((c) => c + 1);
-    if (id) setCookedIds((prev) => new Set([...prev, id]));
+    if (!id) return;
+    setCookedIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
   }, []);
 
   const performDelete = async (id) => {
@@ -2317,8 +2326,15 @@ function RecipeRow({ recipe, have, showMatch, tab, cooked, canEdit, selectionMod
   const ready = recipe.missing.length === 0;
   const [menuOpen, setMenuOpen] = useState(false);
   const [suppressClick, setSuppressClick] = useState(false);
+  const menuRef = useRef(null);
   const pressTimer = useRef(null);
   const pressStart = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const first = menuRef.current?.querySelector('button');
+    first?.focus();
+  }, [menuOpen]);
 
   const clearPress = () => {
     if (pressTimer.current) {
@@ -2515,6 +2531,7 @@ function RecipeRow({ recipe, have, showMatch, tab, cooked, canEdit, selectionMod
             onClick={closeMenu}
           />
           <div
+            ref={menuRef}
             role="menu"
             className="absolute right-2 top-2 z-30 min-w-[150px] rounded-lg border border-line-strong bg-paper p-1 shadow-lg"
           >
