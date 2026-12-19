@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
-import { INGREDIENT_MAP } from '../lib/ingredients.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { GROUPS, INGREDIENT_MAP, ingredientImage } from '../lib/ingredients.js';
 import { useFocusTrap } from '../lib/useFocusTrap.js';
-import { IconClose } from '../lib/icons.jsx';
+import SelectMenu from './SelectMenu.jsx';
+import { IconCheck, IconClose } from '../lib/icons.jsx';
 
 const FIELD_ORDER = [
   'title',
@@ -13,6 +14,32 @@ const FIELD_ORDER = [
   'ingredients',
   'steps',
 ];
+
+const RECIPE_CATEGORIES = [
+  'Quick bite',
+  'Breakfast',
+  'Lunch',
+  'Dinner',
+  'Snack',
+  'Dessert',
+  'Drink',
+  'Side',
+  'Soup',
+  'Salad',
+  'Pasta',
+  'Rice bowl',
+  'One-pot',
+];
+
+const LEVELS = ['Easy', 'Medium', 'Hard'];
+
+function ingredientName(id, customItems) {
+  return (
+    (customItems || []).find((item) => item.id === id)?.name ||
+    INGREDIENT_MAP[id]?.name ||
+    id
+  );
+}
 
 function validateDraft(form, customItems, existingIds) {
   const errors = [];
@@ -54,9 +81,7 @@ function validateDraft(form, customItems, existingIds) {
 
   const category = String(form.category || '').trim();
   if (!category) add('category', 'Category is required.');
-  else if (category.length > 28) {
-    add('category', 'Category must be 28 characters or fewer.');
-  }
+  else if (category.length > 28) add('category', 'Category must be 28 characters or fewer.');
 
   const nameToId = new Map();
   for (const [id, item] of Object.entries(INGREDIENT_MAP)) {
@@ -94,10 +119,7 @@ function validateDraft(form, customItems, existingIds) {
   } else {
     if (tooLong) add('ingredients', 'Each ingredient name must be 40 characters or fewer.');
     if (unknown.length > 0) {
-      add(
-        'ingredients',
-        `Unknown ingredients: ${unknown.join(', ')}. Use names from your kitchen list.`
-      );
+      add('ingredients', `Unknown ingredients: ${unknown.join(', ')}. Use names from your kitchen list.`);
     }
     if (ingredientIds.length > 30) add('ingredients', 'Use 30 ingredients or fewer.');
     else if (rawNames.length > 0 && !tooLong && unknown.length === 0 && ingredientIds.length === 0) {
@@ -133,14 +155,7 @@ function validateDraft(form, customItems, existingIds) {
   };
 }
 
-export default function RecipeEditor({
-  draft,
-  isExisting,
-  customItems,
-  trapFocus,
-  onClose,
-  onSave,
-}) {
+export default function RecipeEditor({ draft, isExisting, customItems, trapFocus, onClose, onSave }) {
   const panelRef = useRef(null);
   const closeRef = useRef(null);
   useFocusTrap(panelRef, trapFocus, closeRef);
@@ -155,6 +170,8 @@ export default function RecipeEditor({
     ingredientsText: draft.ingredientsText || '',
     stepsText: draft.stepsText || '',
   }));
+  const [selected, setSelected] = useState(() => new Set(draft.ingredients || []));
+  const [ingredientQuery, setIngredientQuery] = useState('');
   const [errors, setErrors] = useState([]);
   const [fieldErrors, setFieldErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -162,6 +179,23 @@ export default function RecipeEditor({
   const update = (field) => (event) => {
     const value = event.target.value;
     setForm((previous) => ({ ...previous, [field]: value }));
+  };
+
+  // Keep the comma-separated ingredient field in sync with the picture picker.
+  useEffect(() => {
+    const names = [...selected]
+      .map((id) => ingredientName(id, customItems))
+      .join(', ');
+    setForm((previous) => (previous.ingredientsText === names ? previous : { ...previous, ingredientsText: names }));
+  }, [selected, customItems]);
+
+  const toggleIngredient = (id) => {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
 
   const requestClose = () => {
@@ -203,6 +237,39 @@ export default function RecipeEditor({
 
   const invalid = (field) => (fieldErrors[field] ? true : undefined);
 
+  const allIngredients = useMemo(() => {
+    const items = [];
+    if (customItems && customItems.length > 0) {
+      items.push(
+        ...customItems.map((item) => ({ id: item.id, name: item.name, group: 'My items', custom: true }))
+      );
+    }
+    for (const group of GROUPS) {
+      items.push(...group.items.map((item) => ({ id: item.id, name: item.name, group: group.label, custom: false })));
+    }
+    return items;
+  }, [customItems]);
+
+  const q = ingredientQuery.trim().toLowerCase();
+  const filteredIngredients = useMemo(() => {
+    if (!q) return allIngredients;
+    return allIngredients.filter(
+      (item) => item.name.toLowerCase().includes(q) || item.id.includes(q) || item.group.toLowerCase().includes(q)
+    );
+  }, [allIngredients, q]);
+
+  const groupedIngredients = useMemo(() => {
+    const groups = new Map();
+    for (const item of filteredIngredients) {
+      if (!groups.has(item.group)) groups.set(item.group, []);
+      groups.get(item.group).push(item);
+    }
+    return [...groups.entries()];
+  }, [filteredIngredients]);
+
+  const categoryIsCustom = !RECIPE_CATEGORIES.includes(form.category);
+  const categorySelectValue = categoryIsCustom ? '__custom__' : form.category || 'Quick bite';
+
   return (
     <div
       className="fixed inset-0 z-[80] flex items-end justify-center bg-scrim animate-scrim-in sm:items-center sm:p-4"
@@ -232,15 +299,15 @@ export default function RecipeEditor({
           </button>
         </header>
 
-        <form onSubmit={submit} noValidate className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+        <form
+          id="recipe-editor-form"
+          onSubmit={submit}
+          noValidate
+          className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"
+        >
           {errors.length > 0 && (
-            <div
-              role="alert"
-              className="mb-4 rounded-lg border border-tomato bg-tomato/5 px-3 py-2.5"
-            >
-              <p className="text-sm font-semibold text-tomato-deep">
-                Fix these before saving:
-              </p>
+            <div role="alert" className="mb-4 rounded-lg border border-tomato bg-tomato/5 px-3 py-2.5">
+              <p className="text-sm font-semibold text-tomato-deep">Fix these before saving:</p>
               <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-tomato-deep">
                 {errors.map((error) => (
                   <li key={error}>{error}</li>
@@ -309,49 +376,154 @@ export default function RecipeEditor({
               </label>
               <label className="col-span-2 grid gap-1.5 text-sm font-semibold text-ink sm:col-span-1">
                 Level
-                <select
+                <SelectMenu
                   id="recipe-level"
+                  label="Level"
                   value={form.level}
-                  onChange={update('level')}
-                  className="ui-input"
-                >
-                  <option>Easy</option>
-                  <option>Medium</option>
-                  <option>Hard</option>
-                </select>
+                  onChange={(value) => setForm((previous) => ({ ...previous, level: value }))}
+                  options={LEVELS.map((level) => ({ value: level, label: level }))}
+                />
               </label>
             </div>
 
             <label className="grid gap-1.5 text-sm font-semibold text-ink">
               Category
-              <input
+              <SelectMenu
                 id="recipe-category"
-                value={form.category}
-                onChange={update('category')}
-                maxLength={40}
-                placeholder="e.g. Quick bite"
-                autoComplete="off"
-                aria-invalid={invalid('category')}
-                className="ui-input"
+                label="Category"
+                value={categorySelectValue}
+                onChange={(value) => {
+                  if (value === '__custom__') {
+                    setForm((previous) => ({ ...previous, category: '' }));
+                  } else {
+                    setForm((previous) => ({ ...previous, category: value }));
+                  }
+                }}
+                options={[
+                  ...RECIPE_CATEGORIES.map((category) => ({ value: category, label: category })),
+                  { value: '__custom__', label: 'Custom…' },
+                ]}
               />
+              {categoryIsCustom && (
+                <input
+                  id="recipe-category-custom"
+                  value={form.category}
+                  onChange={update('category')}
+                  maxLength={40}
+                  placeholder="Type a category"
+                  autoComplete="off"
+                  aria-invalid={invalid('category')}
+                  className="ui-input"
+                />
+              )}
             </label>
 
-            <label className="grid gap-1.5 text-sm font-semibold text-ink">
-              Ingredients
+            <div className="grid gap-1.5 text-sm font-semibold text-ink">
+              <span>Ingredients</span>
+              {selected.size > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {[...selected].map((id) => (
+                    <span
+                      key={id}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-paper px-2 py-1 text-sm font-semibold text-ink"
+                    >
+                      <img
+                        src={ingredientImage(id)}
+                        alt=""
+                        className="size-5 flex-none object-contain"
+                        onError={(event) => {
+                          event.currentTarget.style.display = 'none';
+                        }}
+                      />
+                      {ingredientName(id, customItems)}
+                      <button
+                        type="button"
+                        onClick={() => toggleIngredient(id)}
+                        aria-label={`Remove ${ingredientName(id, customItems)}`}
+                        className="grid size-5 place-items-center rounded-sm text-ink-mute hover:text-tomato-deep"
+                      >
+                        <IconClose width={12} height={12} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
               <input
-                id="recipe-ingredients"
-                value={form.ingredientsText}
-                onChange={update('ingredientsText')}
-                placeholder="egg, rice, tomato"
+                id="recipe-ingredients-search"
+                type="search"
+                value={ingredientQuery}
+                onChange={(event) => setIngredientQuery(event.target.value)}
+                placeholder="Search ingredients to add"
                 autoComplete="off"
-                aria-invalid={invalid('ingredients')}
-                aria-describedby="recipe-ingredients-help"
                 className="ui-input"
               />
-              <span id="recipe-ingredients-help" className="text-sm font-normal text-ink-mute">
-                Comma separated. Use names from your kitchen list, for example egg, rice, tomato.
-              </span>
-            </label>
+              <div className="max-h-64 overflow-y-auto overscroll-contain rounded-lg border border-line-strong bg-paper p-2">
+                {groupedIngredients.length === 0 ? (
+                  <p className="px-2 py-3 text-sm text-ink-mute">No ingredients match.</p>
+                ) : (
+                  groupedIngredients.map(([group, items]) => (
+                    <section key={group} className="mb-3 last:mb-0">
+                      <p className="mb-1.5 text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
+                        {group}
+                      </p>
+                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                        {items.map((item) => {
+                          const picked = selected.has(item.id);
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              aria-pressed={picked}
+                              onClick={() => toggleIngredient(item.id)}
+                              className={`flex min-h-[74px] flex-col items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center transition-colors ${
+                                picked
+                                  ? 'border-basil bg-basil-tint hover:bg-basil-tint-hover'
+                                  : 'border-line bg-paper hover:border-ink'
+                              }`}
+                            >
+                              <span className="relative grid size-9 place-items-center">
+                                {item.custom ? (
+                                  <span className="grid size-9 place-items-center rounded-md bg-panel font-display text-sm font-extrabold uppercase text-ink-deep">
+                                    {item.name.trim().charAt(0) || '?'}
+                                  </span>
+                                ) : (
+                                  <img
+                                    src={ingredientImage(item.id)}
+                                    alt=""
+                                    loading="lazy"
+                                    className="size-9 flex-none object-contain"
+                                    onError={(event) => {
+                                      event.currentTarget.style.display = 'none';
+                                    }}
+                                  />
+                                )}
+                                {picked && (
+                                  <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full border-2 border-paper bg-basil text-paper">
+                                    <IconCheck width={9} height={9} />
+                                  </span>
+                                )}
+                              </span>
+                              <span
+                                className={`line-clamp-2 text-[11px] font-semibold leading-tight ${
+                                  picked ? 'text-ink' : 'text-ink-soft'
+                                }`}
+                              >
+                                {item.name}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))
+                )}
+              </div>
+              {fieldErrors.ingredients && (
+                <p className="text-sm font-semibold text-tomato-deep" role="alert">
+                  {fieldErrors.ingredients}
+                </p>
+              )}
+            </div>
 
             <label className="grid gap-1.5 text-sm font-semibold text-ink">
               Steps
@@ -370,26 +542,17 @@ export default function RecipeEditor({
               </span>
             </label>
           </div>
-
-          <div className="mt-5 flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={requestClose}
-              disabled={saving}
-              className="ui-btn-secondary"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="ui-btn-primary"
-            >
-              {saving && <span className="ui-spinner" aria-hidden="true" />}
-              {saving ? 'Saving…' : 'Save recipe'}
-            </button>
-          </div>
         </form>
+
+        <div className="flex flex-none flex-col-reverse gap-2 border-t border-line bg-paper px-4 py-3 sm:flex-row sm:justify-end sm:px-5">
+          <button type="button" onClick={requestClose} disabled={saving} className="ui-btn-secondary">
+            Cancel
+          </button>
+          <button type="submit" form="recipe-editor-form" disabled={saving} className="ui-btn-primary">
+            {saving && <span className="ui-spinner" aria-hidden="true" />}
+            {saving ? 'Saving…' : 'Save recipe'}
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -171,7 +171,7 @@ export default function SystemSettings({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="absolute inset-x-0 top-0 mx-auto flex w-full max-w-[560px] origin-top flex-col overflow-hidden rounded-b-2xl border-x border-b border-line-strong bg-paper shadow-[0_28px_48px_-24px_var(--color-drawer-shadow)] animate-menu-drop sm:left-auto sm:right-4 sm:mx-0 sm:w-[440px]"
+        className="absolute inset-x-0 top-0 mx-auto flex w-full max-w-[560px] origin-top flex-col overflow-hidden rounded-b-2xl border-x border-b border-line-strong bg-paper shadow-[0_28px_48px_-24px_var(--color-drawer-shadow)] animate-menu-slide-down sm:left-auto sm:right-4 sm:mx-0 sm:w-[440px]"
         style={{
           top: topOffset,
           maxHeight: `calc(100dvh - ${topOffset}px - 8px)`,

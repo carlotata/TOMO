@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { INGREDIENT_MAP } from './lib/ingredients.js';
 import { normalizeLearnedList } from './lib/learn.js';
 import {
@@ -32,18 +32,18 @@ import { useLocalModel } from './lib/useLocalModel.js';
 import { useOnlineStatus } from './lib/useOnlineStatus.js';
 import { scheduleMealReminders } from './lib/reminders.js';
 import { resumeCookTimer } from './lib/cookTimer.js';
-import ChatPanel from './lib/ChatPanel.jsx';
-import SystemSettings from './lib/SystemSettings.jsx';
-import OfflineDialog from './lib/OfflineCheck.jsx';
+const ChatPanel = lazy(() => import('./lib/ChatPanel.jsx'));
+const SystemSettings = lazy(() => import('./lib/SystemSettings.jsx'));
+const OfflineDialog = lazy(() => import('./lib/OfflineCheck.jsx'));
 import Nib from './lib/Nib.jsx';
 import Onboarding from './Onboarding.jsx';
 import KitchenPanel from './components/KitchenPanel.jsx';
-import Randomizer from './components/Randomizer.jsx';
+const Randomizer = lazy(() => import('./components/Randomizer.jsx'));
 import RecipeList from './components/RecipeList.jsx';
-import RecipeDrawer from './components/RecipeDrawer.jsx';
-import RecipeEditor from './components/RecipeEditor.jsx';
-import ConfirmDialog from './components/ConfirmDialog.jsx';
-import QuickActions from './components/QuickActions.jsx';
+const RecipeDrawer = lazy(() => import('./components/RecipeDrawer.jsx'));
+const RecipeEditor = lazy(() => import('./components/RecipeEditor.jsx'));
+const ConfirmDialog = lazy(() => import('./components/ConfirmDialog.jsx'));
+const QuickActions = lazy(() => import('./components/QuickActions.jsx'));
 import { IconArrow, IconChat, IconKitchen, IconList, IconMenu } from './lib/icons.jsx';
 
 const STORAGE_KEY = 'cook-from-what-you-have:pantry';
@@ -1305,14 +1305,30 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setHeaderHidden(false);
-                  setSystemOpen(true);
+                  setSystemOpen((open) => !open);
                 }}
-                aria-label="Open menu"
+                aria-label={systemOpen ? 'Close menu' : 'Open menu'}
                 aria-haspopup="dialog"
                 aria-expanded={systemOpen}
                 className="ui-icon-btn text-cream hover:bg-cream hover:text-tomato-deep"
               >
-                <IconMenu width={24} height={24} />
+                <span className="relative block size-6" aria-hidden="true">
+                  <span
+                    className={`absolute left-0 top-1 h-0.5 w-6 bg-cream transition-all duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                      systemOpen ? 'top-2.5 rotate-45' : ''
+                    }`}
+                  />
+                  <span
+                    className={`absolute left-0 top-2.5 h-0.5 w-6 bg-cream transition-all duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                      systemOpen ? 'opacity-0' : 'opacity-100'
+                    }`}
+                  />
+                  <span
+                    className={`absolute left-0 top-4 h-0.5 w-6 bg-cream transition-all duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                      systemOpen ? 'top-2.5 -rotate-45' : ''
+                    }`}
+                  />
+                </span>
               </button>
               <button
                 type="button"
@@ -1360,11 +1376,23 @@ export default function App() {
           </p>
         </header>
 
-        <main className="ui-page grid grid-cols-1 gap-6 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-5 sm:pt-6 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pb-16 lg:pt-7">
+        <main className="ui-page grid grid-cols-1 gap-6 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-5 sm:pt-6 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pb-0 lg:pt-7">
           <aside
-            className={`ui-panel min-w-0 flex-col lg:sticky lg:top-32 lg:flex lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto ${
+            className={`ui-panel min-w-0 flex-col lg:sticky lg:flex lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain ${
               mobileTab === 'kitchen' ? 'flex' : 'hidden'
             }`}
+            style={{
+              top: headerHidden
+                ? '0px'
+                : headerHeight
+                  ? `${headerHeight}px`
+                  : '8rem',
+              maxHeight: headerHidden
+                ? 'calc(100dvh - 1px)'
+                : headerHeight
+                  ? `calc(100dvh - ${headerHeight}px)`
+                  : 'calc(100dvh - 8rem)',
+            }}
             aria-label="Your kitchen"
           >
             <KitchenPanel
@@ -1385,7 +1413,7 @@ export default function App() {
             id="results"
             tabIndex={-1}
             aria-label="Recipes"
-            className={`min-w-0 scroll-mt-32 ${mobileTab === 'recipes' ? 'block' : 'hidden lg:block'}`}
+            className={`min-w-0 scroll-mt-32 lg:pb-16 ${mobileTab === 'recipes' ? 'block' : 'hidden lg:block'}`}
           >
             <RecipeList
               ranked={ranked}
@@ -1453,6 +1481,7 @@ export default function App() {
         </nav>
       </div>
 
+      <Suspense fallback={null}>
       {chatOpen && (
         <ChatPanel
           messages={messages}
@@ -1593,6 +1622,7 @@ export default function App() {
           onClose={() => setOfflineOpen(false)}
         />
       )}
+      </Suspense>
 
       {onboardingOpen && (
         <Onboarding
