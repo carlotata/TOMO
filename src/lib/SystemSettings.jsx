@@ -155,10 +155,15 @@ export default function SystemSettings({
       if (!result?.ok) setApplyingUpdate(false);
       return;
     }
-    const result = await applyAppUpdate(setUpdateStatus);
+    const result = await applyAppUpdate((status) => {
+      if (typeof status === 'string') setUpdateStatus(status);
+      else if (status?.text) setUpdateStatus(status.text);
+    });
     if (!result?.ok) {
       setApplyingUpdate(false);
-      setUpdateStatus('The update could not finish. Check your connection and try again.');
+      setUpdateStatus(
+        result?.error || 'The update could not finish. Check your connection and try again.'
+      );
     }
   };
 

@@ -9,12 +9,16 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -34,7 +38,100 @@ public class TomoUpdaterPlugin extends Plugin {
     private static final int MAX_FILES = 400;
     private static final Pattern SAFE_REL_PATH =
         Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._/-]*$");
+    private static final Pattern INDEX_ASSET =
+        Pattern.compile("/assets/[A-Za-z0-9_.-]+");
+    private static final Pattern REF_ATTR =
+        Pattern.compile("(?:src|href)=\"(/[^\"?#]+)\"");
     private static final AtomicBoolean SYNCING = new AtomicBoolean(false);
+
+    // Live progress for the updating screen. getProgress() reads these while
+    // syncUpdate() downloads on its background thread.
+    private static volatile boolean PROGRESS_RUNNING = false;
+    private static volatile String PROGRESS_PHASE = "idle";
+    private static volatile int PROGRESS_FILES_DONE = 0;
+    private static volatile int PROGRESS_FILES_TOTAL = 0;
+    private static volatile long PROGRESS_BYTES = 0L;
+
+    private static JSONObject readBundleManifest(File dir) {
+        try (InputStream in = new FileInputStream(new File(dir, "version.json"))) {
+            return new JSONObject(readUtf8(in));
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static String readFileText(File file) throws Exception {
+        try (InputStream in = new FileInputStream(file)) {
+            return readUtf8(in);
+        }
+    }
+
+    // A bundle is usable only when every file listed in its manifest exists,
+    // every asset index.html points at is part of that manifest, and a JS
+    // chunk carries the manifest build. This rejects a bundle downloaded while
+    // the live site redeployed, so an out-of-date index can never replace the
+    // working app with a white screen.
+    private static boolean isCompleteBundle(File dir, String expectedBuild, long expectedTime) {
+        try {
+            if (dir == null || !dir.isDirectory()) return false;
+            File index = new File(dir, "index.html");
+            if (!index.isFile() || index.length() == 0L) return false;
+
+            JSONObject manifest = readBundleManifest(dir);
+            if (manifest == null) return false;
+            String build = manifest.optString("build", "");
+            long buildTime = manifest.optLong("buildTime", 0L);
+            if (build.isEmpty() || buildTime <= 0L) return false;
+            if (expectedBuild != null && !expectedBuild.isEmpty() && !expectedBuild.equals(build)) {
+                return false;
+            }
+            if (expectedTime > 0L && buildTime != expectedTime) return false;
+
+            JSONArray files = manifest.optJSONArray("files");
+            if (files == null || files.length() == 0 || files.length() > MAX_FILES) {
+                return false;
+            }
+            Set<String> relSet = new HashSet<>();
+            for (int i = 0; i < files.length(); i++) {
+                String rel = safeRelativePath(files.getString(i));
+                File file = new File(dir, rel);
+                if (!file.isFile() || file.length() == 0L) return false;
+                relSet.add(rel);
+            }
+            if (!relSet.contains("index.html")) return false;
+
+            String html = readFileText(index);
+            if (html.isEmpty()) return false;
+
+            Matcher refMatcher = REF_ATTR.matcher(html);
+            while (refMatcher.find()) {
+                String ref = refMatcher.group(1);
+                if (!ref.startsWith("/assets/") && !ref.contains(".")) continue;
+                String rel = safeRelativePath(ref);
+                if (!relSet.contains(rel)) return false;
+            }
+            // Catches the inline workspace preload path as well as tags.
+            Matcher assetMatcher = INDEX_ASSET.matcher(html);
+            while (assetMatcher.find()) {
+                String rel = safeRelativePath(assetMatcher.group());
+                if (!relSet.contains(rel)) return false;
+            }
+
+            boolean buildFound = false;
+            for (String rel : relSet) {
+                if (!rel.endsWith(".js")) continue;
+                File file = new File(dir, rel);
+                if (file.length() > MAX_FILE_BYTES) continue;
+                if (readFileText(file).contains(build)) {
+                    buildFound = true;
+                    break;
+                }
+            }
+            return buildFound;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
 
     public static File resolveActiveOtaDir(Context context) {
         try {
@@ -44,9 +141,11 @@ public class TomoUpdaterPlugin extends Plugin {
 
             long bundledTime = readBundledBuildTime(context);
             File activeDir = new File(context.getFilesDir(), ACTIVE_DIR);
-            File indexFile = new File(activeDir, "index.html");
+            String storedBuild = prefs.getString(KEY_BUILD, "");
 
-            if (bundledTime >= otaTime || !indexFile.exists()) {
+            // Self-heal a missing or mismatched OTA bundle instead of loading
+            // a blank page; the bundled app then offers the update again.
+            if (bundledTime >= otaTime || !isCompleteBundle(activeDir, storedBuild, otaTime)) {
                 deleteRecursive(activeDir);
                 prefs.edit().clear().apply();
                 return null;
@@ -165,11 +264,42 @@ public class TomoUpdaterPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getProgress(PluginCall call) {
+        boolean running = PROGRESS_RUNNING;
+        String phase = PROGRESS_PHASE;
+        int total = PROGRESS_FILES_TOTAL;
+        int done = PROGRESS_FILES_DONE;
+        int percent = 0;
+        if (running) {
+            if ("install".equals(phase) || "reload".equals(phase)) {
+                percent = 99;
+            } else if (total > 0) {
+                percent = (int) Math.floor((done * 100.0) / total);
+                if (percent > 99) percent = 99;
+                if (percent < 0) percent = 0;
+            }
+        }
+        JSObject ret = new JSObject();
+        ret.put("running", running);
+        ret.put("phase", phase);
+        ret.put("filesDone", done);
+        ret.put("filesTotal", total);
+        ret.put("bytes", PROGRESS_BYTES);
+        ret.put("percent", percent);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void syncUpdate(PluginCall call) {
         if (!SYNCING.compareAndSet(false, true)) {
             call.reject("Update already running");
             return;
         }
+        PROGRESS_RUNNING = true;
+        PROGRESS_PHASE = "manifest";
+        PROGRESS_FILES_DONE = 0;
+        PROGRESS_FILES_TOTAL = 0;
+        PROGRESS_BYTES = 0L;
         // The origin is fixed in code. Any origin passed by the caller is ignored.
         new Thread(() -> {
             Context context = getContext();
@@ -186,6 +316,7 @@ public class TomoUpdaterPlugin extends Plugin {
                     ORIGIN + "/version.json?t=" + System.currentTimeMillis(),
                     MAX_MANIFEST_BYTES
                 );
+                PROGRESS_BYTES = manifestBytes.length;
                 String manifestText = new String(manifestBytes, StandardCharsets.UTF_8);
                 JSONObject manifest = new JSONObject(manifestText);
                 String build = manifest.optString("build", "");
@@ -199,6 +330,8 @@ public class TomoUpdaterPlugin extends Plugin {
                 if (files.length() > MAX_FILES) {
                     throw new Exception("Too many files in update");
                 }
+                PROGRESS_FILES_TOTAL = files.length();
+                PROGRESS_PHASE = "download";
 
                 long totalBytes = manifestBytes.length;
                 boolean hasIndex = false;
@@ -224,6 +357,8 @@ public class TomoUpdaterPlugin extends Plugin {
                         fos.write(data);
                     }
                     if ("index.html".equals(cleanRel)) hasIndex = true;
+                    PROGRESS_FILES_DONE = i + 1;
+                    PROGRESS_BYTES += data.length;
                 }
 
                 File versionDest = new File(staging, "version.json");
@@ -234,6 +369,10 @@ public class TomoUpdaterPlugin extends Plugin {
                 File indexCheck = new File(staging, "index.html");
                 if (!hasIndex || !indexCheck.exists() || indexCheck.length() == 0) {
                     throw new Exception("Downloaded bundle missing index.html");
+                }
+                PROGRESS_PHASE = "install";
+                if (!isCompleteBundle(staging, build, buildTime)) {
+                    throw new Exception("Downloaded update is incomplete. Try again.");
                 }
 
                 deleteRecursive(active);
@@ -246,6 +385,7 @@ public class TomoUpdaterPlugin extends Plugin {
                     .putString(KEY_BUILD, build)
                     .putLong(KEY_BUILD_TIME, buildTime)
                     .apply();
+                PROGRESS_PHASE = "reload";
 
                 JSObject ret = new JSObject();
                 ret.put("ok", true);
@@ -274,9 +414,11 @@ public class TomoUpdaterPlugin extends Plugin {
                     call.resolve(ret);
                 }
             } catch (Exception e) {
+                PROGRESS_PHASE = "error";
                 deleteRecursive(staging);
                 call.reject(e.getMessage() != null ? e.getMessage() : "Update sync failed");
             } finally {
+                PROGRESS_RUNNING = false;
                 SYNCING.set(false);
             }
         }).start();

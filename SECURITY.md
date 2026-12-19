@@ -65,7 +65,13 @@ Android code changes.
   hops and any redirect to another host is refused; size caps are 512 KB
   manifest / 12 MB per file / 80 MB total with a 400 file limit; file paths
   must match a safe regex and resolve inside the app's web root; one sync at a
-  time with an `AtomicBoolean`.
+  time with an `AtomicBoolean`. A downloaded bundle is activated only after
+  validation: manifest build/time must match, every listed file must exist,
+  every asset referenced by `index.html` (including the inline workspace
+  preload) must be in the manifest, and a JS chunk must contain the manifest
+  build. Boot runs the same check against the stored bundle and deletes it on
+  failure, so partial or mixed-version files cannot be served. `getProgress()`
+  returns only local counters (phase, files done/total, bytes, percent).
 - **Android manifest:** `allowBackup="false"` so local data is not included in
   Android cloud backup. The reminder feature adds `POST_NOTIFICATIONS` (asked
   at runtime) and `RECEIVE_BOOT_COMPLETED` (reschedules meal alarms after a

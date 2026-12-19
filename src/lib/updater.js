@@ -78,29 +78,63 @@ async function clearTomoShellCache() {
   }
 }
 
+function updateProgressFromPlugin(progress) {
+  const total = Math.max(0, Number(progress?.filesTotal) || 0);
+  const done = Math.max(0, Math.min(total, Number(progress?.filesDone) || 0));
+  const percent = Math.max(
+    0,
+    Math.min(100, Math.round(Number(progress?.percent) || 0))
+  );
+  const phase = String(progress?.phase || '');
+  let text = 'Preparing update…';
+  if (phase === 'manifest') text = 'Checking the new version…';
+  else if (phase === 'download') {
+    text = done > 0 ? 'Downloading the new version…' : 'Fetching the new version…';
+  } else if (phase === 'install') text = 'Installing the new version…';
+  else if (phase === 'reload') text = 'Restarting with the new version…';
+  else if (phase === 'error') text = 'The update stopped.';
+  return {
+    text,
+    detail: total > 0 ? `${done} of ${total} files` : '',
+    percent,
+    indeterminate: total === 0,
+  };
+}
+
 export async function applyAppUpdate(onStatus) {
   if (isNativeApp()) {
-    onStatus?.('Clearing old files…');
+    onStatus?.({ text: 'Clearing old files…', detail: '', percent: 0, indeterminate: true });
     await clearTomoShellCache();
-    onStatus?.('Syncing update inside Tomo…');
+    onStatus?.({ text: 'Checking the new version…', detail: '', percent: 0, indeterminate: true });
+    const timer = window.setInterval(() => {
+      TomoUpdater.getProgress()
+        .then((progress) => {
+          if (progress?.running) onStatus?.(updateProgressFromPlugin(progress));
+        })
+        .catch(() => {});
+    }, 150);
     try {
       await TomoUpdater.syncUpdate({ origin: LIVE_ORIGIN });
-      onStatus?.('Update synced. Reloading…');
+      window.clearInterval(timer);
+      onStatus?.({ text: 'Restarting with the new version…', detail: '', percent: 100, indeterminate: false });
       // syncUpdate switches the local server to the new bundle and loads it
-      // with a cache-busting query. This reload is only a fallback if that
-      // navigation did not start.
-      window.setTimeout(() => window.location.reload(), 1200);
+      // with a cache-busting query. This replace is only a fallback if that
+      // navigation did not start; it also skips any old service worker cache.
+      window.setTimeout(() => {
+        window.location.replace(`/?tomo=${Date.now()}`);
+      }, 3000);
       return { ok: true };
     } catch (err) {
+      window.clearInterval(timer);
       const message = `Could not sync the update (${err?.message || 'network error'}). Try again when online.`;
-      onStatus?.(message);
+      onStatus?.({ text: message, detail: '', percent: 0, indeterminate: true });
       return { ok: false, error: message };
     }
   }
 
-  onStatus?.('Applying update…');
+  onStatus?.({ text: 'Applying update…', detail: '', percent: 0, indeterminate: true });
   await clearTomoShellCache();
-  onStatus?.('Restarting Tomo…');
+  onStatus?.({ text: 'Restarting Tomo…', detail: '', percent: 0, indeterminate: true });
   // Let the updating screen paint before the page goes away.
   await new Promise((resolve) => setTimeout(resolve, 450));
   window.location.reload();

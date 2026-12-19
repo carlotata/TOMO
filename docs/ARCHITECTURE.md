@@ -46,7 +46,9 @@ Main state:
   or the downloaded model with `IDEAS_SYSTEM`, `buildIdeasPrompt()` and
   `parseIdeas()`.
 - `headerHidden`, `headerHeight`: scroll hide/reveal and ResizeObserver-fed
-  header height used as `topOffset` for the Menu drop-down.
+  header height used as `topOffset` for the Menu drop-down. The measuring
+  effect also depends on `onboardingOpen` and `systemOpen`, so the first Menu
+  open after onboarding closes still hangs under the header instead of at 0.
 - `chatOpen`, `chatSheet`, `systemOpen`, `offlineOpen`, `randomizerOpen`:
   overlays.
 - `activeId`, `recipeDraft`, `quickRecipeId`, `pendingDeleteId`: recipe
@@ -55,8 +57,9 @@ Main state:
   Restored from `sessionStorage` on reload.
 - `chatOpen`, `activeId`: also restored from `sessionStorage` (`tomo:chat-open`,
   `tomo:active-recipe`) so a phone reload stays on the current page or drawer.
-- `updateInfo`, `updating`, `updateStep`, `updateError`: pending app update
-  from `/version.json` and the status or error of an apply attempt.
+- `updateInfo`, `updating`, `updateProgress`, `updateError`: pending app update
+  from `/version.json` and the progress object (`text`, `detail`, `percent`,
+  `indeterminate`) or error of an apply attempt.
 - `systemClosing`: plays the Menu panel exit wipe for 180ms before unmount.
 
 On mount the app loads messages, saved recipes and settings from IndexedDB,
@@ -67,7 +70,9 @@ so it paints before JS; `src/main.jsx` removes it after React paints the route
 fallback. The React `Splash` runs with a 200 ms minimum delay; it does not
 wait for fonts. Onboarding, KitchenPanel and RecipeList are lazy chunks with
 full-size loading skeletons that match the Kitchen panel, Recipes ideas rail,
-summary panel, tabs and rows. During onboarding the workspace is not mounted
+summary panel, tabs and rows. `AppErrorBoundary` in `src/main.jsx` wraps the
+lazy routes and shows a paper recovery card with a Reload Tomo button if a
+chunk load or render fails, so the app never drops to a plain white screen. During onboarding the workspace is not mounted
 and the onboarding chunk starts loading while the splash is up, so first-run
 loads do not fetch or shift panels behind the guide. `/app`, and `/` once
 `tomo:entered-app` is set in `localStorage`, preload the workspace `App` chunk
@@ -336,17 +341,33 @@ does not touch them. Any hosted change needs the user's OK first; see
   the live origin in the native app). On the web it updates and unregisters
   the service worker and deletes only `tomo-*` caches before reload. On
   Android it runs the same cache/worker cleanup first, then calls
-  `TomoUpdater.syncUpdate({ origin: 'https://tomokitchen.vercel.app' })`;
-  the plugin switches the local base path to the new bundle and loads
-  `/?tomo=<stamp>` directly (a 1200ms reload is a fallback). The cache-busting
-  query makes any old service worker cache miss. `MainActivity` uses the same
-  `/?tomo=<stamp>` load on cold start. The update failure was not a redirect:
-  `/index.html` returns 200, the live `version.json` lists all files and its
-  build matches the deployed JS, and a local simulation of the plugin download
-  loop saved all 115 files (~1 MB) with a matching `App` build constant. The
-  stale `/` came from the cache-first service worker that old APKs registered
-  on `https://localhost`; it served the old `/index.html` from its `tomo-*`
-  cache after the OTA sync.
+  `TomoUpdater.syncUpdate({ origin: 'https://tomokitchen.vercel.app' })`.
+  While the plugin downloads on its background thread, JS polls
+  `TomoUpdater.getProgress()` every 150ms; the UpdatingScreen shows a squared
+  tomato progress bar, "N of M files" and the percentage (file-count based,
+  capped at 99% while installing), then 100% with "Restarting with the new
+  version…". The manifest fetch is indeterminate. The plugin switches the
+  local base path to the new bundle and loads `/?tomo=<stamp>` directly; the
+  JS fallback is a cache-busting `location.replace('/?tomo=<stamp>')` after
+  3s instead of a plain reload. The cache-busting query makes any old service
+  worker cache miss. `MainActivity` uses the same `/?tomo=<stamp>` load on
+  cold start. The update failure was not a redirect: `/index.html` returns
+  200, the live `version.json` lists all files and its build matches the
+  deployed JS, and a local simulation of the plugin download loop saved all
+  115 files (~1 MB) with a matching `App` build constant. The stale `/` came
+  from the cache-first service worker that old APKs registered on
+  `https://localhost`; it served the old `/index.html` from its `tomo-*`
+  cache after the OTA sync. On an emulator, a simulated legacy worker that
+  cached a broken index produced the same white screen for plain `/`, while
+  the `/?tomo=<stamp>` load bypassed it and loaded the current bundle.
+- Bundle validation: after staging, `isCompleteBundle` requires the manifest
+  build/time to match, every listed file to exist and be non-empty, every
+  `index.html` asset reference (including the inline App preload) to be in the
+  manifest, and a JS chunk to contain the manifest build string. A failure
+  rejects the sync and keeps the old bundle, which covers a download that
+  overlaps a live redeploy. `resolveActiveOtaDir` runs the same check on every
+  cold start and deletes the stored bundle on failure, falling back to the
+  bundled assets so a corrupt OTA cannot cause a persistent white screen.
 - The APK's local assets match `dist/`: `version.json` lists 115 files, every
   listed file exists, and the `__APP_BUILD__` / `__APP_BUILD_TIME__` constants
   in the `App` chunk match the bundled `version.json`.
@@ -371,12 +392,12 @@ does not touch them. Any hosted change needs the user's OK first; see
     underscore, hyphen and slash only, so public asset names must not contain
     spaces.
 - App update notice and "Check for updates" live in the Menu drop-down.
-  "Update now" (banner or Menu) calls App's `handleApplyUpdate`, which shows a
-  full-screen updating status screen while `applyAppUpdate` syncs and reloads
-  the app; the web path waits 450ms so the screen paints before reload. If the
-  sync fails, the screen closes and the banner or Menu shows a short error so
-  the cook can retry. The Menu panel wipes back up on close (`.menu-panel-out`,
-  180ms).
+  "Update now" (banner or Menu) calls App's `handleApplyUpdate`, which shows the
+  full-screen UpdatingScreen with the progress bar, file count and percentage
+  while `applyAppUpdate` syncs (the web path waits 450ms so the screen paints
+  before reload). If the sync fails, the screen closes and the banner or Menu
+  shows the error so the cook can retry. The Menu panel wipes back up on close
+  (`.menu-panel-out`, 180ms).
 - `SystemSettings.jsx` holds a draft of the editable prefs and applies them
   only through `onSave` (App's `handleSaveSettings`) when **Save changes** is
   pressed. It reads the header height as `topOffset`, so the panel opens flush

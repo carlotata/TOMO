@@ -156,8 +156,12 @@ fix the cause of any failure. Do not add a test framework unless asked.
   desktop two-pane layout (360px kitchen column + results). Header has a
   borderless hamburger icon (no box) and the desktop Ask Nib button. The
   hamburger opens `SystemSettings` as a top drop-down attached under the
-  measured header height, not a bottom sheet. The Menu drops with a clip-path
-  reveal and wipes back up on close (180ms). Header hides on scroll down and
+  measured header height, not a bottom sheet. The header measurement reruns
+  when onboarding closes and the workspace mounts, so the first Menu open
+  hangs under the header too. The Menu drops with a clip-path
+  reveal and wipes back up on close (180ms). Any render or lazy-chunk failure
+  renders the paper error card with a Reload Tomo button (`AppErrorBoundary` in
+  `src/main.jsx`) instead of a white screen. Header hides on scroll down and
   slides back on scroll up. The phone tab, open chat and open recipe drawer are
   kept in `sessionStorage` (`tomo:mobile-tab`, `tomo:chat-open`,
   `tomo:active-recipe`) so a reload stays on the same page. Kitchen, Recipes
@@ -227,10 +231,22 @@ fix the cause of any failure. Do not add a test framework unless asked.
   `/index.html` returns 200; a simulation of the plugin download loop saved all
   115 files from live `version.json` with a matching `App` build constant).
   Android then calls `TomoUpdater.syncUpdate` with the fixed origin. The plugin
-  switches the local server to the new bundle with `hostFiles` and loads
-  `/?tomo=<stamp>` with a cache-busting query, so an old worker cache cannot
-  serve the previous index; `MainActivity` uses the same query on cold start.
-  The Android
+  reports live progress (`phase`, `filesDone`, `filesTotal`, `bytes`,
+  `percent`) through `TomoUpdater.getProgress()`. The UpdatingScreen polls it
+  every 150ms and shows a tomato progress bar, "N of M files" and the
+  percentage; the manifest phase is indeterminate. Before a bundle replaces
+  the active one, `isCompleteBundle` checks the manifest build/time, that
+  every listed file exists, that every asset `index.html` points at is in the
+  manifest, and that a JS chunk contains the manifest build. A bundle that
+  fails (for example, downloaded while the live site redeployed) stays out and
+  the sync shows an error. Boot re-checks the active bundle and falls back to
+  the bundled assets if it is missing or mismatched, so a broken OTA cannot
+  leave a white screen. The plugin switches the local server to the new bundle
+  with `hostFiles` and loads `/?tomo=<stamp>` with a cache-busting query, so an
+  old worker cache cannot serve the previous index; `MainActivity` uses the
+  same query on cold start. The JS fallback after sync is a cache-busting
+  `location.replace('/?tomo=<stamp>')` after 3s, never a plain reload that an
+  old worker could answer with a stale index. The Android
   plugin follows same-origin redirects up to 3 hops and refuses any redirect
   to another host. A failed sync shows an error in the update banner or Menu
   instead of failing silently.

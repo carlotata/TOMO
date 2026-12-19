@@ -269,7 +269,7 @@ export default function App() {
   const [deletingRecipe, setDeletingRecipe] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
   const [updating, setUpdating] = useState(false);
-  const [updateStep, setUpdateStep] = useState('');
+  const [updateProgress, setUpdateProgress] = useState(null);
   const [updateError, setUpdateError] = useState('');
   const [onboardingModelStep, setOnboardingModelStep] = useState(false);
   const [activeId, setActiveId] = useState(() => {
@@ -295,6 +295,9 @@ export default function App() {
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [headerHidden, setHeaderHidden] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(0);
+
+  const onboardingOpen =
+    hydrated && (prefs.onboardingVersion !== ONBOARDING_VERSION || !prefs.onboarded);
 
   const online = useOnlineStatus();
   // Check WebGPU only in Offline mode or once the onboarding model step opens.
@@ -446,7 +449,8 @@ export default function App() {
     resumeCookTimer();
   }, []);
 
-  // Measure the header so the drop-down menu can hang right under it.
+  // Measure the header so the drop-down menu can hang right under it. The
+  // workspace mounts only after onboarding closes, so measure again then.
   useEffect(() => {
     const node = headerRef.current;
     if (!node) return undefined;
@@ -460,7 +464,7 @@ export default function App() {
       observer?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [hydrated, booting]);
+  }, [hydrated, booting, onboardingOpen, systemOpen]);
 
   // Check for app updates on load and when the connection returns.
   useEffect(() => {
@@ -538,8 +542,6 @@ export default function App() {
     INGREDIENT_MAP[id]?.name ||
     id;
 
-  const onboardingOpen =
-    hydrated && (prefs.onboardingVersion !== ONBOARDING_VERSION || !prefs.onboarded);
   useEffect(() => {
     if (!onboardingOpen) setOnboardingModelStep(false);
   }, [onboardingOpen]);
@@ -1132,11 +1134,30 @@ export default function App() {
     if (updating) return { ok: false };
     setUpdateError('');
     setUpdating(true);
-    setUpdateStep('');
-    const result = await applyAppUpdate((text) => setUpdateStep(text));
+    setUpdateProgress({
+      text: 'Preparing update…',
+      detail: '',
+      percent: 0,
+      indeterminate: true,
+    });
+    const result = await applyAppUpdate((status) => {
+      if (typeof status === 'string') {
+        setUpdateProgress({
+          text: status,
+          detail: '',
+          percent: 0,
+          indeterminate: true,
+        });
+      } else if (status) {
+        setUpdateProgress(status);
+      }
+    });
     if (!result?.ok) {
       setUpdating(false);
-      setUpdateError('The update could not finish. Check your connection and try again.');
+      setUpdateError(
+        result?.error ||
+          'The update could not finish. Check your connection and try again.'
+      );
     }
     return result;
   };
@@ -1361,7 +1382,7 @@ export default function App() {
             onModelStep={requestModelStep}
           />
         </Suspense>
-        {updating && <UpdatingScreen status={updateStep} />}
+        {updating && <UpdatingScreen progress={updateProgress} />}
       </>
     );
   }
@@ -1387,7 +1408,7 @@ export default function App() {
             role="status"
           >
             <div className="mx-auto flex max-w-md flex-col gap-2 rounded-xl bg-ink px-4 py-3 text-cream shadow-drawer sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                      <p
+              <p
                 className={`text-sm font-semibold ${updateError ? 'text-cream-soft' : ''}`}
                 role={updateError ? 'alert' : undefined}
               >
@@ -1751,12 +1772,18 @@ export default function App() {
       )}
       </Suspense>
 
-      {updating && <UpdatingScreen status={updateStep} />}
+      {updating && <UpdatingScreen progress={updateProgress} />}
     </div>
   );
 }
 
-function UpdatingScreen({ status }) {
+function UpdatingScreen({ progress }) {
+  const indeterminate = progress ? progress.indeterminate !== false : true;
+  const pct = progress && Number.isFinite(progress.percent)
+    ? Math.round(Math.max(0, Math.min(100, progress.percent)))
+    : 0;
+  const text = progress?.text || 'Preparing update…';
+  const detail = progress?.detail || '';
   return (
     <div
       className="fixed inset-0 z-[120] grid place-items-center bg-paper px-6"
@@ -1764,15 +1791,35 @@ function UpdatingScreen({ status }) {
       aria-live="assertive"
       aria-label="Updating Tomo"
     >
-      <div className="flex max-w-sm flex-col items-center text-center">
+      <div className="flex w-full max-w-xs flex-col items-center text-center">
         <Nib size={80} mood="think" />
         <p className="mt-4 font-display text-title font-extrabold uppercase tracking-[0.02em] text-ink">
           Updating Tomo
         </p>
-        <p className="mt-2 flex items-center gap-2 text-body text-ink-soft">
-          <span className="ui-spinner text-tomato" aria-hidden="true" />
-          {status || 'Clearing old files and restarting the app…'}
-        </p>
+        <div className="mt-5 w-full">
+          <div
+            className="h-2 overflow-hidden rounded-xs bg-line"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={indeterminate ? undefined : pct}
+            aria-label="Update progress"
+          >
+            <div
+              className={`h-full rounded-xs bg-tomato ${
+                indeterminate
+                  ? 'w-full animate-progress-stripe'
+                  : 'transition-[width] duration-300'
+              }`}
+              style={indeterminate ? undefined : { width: `${pct}%` }}
+            />
+          </div>
+          <div className="mt-1.5 flex min-h-5 items-center justify-between gap-3 text-sm font-semibold text-ink-soft tabular">
+            <span className="min-w-0 truncate">{detail}</span>
+            {!indeterminate && <span className="flex-none">{pct}%</span>}
+          </div>
+        </div>
+        <p className="mt-2 text-body text-ink-soft text-pretty">{text}</p>
         <p className="mt-1 text-sm text-ink-mute text-pretty">
           Keep this tab open. Tomo starts back up by itself in a few seconds.
         </p>

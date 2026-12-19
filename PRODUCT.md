@@ -111,8 +111,12 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   changes**. On phones the header hides while scrolling down and slides back
   when scrolling up. The Menu drops with a clip-path reveal and wipes back up
   on close. The phone tab, open chat and open recipe survive a page reload via
-  session storage. "Update now" shows an updating screen while the app
-  restarts, and shows a short error if the update cannot finish.
+  session storage. "Update now" shows an updating screen with a tomato progress
+  bar, file count and percentage while the Android bundle downloads, then
+  restarts; a failed or incomplete update shows a short error instead of
+  replacing the working app. Boot validates the stored bundle and falls back
+  to the bundled app if it is incomplete, and a render or chunk failure shows a
+  paper recovery card with Reload Tomo instead of a white screen.
 - **Onboarding:** a four-step one-time guide, versioned so returning cooks
   see the new flow once. Step 1: optional name and tappable ingredient
   pictures that seed the kitchen. Step 2: country select. Step 3: kitchen

@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense } from 'react';
+import { Component, lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import Nib from './lib/Nib.jsx';
 import Splash from './lib/Splash.jsx';
@@ -49,21 +49,73 @@ const isLanding =
   path === '/landing' || (path === '/' && !native && !hasEnteredApp());
 const isTerms = path === '/terms';
 
+// A failed chunk load or render must never leave a plain white screen. Show
+// a recovery card on the paper ground with a reload button instead.
+class AppErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error) {
+    try {
+      document.getElementById('boot-splash')?.remove();
+      console.error('Tomo could not start', error);
+    } catch {
+      // Nothing else to clear.
+    }
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div
+        className="fixed inset-0 z-[130] grid place-items-center bg-paper px-6 text-center"
+        role="alert"
+      >
+        <div className="flex max-w-sm flex-col items-center">
+          <Nib size={80} mood="think" />
+          <p className="mt-4 font-display text-title font-extrabold uppercase tracking-[0.02em] text-ink">
+            Tomo could not start
+          </p>
+          <p className="mt-2 text-body text-ink-soft text-pretty">
+            Your kitchen is saved on this device. Reload Tomo to try again. If
+            it keeps happening, update or reinstall the Android app.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="ui-btn-primary mt-4"
+          >
+            Reload Tomo
+          </button>
+        </div>
+      </div>
+    );
+  }
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    {isLanding ? (
-      <Suspense fallback={<PageSkeleton />}>
-        <Landing />
-      </Suspense>
-    ) : isTerms ? (
-      <Suspense fallback={<PageSkeleton />}>
-        <Terms />
-      </Suspense>
-    ) : (
-      <Suspense fallback={<Splash />}>
-        <App />
-      </Suspense>
-    )}
+    <AppErrorBoundary>
+      {isLanding ? (
+        <Suspense fallback={<PageSkeleton />}>
+          <Landing />
+        </Suspense>
+      ) : isTerms ? (
+        <Suspense fallback={<PageSkeleton />}>
+          <Terms />
+        </Suspense>
+      ) : (
+        <Suspense fallback={<Splash />}>
+          <App />
+        </Suspense>
+      )}
+    </AppErrorBoundary>
   </StrictMode>
 );
 
