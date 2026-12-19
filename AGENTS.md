@@ -269,10 +269,12 @@ fix the cause of any failure. Do not add a test framework unless asked.
   in `android/`. Copy `android/app/build/outputs/apk/debug/app-debug.apk` to
   `public/tomo.apk` (gitignored). The `tomo-drop-local-apk` Vite plugin
   deletes `dist/tomo.apk` after every build, so the next APK and the web deploy
-  do not carry a copy of the APK. The landing page links to the GitHub Releases
-  APK at the direct tag URL `https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk`
-  with a release-page fallback link; `/tomo.apk` on Vercel redirects to the
-  `latest` release URL. Keep the manifest (`allowBackup="false"`, `adjustResize`), light theme
+  do not carry a copy of the APK. One canonical APK URL is used everywhere
+  (landing page, Menu, `version.json` and the `/tomo.apk` redirect):
+  `https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk`. Do not use
+  the `latest` path; a newer release without the APK would break it. The
+  landing page keeps the release page as a fallback link. Upload each new APK
+  to the `apk` release tag. Keep the manifest (`allowBackup="false"`, `adjustResize`), light theme
   (`styles.xml`) and `TomoUpdaterPlugin` hardening (fixed origin, URL prefix,
   same-origin redirects only, size and file caps, safe paths, single sync).
 

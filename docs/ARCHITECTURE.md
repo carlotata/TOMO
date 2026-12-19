@@ -426,8 +426,10 @@ does not touch them. Any hosted change needs the user's OK first; see
 - `Terms.jsx`: adaptive back button. `?from=landing` or a landing referrer
   gives "Back to landing" and "Open Tomo"; otherwise "Back to the app" and
   "About Tomo". Settings links to `/terms?from=app`.
-- Menu includes a "Try Tomo for Android" download button
-  (`https://github.com/carlotata/TOMO/releases/latest/download/tomo.apk`).
+- Menu includes a "Try Tomo for Android" download button. It uses the
+  canonical APK URL
+  (`https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk`), the
+  same one as the landing page, `version.json` and the `/tomo.apk` redirect.
 
 ## 10. Build and deploy notes
 
@@ -437,7 +439,7 @@ does not touch them. Any hosted change needs the user's OK first; see
 - `vercel.json` adds security headers: `X-Content-Type-Options`,
   `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, HSTS and a
   narrow CSP (`frame-ancestors 'none'; base-uri 'self'; object-src 'none'`).
-  It also redirects `/tomo.apk` to the GitHub Releases APK and sets CORS for
+  It also redirects `/tomo.apk` to the `apk` release tag asset and sets CORS for
   `/version.json`, `/assets/*` and `/index.html` for the Android OTA sync.
 - Icons: regenerate with `node scripts/make-icons.mjs`; keep
   `public/nib-provenance.txt` with the generated mascot portrait.

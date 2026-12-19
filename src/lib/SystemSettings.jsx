@@ -16,8 +16,11 @@ import {
   IconTrash,
 } from './icons.jsx';
 
+// The "apk" release tag is the one place the install file lives. Do not use
+// the "latest" path: it points at whichever release is newest and adds a
+// redirect that some download managers drop.
 const APK_URL =
-  'https://github.com/carlotata/TOMO/releases/latest/download/tomo.apk';
+  'https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk';
 
 const DRAFT_KEYS = [
   'profileName',
