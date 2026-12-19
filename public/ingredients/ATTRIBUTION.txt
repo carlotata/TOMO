@@ -1,3 +1,3 @@
 Food icons in this folder come from Twemoji (https://github.com/twitter/twemoji),
 licensed CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
-Simple bottle, jar, bag and cup pictograms were drawn for Tomo.
+Simple bottle, jar, bag, cup and vegetable pictograms were drawn for Tomo.

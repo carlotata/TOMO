@@ -18,10 +18,23 @@ export const INGREDIENTS = [
   { id: 'carrot', name: 'Carrot', group: 'vegetables', emoji: '🥕' },
   { id: 'mushroom', name: 'Mushroom', group: 'vegetables', emoji: '🍄' },
   { id: 'cucumber', name: 'Cucumber', group: 'vegetables', emoji: '🥒' },
+  { id: 'corn', name: 'Corn', group: 'vegetables', emoji: '🌽' },
+  { id: 'peas', name: 'Peas', group: 'vegetables', emoji: '🫛' },
+  { id: 'cabbage', name: 'Cabbage', group: 'vegetables', emoji: '🥬' },
+  { id: 'green beans', name: 'Green beans', group: 'vegetables', emoji: '🫛' },
+  { id: 'zucchini', name: 'Zucchini', group: 'vegetables', emoji: '🥒' },
+  { id: 'celery', name: 'Celery', group: 'vegetables', emoji: '🌿' },
+  { id: 'lettuce', name: 'Lettuce', group: 'vegetables', emoji: '🥬' },
+  { id: 'ginger', name: 'Ginger', group: 'vegetables', emoji: '🫚' },
 
   // Fruit
   { id: 'lemon', name: 'Lemon', group: 'fruit', emoji: '🍋' },
   { id: 'banana', name: 'Banana', group: 'fruit', emoji: '🍌' },
+  { id: 'apple', name: 'Apple', group: 'fruit', emoji: '🍎' },
+  { id: 'orange', name: 'Orange', group: 'fruit', emoji: '🍊' },
+  { id: 'mango', name: 'Mango', group: 'fruit', emoji: '🥭' },
+  { id: 'strawberry', name: 'Strawberry', group: 'fruit', emoji: '🍓' },
+  { id: 'lime', name: 'Lime', group: 'fruit', emoji: '🍋' },
 
   // Eggs & dairy
   { id: 'egg', name: 'Egg', group: 'dairy', emoji: '🥚' },
@@ -33,11 +46,18 @@ export const INGREDIENTS = [
 
   // Meat & fish
   { id: 'chicken', name: 'Chicken', group: 'meat', emoji: '🍗' },
+  { id: 'beef', name: 'Beef', group: 'meat', emoji: '🥩' },
+  { id: 'pork', name: 'Pork', group: 'meat', emoji: '🥩' },
+  { id: 'bacon', name: 'Bacon', group: 'meat', emoji: '🥓' },
+  { id: 'sausage', name: 'Sausage', group: 'meat', emoji: '🌭' },
+  { id: 'shrimp', name: 'Shrimp', group: 'meat', emoji: '🦐' },
   { id: 'tuna', name: 'Tuna', group: 'meat', emoji: '🐟' },
+  { id: 'salmon', name: 'Salmon', group: 'meat', emoji: '🐟' },
 
   // Grains & bread
   { id: 'rice', name: 'Rice', group: 'grains', emoji: '🍚' },
   { id: 'pasta', name: 'Pasta', group: 'grains', emoji: '🍝' },
+  { id: 'noodles', name: 'Noodles', group: 'grains', emoji: '🍜' },
   { id: 'bread', name: 'Bread', group: 'grains', emoji: '🍞' },
   { id: 'oats', name: 'Oats', group: 'grains', emoji: '🌾' },
   { id: 'tortilla', name: 'Tortilla', group: 'grains', emoji: '🌮' },
@@ -50,6 +70,8 @@ export const INGREDIENTS = [
   { id: 'peanut butter', name: 'Peanut butter', group: 'pantry', emoji: '🥜' },
   { id: 'honey', name: 'Honey', group: 'pantry', emoji: '🍯' },
   { id: 'stock', name: 'Stock', group: 'pantry', emoji: '🍲' },
+  { id: 'tofu', name: 'Tofu', group: 'pantry', emoji: '🧊' },
+  { id: 'tomato paste', name: 'Tomato paste', group: 'pantry', emoji: '🥫' },
 
   // Herbs & spices
   { id: 'parsley', name: 'Parsley', group: 'spices', emoji: '🌿' },
@@ -59,6 +81,8 @@ export const INGREDIENTS = [
   { id: 'curry powder', name: 'Curry powder', group: 'spices', emoji: '🌶️' },
   { id: 'oregano', name: 'Oregano', group: 'spices', emoji: '🌿' },
   { id: 'black pepper', name: 'Black pepper', group: 'spices', emoji: '🧂' },
+  { id: 'cinnamon', name: 'Cinnamon', group: 'spices', emoji: '🪵' },
+  { id: 'turmeric', name: 'Turmeric', group: 'spices', emoji: '🟡' },
 
   // Sauces & oils
   { id: 'soy sauce', name: 'Soy sauce', group: 'sauces', emoji: '🥫' },
@@ -67,6 +91,8 @@ export const INGREDIENTS = [
   { id: 'cooking oil', name: 'Cooking oil', group: 'sauces', emoji: '🥫' },
   { id: 'vinegar', name: 'Vinegar', group: 'sauces', emoji: '🥫' },
   { id: 'mustard', name: 'Mustard', group: 'sauces', emoji: '🥫' },
+  { id: 'mayonnaise', name: 'Mayonnaise', group: 'sauces', emoji: '🥫' },
+  { id: 'ketchup', name: 'Ketchup', group: 'sauces', emoji: '🥫' },
 
   // Everyday basics
   { id: 'salt', name: 'Salt', group: 'basics', emoji: '🧂' },
@@ -92,11 +118,15 @@ export const INGREDIENT_MAP = Object.fromEntries(
   INGREDIENTS.map((item) => [item.id, item])
 );
 
-// Locally stored picture for an ingredient. All pictures live in one SVG
-// sprite so the kitchen image style needs a single request.
-export function ingredientImage(id) {
-  return `/ingredients/sprite.svg#${String(id || '')
+export function ingredientSlug(id) {
+  return String(id || '')
     .trim()
     .toLowerCase()
-    .replace(/\s+/g, '-')}`;
+    .replace(/\s+/g, '-');
+}
+
+// Locally stored picture for an ingredient. Each ingredient is its own SVG
+// file so it works in <img> tags, in the offline cache and on every route.
+export function ingredientImage(id) {
+  return `/ingredients/${ingredientSlug(id)}.svg`;
 }

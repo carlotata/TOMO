@@ -303,7 +303,7 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
                         onClick={() => togglePick(id)}
                         className={`relative flex min-h-[92px] flex-col items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 text-center transition-colors active:scale-[0.98] ${
                           active
-                            ? 'border-basil bg-basil-tint hover:bg-basil-tint-hover'
+                            ? 'border-basil bg-basil-tint shadow-[inset_0_0_0_1px_var(--color-basil)] hover:bg-basil-tint-hover'
                             : 'border-line-strong bg-paper hover:border-ink'
                         }`}
                       >
@@ -315,14 +315,6 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
                             draggable="false"
                             className="size-12 flex-none select-none object-contain"
                           />
-                          {active && (
-                            <span
-                              className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full border-2 border-paper bg-basil text-paper"
-                              aria-hidden="true"
-                            >
-                              <IconCheck width={10} height={10} />
-                            </span>
-                          )}
                         </span>
                         <span
                           className={`text-[12px] font-semibold leading-tight ${

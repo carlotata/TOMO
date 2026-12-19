@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -78,7 +78,12 @@ function tomoServiceWorker() {
         .filter(([file]) => /\.(js|css|woff2?|ttf|html)$/.test(file))
         .map(([file]) => '/' + file)
         .sort();
-      const ingredientAssets = ['/ingredients/sprite.svg'];
+      // Every ingredient picture is a small standalone SVG, so the kitchen
+      // image style and the landing demo work offline right after install.
+      const ingredientAssets = readdirSync(resolve('public/ingredients'))
+        .filter((name) => name.endsWith('.svg'))
+        .map((name) => `/ingredients/${name}`)
+        .sort();
       const shellFiles = collectShellFiles(bundle);
       const precacheBuilt = [
         ...builtEntries

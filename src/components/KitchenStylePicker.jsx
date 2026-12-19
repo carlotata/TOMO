@@ -24,7 +24,7 @@ export default function KitchenStylePicker({ value, onChange, label = 'Kitchen s
             <IconChevron width={12} height={12} className="text-ink-mute" />
           </div>
           <div className="flex flex-wrap gap-1">
-            <span className="rounded-sm border border-basil bg-basil px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-paper">
+            <span className="rounded-sm border border-basil bg-basil-tint px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-ink shadow-[inset_0_0_0_1px_var(--color-basil)]">
               Onion
             </span>
             <span className="rounded-sm border border-line-strong bg-paper px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-ink-soft">
