@@ -135,9 +135,10 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   "Back to the app" when coming from the app).
 - No account, no sign-in, no server sync and no cloud backup. The app does not
   use Supabase. Kitchen, recipes, settings and chat stay on the device.
-- PWA and Android: installable manifest and a cache-first service worker.
-  Precache includes the app shell (entry JS/CSS, fonts, icons and the
-  every ingredient picture). Lazy route and panel chunks are cached on first use,
+- PWA and Android: installable manifest. The web / installed PWA uses a
+  cache-first service worker; the APK does not use the service worker and
+  clears any old `tomo-*` cache on boot and update. Precache includes the app
+  shell (entry JS/CSS, fonts, icons and every ingredient picture). Lazy route and panel chunks are cached on first use,
   and the WebLLM chunk and model weights are not precached and never deleted
   by an app update. The app checks `/version.json` for updates and, in
   the Android app, syncs the new web bundle through the updater plugin.

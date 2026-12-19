@@ -209,17 +209,26 @@ fix the cause of any failure. Do not add a test framework unless asked.
   route and panel chunks (Landing, Terms, Onboarding, KitchenPanel, RecipeList,
   overlays) and WebLLM are not precached; the fetch handler caches lazy chunks
   on first use. The worker deletes only old `tomo-*` caches; `webllm/*` stays.
-  `src/main.jsx` registers it only in production. Do not manually create
-  `public/sw.js`.
+  `src/main.jsx` registers it only in production on the web (`!native`). Do not
+  manually create `public/sw.js`. The APK does not use the service worker.
+  Native boot unregisters any old worker and deletes `tomo-*` caches (keeping
+  `webllm/*`). In `sw.template.js`, a worker running on `localhost` (the
+  Capacitor origin) clears its `tomo-*` caches and unregisters itself on
+  activate and does not intercept fetch. This stops a cached `/` from an old
+  APK from hiding an OTA update.
 - Icon asset names use hyphens, not spaces (`sweet-potato.svg`), because the
   Android OTA updater's safe path regex rejects spaces.
 - Updates (`src/lib/updater.js`): compare `__APP_BUILD__` with `/version.json`
   (live origin in the APK). Web updates the service worker and removes
-  `tomo-*` caches before reload. Android calls `TomoUpdater.syncUpdate` with
-  the fixed origin, then reloads. The Android plugin follows same-origin
-  redirects (up to 3 hops, e.g. `/index.html` to `/`) and still refuses any
-  redirect to another host. A failed sync shows an error in the update banner
-  or Menu instead of failing silently.
+  `tomo-*` caches before reload. Android first clears any `tomo-*` cache and
+  unregisters old service workers. That worker was the real update bug: old
+  APKs registered the cache-first worker on `https://localhost`, and it served
+  the previous `/index.html` after the OTA sync (a redirect was not the cause;
+  `/index.html` returns 200). Android then calls `TomoUpdater.syncUpdate` with
+  the fixed origin and reloads. The Android
+  plugin follows same-origin redirects up to 3 hops and refuses any redirect
+  to another host. A failed sync shows an error in the update banner or Menu
+  instead of failing silently.
 - Terms (`src/Terms.jsx`): the back button is adaptive. `/terms?from=landing`
   or a landing referrer shows "Back to landing" and "Open Tomo"; coming from
   the app shows "Back to the app" and "About Tomo".
@@ -241,7 +250,7 @@ fix the cause of any failure. Do not add a test framework unless asked.
   with a release-page fallback link; `/tomo.apk` on Vercel redirects to the
   `latest` release URL. Keep the manifest (`allowBackup="false"`, `adjustResize`), light theme
   (`styles.xml`) and `TomoUpdaterPlugin` hardening (fixed origin, URL prefix,
-  no redirects, size and file caps, safe paths, single sync).
+  same-origin redirects only, size and file caps, safe paths, single sync).
 
 ## Data and integrations
 

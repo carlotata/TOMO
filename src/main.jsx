@@ -118,8 +118,40 @@ function PageSkeleton() {
   );
 }
 
-// Offline app shell: the service worker only runs in the production build.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// Offline app shell: the service worker runs only on the web in the
+// production build. Inside the APK the bundle is already local, and an old
+// cache-first service worker could serve the previous index.html after an
+// OTA update. Clear any worker and `tomo-*` cache left by older APKs.
+if (native) {
+  try {
+    navigator.serviceWorker
+      ?.getRegistrations?.()
+      .then((regs) => {
+        regs.forEach((reg) => reg.unregister().catch(() => {}));
+      })
+      .catch(() => {});
+  } catch {
+    // Service workers are unavailable. Nothing to clear.
+  }
+  try {
+    if (typeof caches !== 'undefined') {
+      caches
+        .keys()
+        .then((names) =>
+          Promise.all(
+            names
+              .filter((name) => name.startsWith('tomo-'))
+              .map((name) => caches.delete(name))
+          )
+        )
+        .catch(() => {});
+    }
+  } catch {
+    // Cache storage is unavailable. Nothing to clear.
+  }
+}
+
+if ('serviceWorker' in navigator && import.meta.env.PROD && !native) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
       // The app still works online if registration is blocked.

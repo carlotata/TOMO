@@ -47,31 +47,24 @@ export async function checkForUpdate() {
   }
 }
 
-export async function applyAppUpdate(onStatus) {
-  if (isNativeApp()) {
-    onStatus?.('Syncing update inside Tomo…');
-    try {
-      await TomoUpdater.syncUpdate({ origin: LIVE_ORIGIN });
-      onStatus?.('Update synced. Reloading…');
-      window.setTimeout(() => window.location.reload(), 400);
-      return { ok: true };
-    } catch (err) {
-      const message = `Could not sync the update (${err?.message || 'network error'}). Try again when online.`;
-      onStatus?.(message);
-      return { ok: false, error: message };
-    }
-  }
-
-  onStatus?.('Applying update…');
+// Remove Tomo's cache-first service worker and its caches before an update.
+// Older Android builds registered the service worker and kept the old `/`
+// index in a `tomo-*` cache, so the OTA reload kept showing the old bundle.
+// The downloaded Tomo Model lives in `webllm/*` caches and stays.
+async function clearTomoShellCache() {
   try {
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
-      for (const reg of regs) {
-        await reg.update().catch(() => {});
-        if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-      }
+      await Promise.all(
+        regs.map((reg) =>
+          reg.update().catch(() => {}).then(() => reg.unregister().catch(() => {}))
+        )
+      );
     }
-    // Remove only Tomo's own caches. The downloaded Tomo Model stays cached.
+  } catch {
+    // Continue to the reload even if the worker cannot be removed.
+  }
+  try {
     if (typeof caches !== 'undefined') {
       const names = await caches.keys();
       await Promise.all(
@@ -81,8 +74,31 @@ export async function applyAppUpdate(onStatus) {
       );
     }
   } catch {
-    // Continue to reload even if cache cleanup fails.
+    // Continue to the reload even if cache cleanup fails.
   }
+}
+
+export async function applyAppUpdate(onStatus) {
+  if (isNativeApp()) {
+    onStatus?.('Clearing old files…');
+    await clearTomoShellCache();
+    onStatus?.('Syncing update inside Tomo…');
+    try {
+      await TomoUpdater.syncUpdate({ origin: LIVE_ORIGIN });
+      onStatus?.('Update synced. Reloading…');
+      // syncUpdate switches the local server to the new bundle and loads it.
+      // This reload is only a fallback if that navigation did not start.
+      window.setTimeout(() => window.location.reload(), 900);
+      return { ok: true };
+    } catch (err) {
+      const message = `Could not sync the update (${err?.message || 'network error'}). Try again when online.`;
+      onStatus?.(message);
+      return { ok: false, error: message };
+    }
+  }
+
+  onStatus?.('Applying update…');
+  await clearTomoShellCache();
   onStatus?.('Restarting Tomo…');
   // Let the updating screen paint before the page goes away.
   await new Promise((resolve) => setTimeout(resolve, 450));

@@ -90,8 +90,8 @@ public class TomoUpdaterPlugin extends Plugin {
     }
 
     // Downloads a fixed-origin URL with a hard byte limit. Same-origin
-    // redirects are followed up to 3 hops (the host redirects /index.html to
-    // /), but any redirect to another host is refused.
+    // redirects are followed up to 3 hops, but any redirect to another host
+    // is refused.
     private static byte[] downloadBytes(String urlStr, int maxBytes) throws Exception {
         String current = urlStr;
         for (int hop = 0; hop <= 3; hop++) {

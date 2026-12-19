@@ -7,6 +7,12 @@
 // downloaded Tomo Model lives in webllm/* caches and is never deleted by a
 // Tomo app update.
 
+// Inside the Android APK the page is served from https://localhost. The APK
+// does not use the service worker, so any worker from an older APK clears its
+// `tomo-*` caches and unregisters itself. This stops an old cached `/`
+// index.html from hiding an OTA update. WebLLM model files (`webllm/*`) stay.
+const IS_NATIVE_SHELL = self.location.hostname === 'localhost';
+
 const CACHE = __CACHE_VERSION__;
 const PRECACHE = [
   '/',
@@ -24,6 +30,10 @@ const PRECACHE = [
 ];
 
 self.addEventListener('install', (event) => {
+  if (IS_NATIVE_SHELL) {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   event.waitUntil(
     caches
       .open(CACHE)
@@ -52,6 +62,22 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  if (IS_NATIVE_SHELL) {
+    event.waitUntil(
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((key) => key.startsWith('tomo-'))
+              .map((key) => caches.delete(key))
+          )
+        )
+        .then(() => self.registration.unregister())
+        .then(() => self.clients.claim())
+    );
+    return;
+  }
   event.waitUntil(
     caches
       .keys()
@@ -73,6 +99,8 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  // In the APK let every request go straight to Capacitor's local server.
+  if (IS_NATIVE_SHELL) return;
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);

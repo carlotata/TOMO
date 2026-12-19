@@ -319,8 +319,13 @@ does not touch them. Any hosted change needs the user's OK first; see
   still lists every built asset for updates.
 - On activate, the worker deletes only older `tomo-*` caches, so downloaded
   `webllm/*` model files stay.
-- The worker is registered only in production (`main.jsx`). `/version.json`
-  and `/api/*` always go to the network.
+- The worker is registered only in production on the web / installed PWA
+  (`main.jsx`, `!native`). `/version.json` and `/api/*` always go to the
+  network. The Android APK does not use the service worker: native boot
+  unregisters old workers and deletes `tomo-*` caches (keeping `webllm/*`),
+  and a worker that runs on `localhost` (the Capacitor origin) clears its
+  `tomo-*` caches, unregisters itself and does not intercept fetch. This stops
+  a cached `/` from an older APK from hiding an OTA update.
 - `src/lib/OfflineCheck.jsx` tests installed-app mode (including
   `isNativeApp()`), saved files, Tomo Model availability and connection status,
   and gives Android/iPhone install steps. It opens from Settings.
@@ -328,10 +333,19 @@ does not touch them. Any hosted change needs the user's OK first; see
 ## 8. Updates and Android
 
 - `src/lib/updater.js` compares the running build with `/version.json` (or
-  the live origin in the native app). On the web it updates the service worker
-  and deletes only `tomo-*` caches before reload. On Android it calls
-  `TomoUpdater.syncUpdate({ origin: 'https://tomokitchen.vercel.app' })` and
-  reloads the WebView.
+  the live origin in the native app). On the web it updates and unregisters
+  the service worker and deletes only `tomo-*` caches before reload. On
+  Android it runs the same cache/worker cleanup first, then calls
+  `TomoUpdater.syncUpdate({ origin: 'https://tomokitchen.vercel.app' })`;
+  the plugin switches the local base path to the new bundle and the WebView
+  loads it (a 900ms reload is a fallback). The update failure was not a
+  redirect: `/index.html` returns 200, the live `version.json` lists all files
+  and its build matches the deployed JS. The stale `/` came from the
+  cache-first service worker that old APKs registered on `https://localhost`;
+  it served the old `/index.html` from its `tomo-*` cache after the OTA sync.
+- The APK's local assets match `dist/`: `version.json` lists 115 files, every
+  listed file exists, and the `__APP_BUILD__` / `__APP_BUILD_TIME__` constants
+  in the `App` chunk match the bundled `version.json`.
 - `android/` is the Capacitor project (`capacitor.config.json`, app id
   `app.tomo.kitchen`).
   - `AndroidManifest.xml`: `allowBackup="false"`,
@@ -345,13 +359,13 @@ does not touch them. Any hosted change needs the user's OK first; see
     `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`; the plugin is registered
     in `MainActivity`.
   - `TomoUpdaterPlugin.java`: fixed origin; caller origin ignored; every URL
-    must start with the origin; same-origin redirects are followed up to 3 hops
-    (Vercel redirects `/index.html` to `/`) and any other host is refused; caps
-    of 512 KB for the manifest, 12 MB per file and 80 MB total, at most 400
-    files; safe path regex plus canonical-path check against `dist`; one sync
-    at a time with an `AtomicBoolean`. The safe path regex allows letters,
-    numbers, dot, underscore, hyphen and slash only, so public asset names must
-    not contain spaces.
+    must start with the origin; same-origin redirects are followed up to 3
+    hops and any other host is refused; caps of 512 KB for the manifest, 12 MB
+    per file and 80 MB total, at most 400 files; safe path regex plus
+    canonical-path check against `dist`; one sync at a time with an
+    `AtomicBoolean`. The safe path regex allows letters, numbers, dot,
+    underscore, hyphen and slash only, so public asset names must not contain
+    spaces.
 - App update notice and "Check for updates" live in the Menu drop-down.
   "Update now" (banner or Menu) calls App's `handleApplyUpdate`, which shows a
   full-screen updating status screen while `applyAppUpdate` syncs and reloads
