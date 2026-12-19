@@ -1,7 +1,7 @@
 // Downloads the Twemoji SVGs used by the Kitchen image style into
 // public/ingredients/ and writes simple flat SVG pictograms for items with no
-// matching emoji. Run once after changing ingredient ids, then run
-// make-ingredient-sprite.mjs to rebuild sprite.svg.
+// matching emoji. Run once after changing ingredient ids. Each ingredient is
+// a standalone SVG in public/ingredients/, so there is no sprite to rebuild.
 //
 // Twemoji graphics are licensed CC-BY 4.0 (https://github.com/twitter/twemoji).
 // See public/ingredients/ATTRIBUTION.txt.

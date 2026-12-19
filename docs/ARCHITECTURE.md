@@ -134,7 +134,7 @@ back through a pushState guard. Menu has "Replay setup guide", which sets
 
 ## 4. Saved recipes and matching
 
-- `src/lib/match.js` logic is inlined in `App.jsx` for the saved recipe list:
+- The pantry scoring logic lives in `App.jsx` for the saved recipe list:
   each recipe gets `missing`, `haveCount`, `total`. With anything ticked, sort
   by fewest missing, then highest `haveCount`, then original order; with
   nothing ticked keep the original order.

@@ -125,7 +125,6 @@ loads the page, so never put a secret key or database password in one.
 | `src/components/` | Kitchen panel, randomizer, saved recipe list with Today's ideas, recipe drawer with timer, recipe editor, confirm dialog, QuickActions long-press sheet, SelectMenu, KitchenStylePicker. |
 | `src/lib/ChatPanel.jsx`, `ChatSettings.jsx`, `SystemSettings.jsx` | Ask Nib chat, mode and model settings, top drop-down Menu with draft Save. |
 | `src/lib/ai.js`, `src/lib/learn.js` | Prompt building, answer split and saved recipe parsing. |
-| `src/lib/match.js` | Pantry scoring helpers. |
 | `src/lib/ingredients.js`, `src/lib/countries.js` | Kitchen data and country list. |
 | `src/lib/gemini.js`, `api/chat.js` | Online path and server proxy. |
 | `src/lib/localModel.js` | Optional on-device WebLLM Tomo Model (Lite / Full tiers, download and cancel). |
