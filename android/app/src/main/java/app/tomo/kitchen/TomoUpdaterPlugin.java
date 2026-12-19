@@ -253,8 +253,22 @@ public class TomoUpdaterPlugin extends Plugin {
 
                 if (getActivity() != null && getBridge() != null) {
                     getActivity().runOnUiThread(() -> {
-                        getBridge().setServerBasePath(active.getAbsolutePath());
+                        com.getcapacitor.Bridge bridge = getBridge();
+                        // Switch the local server without its automatic plain `/`
+                        // load, then load with a cache-busting query so an old
+                        // service worker cache cannot serve the previous index.html.
+                        bridge.getLocalServer().hostFiles(active.getAbsolutePath());
                         call.resolve(ret);
+                        String base = bridge.getLocalUrl();
+                        String url = base == null || base.isEmpty()
+                            ? null
+                            : (base.endsWith("/") ? base : base + "/") +
+                                "?tomo=" + System.currentTimeMillis();
+                        if (url != null) {
+                            bridge.getWebView().loadUrl(url);
+                        } else {
+                            bridge.reload();
+                        }
                     });
                 } else {
                     call.resolve(ret);

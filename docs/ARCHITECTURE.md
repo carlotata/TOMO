@@ -337,12 +337,16 @@ does not touch them. Any hosted change needs the user's OK first; see
   the service worker and deletes only `tomo-*` caches before reload. On
   Android it runs the same cache/worker cleanup first, then calls
   `TomoUpdater.syncUpdate({ origin: 'https://tomokitchen.vercel.app' })`;
-  the plugin switches the local base path to the new bundle and the WebView
-  loads it (a 900ms reload is a fallback). The update failure was not a
-  redirect: `/index.html` returns 200, the live `version.json` lists all files
-  and its build matches the deployed JS. The stale `/` came from the
-  cache-first service worker that old APKs registered on `https://localhost`;
-  it served the old `/index.html` from its `tomo-*` cache after the OTA sync.
+  the plugin switches the local base path to the new bundle and loads
+  `/?tomo=<stamp>` directly (a 1200ms reload is a fallback). The cache-busting
+  query makes any old service worker cache miss. `MainActivity` uses the same
+  `/?tomo=<stamp>` load on cold start. The update failure was not a redirect:
+  `/index.html` returns 200, the live `version.json` lists all files and its
+  build matches the deployed JS, and a local simulation of the plugin download
+  loop saved all 115 files (~1 MB) with a matching `App` build constant. The
+  stale `/` came from the cache-first service worker that old APKs registered
+  on `https://localhost`; it served the old `/index.html` from its `tomo-*`
+  cache after the OTA sync.
 - The APK's local assets match `dist/`: `version.json` lists 115 files, every
   listed file exists, and the `__APP_BUILD__` / `__APP_BUILD_TIME__` constants
   in the `App` chunk match the bundled `version.json`.

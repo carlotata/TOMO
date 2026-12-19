@@ -86,9 +86,10 @@ export async function applyAppUpdate(onStatus) {
     try {
       await TomoUpdater.syncUpdate({ origin: LIVE_ORIGIN });
       onStatus?.('Update synced. Reloading…');
-      // syncUpdate switches the local server to the new bundle and loads it.
-      // This reload is only a fallback if that navigation did not start.
-      window.setTimeout(() => window.location.reload(), 900);
+      // syncUpdate switches the local server to the new bundle and loads it
+      // with a cache-busting query. This reload is only a fallback if that
+      // navigation did not start.
+      window.setTimeout(() => window.location.reload(), 1200);
       return { ok: true };
     } catch (err) {
       const message = `Could not sync the update (${err?.message || 'network error'}). Try again when online.`;

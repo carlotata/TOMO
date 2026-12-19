@@ -224,8 +224,13 @@ fix the cause of any failure. Do not add a test framework unless asked.
   unregisters old service workers. That worker was the real update bug: old
   APKs registered the cache-first worker on `https://localhost`, and it served
   the previous `/index.html` after the OTA sync (a redirect was not the cause;
-  `/index.html` returns 200). Android then calls `TomoUpdater.syncUpdate` with
-  the fixed origin and reloads. The Android
+  `/index.html` returns 200; a simulation of the plugin download loop saved all
+  115 files from live `version.json` with a matching `App` build constant).
+  Android then calls `TomoUpdater.syncUpdate` with the fixed origin. The plugin
+  switches the local server to the new bundle with `hostFiles` and loads
+  `/?tomo=<stamp>` with a cache-busting query, so an old worker cache cannot
+  serve the previous index; `MainActivity` uses the same query on cold start.
+  The Android
   plugin follows same-origin redirects up to 3 hops and refuses any redirect
   to another host. A failed sync shows an error in the update banner or Menu
   instead of failing silently.
