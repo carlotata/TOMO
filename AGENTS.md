@@ -208,6 +208,12 @@ fix the cause of any failure. Do not add a test framework unless asked.
   completion marker plus `webllm/*` caches; delete unloads the engine and
   refuses while a download is running. The WebLLM chunk is lazy and not
   precached by the service worker.
+- Social preview: `index.html` carries the Open Graph and Twitter tags for
+  `https://tomokitchen.vercel.app/` and points at
+  `public/og-image.png` (1200x630, `summary_large_image`). The image is drawn
+  from the real fonts and ingredient pictures by
+  `perf-reports/make-og-image.mjs`; the harness is a local scratch file, so
+  commit only the PNG. The image is not precached and not part of the OTA list.
 - PWA: `public/manifest.webmanifest`; `sw.template.js` is filled with the
   app shell (static import closure of the entry and workspace `App` chunks),
   fonts by the `tomo-sw` Vite plugin during
