@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import Nib from './lib/Nib.jsx';
+import { dismissBootSplash } from './lib/Splash.jsx';
 import { IconArrow, IconBack } from './lib/icons.jsx';
 
 const ISSUES_URL = 'https://github.com/carlotata/TOMO/issues';
@@ -15,6 +17,9 @@ function cameFromLanding() {
 }
 
 export default function Terms() {
+  useEffect(() => {
+    dismissBootSplash();
+  }, []);
   const fromLanding = cameFromLanding();
   const backHref = fromLanding ? '/landing' : '/app';
   const backLabel = fromLanding ? 'Back to landing' : 'Back to the app';

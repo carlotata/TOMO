@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GROUPS, INGREDIENT_MAP, INGREDIENTS, ingredientImage } from './lib/ingredients.js';
 import Nib from './lib/Nib.jsx';
+import { dismissBootSplash } from './lib/Splash.jsx';
 import {
   IconArrow,
   IconChat,
@@ -82,6 +83,9 @@ const SAFARI_STEPS = [
 ];
 
 export default function Landing() {
+  useEffect(() => {
+    dismissBootSplash();
+  }, []);
   const [downloading, setDownloading] = useState(false);
   const [demoHave, setDemoHave] = useState(() => new Set(['egg', 'rice', 'onion']));
   const [rolled, setRolled] = useState('');

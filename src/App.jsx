@@ -36,7 +36,9 @@ const ChatPanel = lazy(() => import('./lib/ChatPanel.jsx'));
 const SystemSettings = lazy(() => import('./lib/SystemSettings.jsx'));
 const OfflineDialog = lazy(() => import('./lib/OfflineCheck.jsx'));
 import Nib from './lib/Nib.jsx';
-const Onboarding = lazy(() => import('./Onboarding.jsx'));
+import Splash, { dismissBootSplash } from './lib/Splash.jsx';
+const loadOnboarding = () => import('./Onboarding.jsx');
+const Onboarding = lazy(loadOnboarding);
 const KitchenPanel = lazy(() => import('./components/KitchenPanel.jsx'));
 const Randomizer = lazy(() => import('./components/Randomizer.jsx'));
 const RecipeList = lazy(() => import('./components/RecipeList.jsx'));
@@ -320,9 +322,15 @@ export default function App() {
   // Boot splash: a short floor so the mascot frame is readable. Fonts do not
   // block the splash; the metric fallbacks keep the swap calm.
   useEffect(() => {
-    const timer = window.setTimeout(() => setBooting(false), 380);
+    const timer = window.setTimeout(() => setBooting(false), 200);
     return () => window.clearTimeout(timer);
   }, []);
+
+  // The inline #boot-splash in index.html stays up until the first real
+  // screen (onboarding or workspace) is ready.
+  useEffect(() => {
+    if (!booting && hydrated) dismissBootSplash();
+  }, [booting, hydrated]);
 
   // Load the saved chat, learned recipes and settings. Nothing shows until
   // this finishes, so returning cooks never see the first-run screen flash.
@@ -475,6 +483,10 @@ export default function App() {
     hydrated && (prefs.onboardingVersion !== ONBOARDING_VERSION || !prefs.onboarded);
   useEffect(() => {
     if (!onboardingOpen) setOnboardingModelStep(false);
+  }, [onboardingOpen]);
+  // Start the onboarding chunk while the splash is still up on first run.
+  useEffect(() => {
+    if (onboardingOpen) loadOnboarding();
   }, [onboardingOpen]);
   const requestModelStep = useCallback(() => setOnboardingModelStep(true), []);
   const anyDismissible = Boolean(
@@ -1246,15 +1258,35 @@ export default function App() {
 
   // Fetch today's ideas once after load when the cache is empty.
   useEffect(() => {
-    if (!hydrated || ideasTriedRef.current || ideas.length > 0) return undefined;
+    if (!hydrated || onboardingOpen || ideasTriedRef.current || ideas.length > 0) {
+      return undefined;
+    }
     const timer = window.setTimeout(() => {
       ideasTriedRef.current = true;
       fetchIdeas();
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [hydrated, ideas.length]);
+  }, [hydrated, onboardingOpen, ideas.length]);
 
   if (booting || !hydrated) return <Splash />;
+
+  // First run shows only onboarding; the workspace mounts after it closes.
+  // This avoids loading and shifting panels behind the onboarding screen.
+  if (onboardingOpen) {
+    return (
+      <>
+        <Suspense fallback={<Splash />}>
+          <Onboarding
+            modelApi={modelApi}
+            onFinish={finishOnboarding}
+            onSkip={skipOnboarding}
+            onModelStep={requestModelStep}
+          />
+        </Suspense>
+        {updating && <UpdatingScreen />}
+      </>
+    );
+  }
 
   const editingExisting = Boolean(
     recipeDraft && learned.some((recipe) => recipe.id === recipeDraft.id)
@@ -1633,39 +1665,32 @@ export default function App() {
       )}
       </Suspense>
 
-      {onboardingOpen && (
-        <Suspense fallback={<Splash />}>
-          <Onboarding
-            modelApi={modelApi}
-            onFinish={finishOnboarding}
-            onSkip={skipOnboarding}
-            onModelStep={requestModelStep}
-          />
-        </Suspense>
-      )}
+      {updating && <UpdatingScreen />}
+    </div>
+  );
+}
 
-      {updating && (
-        <div
-          className="fixed inset-0 z-[120] grid place-items-center bg-paper px-6"
-          role="status"
-          aria-live="assertive"
-          aria-label="Updating Tomo"
-        >
-          <div className="flex max-w-sm flex-col items-center text-center">
-            <Nib size={80} mood="think" />
-            <p className="mt-4 font-display text-title font-extrabold uppercase tracking-[0.02em] text-ink">
-              Updating Tomo
-            </p>
-            <p className="mt-2 flex items-center gap-2 text-body text-ink-soft">
-              <span className="ui-spinner text-tomato" aria-hidden="true" />
-              Clearing old files and restarting the app…
-            </p>
-            <p className="mt-1 text-sm text-ink-mute text-pretty">
-              Keep this tab open. Tomo starts back up by itself in a few seconds.
-            </p>
-          </div>
-        </div>
-      )}
+function UpdatingScreen() {
+  return (
+    <div
+      className="fixed inset-0 z-[120] grid place-items-center bg-paper px-6"
+      role="status"
+      aria-live="assertive"
+      aria-label="Updating Tomo"
+    >
+      <div className="flex max-w-sm flex-col items-center text-center">
+        <Nib size={80} mood="think" />
+        <p className="mt-4 font-display text-title font-extrabold uppercase tracking-[0.02em] text-ink">
+          Updating Tomo
+        </p>
+        <p className="mt-2 flex items-center gap-2 text-body text-ink-soft">
+          <span className="ui-spinner text-tomato" aria-hidden="true" />
+          Clearing old files and restarting the app…
+        </p>
+        <p className="mt-1 text-sm text-ink-mute text-pretty">
+          Keep this tab open. Tomo starts back up by itself in a few seconds.
+        </p>
+      </div>
     </div>
   );
 }
@@ -1698,32 +1723,3 @@ function RecipesFallback() {
   );
 }
 
-function Splash() {
-  return (
-    <div
-      className="fixed inset-0 z-[100] grid place-items-center bg-paper"
-      role="status"
-      aria-live="polite"
-      aria-label="Loading Tomo"
-    >
-      <div className="flex flex-col items-center px-6 text-center">
-        <Nib size={96} mood="think" />
-        <p className="mt-4 font-display text-hero font-extrabold uppercase tracking-[0.015em] text-ink">
-          Tomo
-        </p>
-        <p className="mt-2 text-meta font-semibold uppercase tracking-[0.08em] text-ink-mute">
-          Setting the table
-        </p>
-        <div className="mt-5 flex gap-1.5" aria-hidden="true">
-          {[0, 1, 2, 3, 4, 5].map((index) => (
-            <span
-              key={index}
-              className="splash-block size-2.5 rounded-xs border-[1.5px] border-basil"
-              style={{ animationDelay: `${index * 110}ms` }}
-            />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}

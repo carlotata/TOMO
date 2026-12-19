@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -44,10 +45,34 @@ function collectShellFiles(bundle) {
 // lazy chunks on first use. Also emits version.json with the full asset list
 // for updates.
 function tomoServiceWorker() {
+  let outDir = 'dist';
+  let appHref = '';
   return {
     name: 'tomo-sw',
     apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    // Starts the workspace chunk fetch in parallel with the entry JS on `/`
+    // and `/app`, while landing and terms do not download it. Runs after Vite
+    // writes index.html.
+    closeBundle() {
+      if (!appHref) return;
+      const htmlPath = resolve(outDir, 'index.html');
+      const html = readFileSync(htmlPath, 'utf8');
+      if (html.includes('l.rel=\'modulepreload\'')) return;
+      const script =
+        `<script>var p=location.pathname;while(p.length>1&&p.endsWith('/'))p=p.slice(0,-1);` +
+        `if(p!=='/landing'&&p!=='/terms'){var l=document.createElement('link');` +
+        `l.rel='modulepreload';l.crossOrigin='anonymous';` +
+        `l.href='${appHref}';document.head.appendChild(l)}</script>`;
+      writeFileSync(htmlPath, html.replace('</head>', `  ${script}\n  </head>`));
+    },
     generateBundle(_options, bundle) {
+      const appChunk = Object.values(bundle).find(
+        (item) => item.type === 'chunk' && item.name === 'App'
+      );
+      if (appChunk) appHref = '/' + appChunk.fileName;
       const builtEntries = Object.entries(bundle);
       const allBuilt = builtEntries
         .filter(([file]) => /\.(js|css|woff2?|ttf|html)$/.test(file))

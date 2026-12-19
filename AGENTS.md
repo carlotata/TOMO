@@ -101,8 +101,13 @@ fix the cause of any failure. Do not add a test framework unless asked.
 - Routes: `/` and `/app` render `src/App.jsx` (the workspace); `/landing`
   renders `src/Landing.jsx`; `/terms` renders `src/Terms.jsx`. All three are
   lazy chunks switched in `src/main.jsx`. Onboarding, KitchenPanel and
-  RecipeList are lazy chunks inside the workspace. `vercel.json` rewrites `/app`, `/app/*`, `/landing` and
-  `/terms` to `/index.html`.
+  RecipeList are lazy chunks inside the workspace. `/` and `/app` preload the
+  `App` chunk with a small inline script injected by the `tomo-sw` plugin;
+  `/landing` and `/terms` skip it. The onboarding screen renders alone on first
+  run and the workspace mounts after it closes. `index.html` holds the initial
+  splash (`#boot-splash`), which paints before JS and is removed by
+  `src/main.jsx` once React paints the route fallback. `vercel.json` rewrites
+  `/app`, `/app/*`, `/landing` and `/terms` to `/index.html`.
 - Onboarding (`src/Onboarding.jsx`): a four-step one-time flow, versioned by
   `ONBOARDING_VERSION` in `src/lib/db.js` (currently 3). A cook sees it when
   `prefs.onboardingVersion !== ONBOARDING_VERSION` or `!prefs.onboarded`, so

@@ -57,9 +57,16 @@ Main state:
 On mount the app loads messages, saved recipes and settings from IndexedDB,
 migrates old prefs, starts the online/offline listener and meal reminders, and
 wires the Back button and Escape to close the top overlay while the rest of the
-shell is `inert`. A boot splash runs with a short minimum delay; it does not
+shell is `inert`. `index.html` carries the boot splash markup (`#boot-splash`)
+so it paints before JS; `src/main.jsx` removes it after React paints the route
+fallback. The React `Splash` runs with a 200 ms minimum delay; it does not
 wait for fonts. Onboarding, KitchenPanel and RecipeList are lazy chunks with
-lightweight loading fallbacks.
+lightweight loading fallbacks. During onboarding the workspace is not mounted
+and the onboarding chunk starts loading while the splash is up, so first-run
+loads do not fetch or shift panels behind the guide. `/` and `/app` preload
+the workspace `App` chunk from `index.html` (injected by the `tomo-sw` plugin);
+`/landing` and `/terms` skip that preload. Today's ideas are not fetched until
+onboarding closes.
 
 Onboarding (`src/Onboarding.jsx`) is a four-step flow that shows once per
 `ONBOARDING_VERSION` (`src/lib/db.js`, currently 3): `onboardingOpen` is true

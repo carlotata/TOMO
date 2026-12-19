@@ -1,6 +1,7 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import Nib from './lib/Nib.jsx';
+import Splash from './lib/Splash.jsx';
 import './index.css';
 
 const App = lazy(() => import('./App.jsx'));
@@ -25,7 +26,7 @@ createRoot(document.getElementById('root')).render(
         <Terms />
       </Suspense>
     ) : (
-      <Suspense fallback={<PageSkeleton />}>
+      <Suspense fallback={<Splash />}>
         <App />
       </Suspense>
     )}
