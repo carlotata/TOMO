@@ -63,9 +63,13 @@ fallback. The React `Splash` runs with a 200 ms minimum delay; it does not
 wait for fonts. Onboarding, KitchenPanel and RecipeList are lazy chunks with
 lightweight loading fallbacks. During onboarding the workspace is not mounted
 and the onboarding chunk starts loading while the splash is up, so first-run
-loads do not fetch or shift panels behind the guide. `/` and `/app` preload
-the workspace `App` chunk from `index.html` (injected by the `tomo-sw` plugin);
-`/landing` and `/terms` skip that preload. Today's ideas are not fetched until
+loads do not fetch or shift panels behind the guide. `/app`, and `/` once
+`tomo:entered-app` is set in `localStorage`, preload the workspace `App` chunk
+from `index.html` (injected by the `tomo-sw` plugin); first-visit `/`,
+`/landing` and `/terms` skip that preload. First-visit `/` renders
+`src/Landing.jsx`; every "Open Tomo" / "Launch Tomo" link sets
+`tomo:entered-app=1` before opening `/app`, so later visits to `/` go straight
+to the workspace while `/landing` stays reachable as the about page. Today's ideas are not fetched until
 onboarding closes.
 
 Onboarding (`src/Onboarding.jsx`) is a four-step flow that shows once per
@@ -263,6 +267,9 @@ random and opens it directly in the recipe drawer.
 - Web meal reminders: `tomo:meal-reminder-fired` stores the last fired day and
   meal so the 20-second checker does not fire twice.
 - Model markers: `tomo:model-ready:<modelId>`.
+- Route memory: `tomo:entered-app` (`'1'` after the first "Open Tomo" /
+  "Launch Tomo" click; first visit to `/` shows the landing page, later visits
+  go straight to the workspace).
 - IndexedDB via Dexie (`src/lib/db.js`): database `tomo`, version 3, with
   stores:
   - `messages`: `id, createdAt, synced, threadId` (version 1 and 2 kept so old

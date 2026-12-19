@@ -8,11 +8,22 @@ const App = lazy(() => import('./App.jsx'));
 const Landing = lazy(() => import('./Landing.jsx'));
 const Terms = lazy(() => import('./Terms.jsx'));
 
-// The workspace is the app: `/` and `/app` both open it, so a refresh, the
-// installed app and the Android APK always land in the kitchen. The landing
-// page lives at `/landing`. Terms and Services live at `/terms`.
+// The workspace is the app: `/app` always opens it, and `/` opens the
+// workspace after the cook has entered the app once. On the first visit to
+// `/`, `/` shows the landing page. The landing page also lives at `/landing`.
+// Terms and Services live at `/terms`.
+const ENTERED_KEY = 'tomo:entered-app';
 const path = window.location.pathname.replace(/\/+$/, '') || '/';
-const isLanding = path === '/landing';
+
+function hasEnteredApp() {
+  try {
+    return window.localStorage.getItem(ENTERED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+const isLanding = path === '/landing' || (path === '/' && !hasEnteredApp());
 const isTerms = path === '/terms';
 
 createRoot(document.getElementById('root')).render(

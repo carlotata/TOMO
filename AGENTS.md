@@ -98,12 +98,16 @@ fix the cause of any failure. Do not add a test framework unless asked.
 
 ## App behaviour to preserve
 
-- Routes: `/` and `/app` render `src/App.jsx` (the workspace); `/landing`
-  renders `src/Landing.jsx`; `/terms` renders `src/Terms.jsx`. All three are
-  lazy chunks switched in `src/main.jsx`. Onboarding, KitchenPanel and
+- Routes: `/` renders `src/Landing.jsx` on the first visit, then renders
+  `src/App.jsx` (the workspace) after the cook enters the app once
+  (`localStorage` key `tomo:entered-app`, set by every "Open Tomo" / "Launch
+  Tomo" link). `/app` always renders the workspace; `/landing` always renders
+  the landing page; `/terms` renders `src/Terms.jsx`. All three are lazy chunks
+  switched in `src/main.jsx`. Onboarding, KitchenPanel and
   RecipeList are lazy chunks inside the workspace. `/` and `/app` preload the
   `App` chunk with a small inline script injected by the `tomo-sw` plugin;
-  `/landing` and `/terms` skip it. The onboarding screen renders alone on first
+  `/landing` and `/terms` skip it, and `/` preloads it only when
+  `tomo:entered-app` is set. The onboarding screen renders alone on first
   run and the workspace mounts after it closes. `index.html` holds the initial
   splash (`#boot-splash`), which paints before JS and is removed by
   `src/main.jsx` once React paints the route fallback. `vercel.json` rewrites
@@ -222,7 +226,9 @@ fix the cause of any failure. Do not add a test framework unless asked.
   `ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"` `./gradlew assembleDebug --no-daemon`
   in `android/`. Copy `android/app/build/outputs/apk/debug/app-debug.apk` to
   `public/tomo.apk` (gitignored). The landing page links to the GitHub Releases
-  APK. Keep the manifest (`allowBackup="false"`, `adjustResize`), light theme
+  APK at the direct tag URL `https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk`
+  with a release-page fallback link; `/tomo.apk` on Vercel redirects to the
+  `latest` release URL. Keep the manifest (`allowBackup="false"`, `adjustResize`), light theme
   (`styles.xml`) and `TomoUpdaterPlugin` hardening (fixed origin, URL prefix,
   no redirects, size and file caps, safe paths, single sync).
 

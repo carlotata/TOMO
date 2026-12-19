@@ -121,7 +121,9 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   guide".
 - **Kitchen panel:** a pinned "In my kitchen" block lists only the ingredients the
   cook ticked (tap to remove), above the full picker.
-- **Routes:** `/` and `/app` are the workspace; `/landing` is the landing page
+- **Routes:** `/` shows the landing page on the first visit and opens the
+  workspace after the cook enters the app once (`tomo:entered-app`); `/app` is
+  always the workspace; `/landing` is always the landing page
   with a kitchen demo that switches between Accordion chips and Image tiles, a
   style roll, a full-page mobile menu, the two Ask Nib modes, country section
   and Android-first install steps; `/terms` is Terms and Services with

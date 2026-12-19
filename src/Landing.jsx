@@ -19,8 +19,19 @@ import {
   IconShuffle,
 } from './lib/icons.jsx';
 
+// Direct tag URL. The "latest" path adds an extra redirect that some
+// browsers and download managers drop. The release page is the fallback.
 const APK_URL =
-  'https://github.com/carlotata/TOMO/releases/latest/download/tomo.apk';
+  'https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk';
+const RELEASE_URL = 'https://github.com/carlotata/TOMO/releases/tag/apk';
+
+function enterApp() {
+  try {
+    window.localStorage.setItem('tomo:entered-app', '1');
+  } catch {
+    // Storage can be blocked. The app still opens.
+  }
+}
 
 const DEMO_INGREDIENTS = [
   'egg',
@@ -261,11 +272,7 @@ export default function Landing() {
     setRolled(pick);
   };
 
-  const handleDownload = (event) => {
-    if (downloading) {
-      event.preventDefault();
-      return;
-    }
+  const handleDownload = () => {
     setDownloading(true);
     window.setTimeout(() => setDownloading(false), 6000);
   };
@@ -296,7 +303,7 @@ export default function Landing() {
             >
               Terms
             </a>
-            <a href="/app" className="ui-btn-cream">
+            <a href="/app" onClick={enterApp} className="ui-btn-cream">
               Open Tomo
               <IconArrow width={16} height={16} />
             </a>
@@ -354,7 +361,10 @@ export default function Landing() {
                 >
                   <a
                     href={link.href}
-                    onClick={() => setMenuOpen(false)}
+                    onClick={() => {
+                      if (link.href === '/app') enterApp();
+                      setMenuOpen(false);
+                    }}
                     className="group flex min-h-16 items-center justify-between gap-4 py-2 font-display text-hero-sm font-extrabold uppercase leading-none tracking-[0.015em] text-cream transition-colors hover:text-cream-soft"
                   >
                     <span>{link.label}</span>
@@ -373,7 +383,14 @@ export default function Landing() {
             <p className="text-meta font-semibold text-cream-soft">
               Cook from what you have.
             </p>
-            <a href="/app" onClick={() => setMenuOpen(false)} className="ui-btn-cream">
+            <a
+              href="/app"
+              onClick={() => {
+                enterApp();
+                setMenuOpen(false);
+              }}
+              className="ui-btn-cream"
+            >
               Launch Tomo
               <IconArrow width={16} height={16} />
             </a>
@@ -392,16 +409,15 @@ export default function Landing() {
             cooking. Your kitchen, chat and saved recipes stay on this device.
           </p>
           <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-            <a href="/app" className="ui-btn-primary">
+            <a href="/app" onClick={enterApp} className="ui-btn-primary">
               Launch Tomo
               <IconArrow width={16} height={16} />
             </a>
             <a
               href={APK_URL}
-              download
               onClick={handleDownload}
               aria-disabled={downloading}
-              className={`ui-btn-secondary ${downloading ? 'pointer-events-none opacity-70' : ''}`}
+              className={`ui-btn-secondary ${downloading ? 'opacity-70' : ''}`}
             >
               {downloading ? (
                 <>
@@ -418,6 +434,14 @@ export default function Landing() {
             <span className="text-meta font-medium text-ink-mute">
               Free. No account. Works offline.
             </span>
+            <a
+              href={RELEASE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-meta font-semibold text-tomato-deep underline underline-offset-[3px] hover:text-ink"
+            >
+              Download not starting? Open the release page
+            </a>
           </div>
         </section>
 
@@ -505,7 +529,7 @@ export default function Landing() {
               <p className="text-sm text-ink-mute text-pretty">
                 {INGREDIENTS.length} ingredients in {GROUPS.length} groups.
               </p>
-              <a href="/app" className="ui-link inline-flex items-center gap-1.5">
+              <a href="/app" onClick={enterApp} className="ui-link inline-flex items-center gap-1.5">
                 Open Tomo with your own kitchen
                 <IconArrow width={15} height={15} />
               </a>
@@ -656,10 +680,9 @@ export default function Landing() {
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <a
                 href={APK_URL}
-                download
                 onClick={handleDownload}
                 aria-disabled={downloading}
-                className={`ui-btn-primary ${downloading ? 'pointer-events-none opacity-70' : ''}`}
+                className={`ui-btn-primary ${downloading ? 'opacity-70' : ''}`}
               >
                 {downloading ? (
                   <>
@@ -673,7 +696,7 @@ export default function Landing() {
                   </>
                 )}
               </a>
-              <a href="/app" className="ui-btn-secondary">
+              <a href="/app" onClick={enterApp} className="ui-btn-secondary">
                 Open the web app
                 <IconArrow width={16} height={16} />
               </a>
@@ -695,7 +718,7 @@ export default function Landing() {
         <div className="ui-page flex flex-col gap-2 py-5 text-meta text-ink-mute sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <p>TOMO — Today&apos;s Original Meal Options · cook from what you have.</p>
           <nav aria-label="Footer links" className="flex flex-wrap gap-x-4 gap-y-2">
-            <a href="/app" className="ui-link">
+            <a href="/app" onClick={enterApp} className="ui-link">
               Open the app
             </a>
             <a href="/terms?from=landing" className="ui-link">
