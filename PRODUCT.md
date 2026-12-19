@@ -100,13 +100,16 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   reloading. Three meal reminders fire at 8:00 AM, 12:30 PM and 6:30 PM: on
   the web while Tomo is open, and on Android through local alarms even when
   Tomo is closed.
-- **Menu:** borderless hamburger in the top right of the header opens a top
-  drop-down attached under the header. It holds profile name, country, kitchen
+- **Menu:** borderless two-line hamburger in the top right of the header
+  morphs into an X and opens a top drop-down flush under the header stats
+  line. On desktop the app fills the viewport with no page scrollbar; the
+  kitchen and recipe panes scroll on their own. It holds profile name, country, kitchen
   style samples, answer mode, Tomo Model size with download/cancel/delete,
   save recipes, meal reminders, Android APK, offline check, app updates, About
   Tomo and Terms. Changes are held as a draft and applied only with **Save
-  changes**. The header hides while scrolling down and slides back when
-  scrolling up.
+  changes**. On phones the header hides while scrolling down and slides back
+  when scrolling up. "Update now" shows an updating screen while the app
+  restarts.
 - **Onboarding:** a four-step one-time guide, versioned so returning cooks
   see the new flow once. Step 1: optional name and tappable ingredient
   pictures that seed the kitchen. Step 2: country select. Step 3: kitchen

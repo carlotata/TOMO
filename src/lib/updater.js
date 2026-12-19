@@ -84,6 +84,9 @@ export async function applyAppUpdate(onStatus) {
   } catch {
     // Continue to reload even if cache cleanup fails.
   }
+  onStatus?.('Restarting Tomo…');
+  // Let the updating screen paint before the page goes away.
+  await new Promise((resolve) => setTimeout(resolve, 450));
   window.location.reload();
   return { ok: true };
 }

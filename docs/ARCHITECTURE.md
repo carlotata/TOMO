@@ -313,11 +313,17 @@ does not touch them. Any hosted change needs the user's OK first; see
     underscore, hyphen and slash only, so public asset names must not contain
     spaces.
 - App update notice and "Check for updates" live in the Menu drop-down.
+  "Update now" (banner or Menu) calls App's `handleApplyUpdate`, which shows a
+  full-screen updating status screen while `applyAppUpdate` syncs and reloads
+  the app; the web path waits 450ms so the screen paints before reload.
 - `SystemSettings.jsx` holds a draft of the editable prefs and applies them
   only through `onSave` (App's `handleSaveSettings`) when **Save changes** is
-  pressed. It reads the header height as `topOffset`, so the panel drops out
-  from under the masthead. The header hides on scroll down and reveals on
-  scroll up with a CSS transform transition.
+  pressed. It reads the header height as `topOffset`, so the panel opens flush
+  under the header stats line with a clip-path reveal (`.menu-panel`).
+- At `lg` and up the workspace is a fixed `100dvh` shell with the page scroll
+  locked; the kitchen `<aside>` and the `#results` section are the only
+  scroll containers. On phones the header hides on window scroll down and
+  reveals on scroll up with a CSS transform transition.
 - Notifications: on the web, `reminders.js` checks every 20 seconds while the
   page is open and posts through the Notification API; on Android the native
   plugin schedules `AlarmManager` alarms that fire when Tomo is closed.

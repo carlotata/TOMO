@@ -241,6 +241,7 @@ export default function App() {
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const [deletingRecipe, setDeletingRecipe] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
+  const [updating, setUpdating] = useState(false);
   const [activeId, setActiveId] = useState(null);
   const [mobileTab, setMobileTab] = useState('kitchen');
   const [chatOpen, setChatOpen] = useState(false);
@@ -275,6 +276,7 @@ export default function App() {
   const chatCloseRef = useRef(null);
   const chatScrollRef = useRef(null);
   const headerRef = useRef(null);
+  const resultsRef = useRef(null);
   const ideasBusyRef = useRef(false);
   const ideasTriedRef = useRef(false);
 
@@ -547,6 +549,9 @@ export default function App() {
     lastTabRef.current = 'recipes';
     setMobileTab('recipes');
     window.scrollTo(0, 0);
+    window.requestAnimationFrame(() => {
+      if (resultsRef.current) resultsRef.current.scrollTop = 0;
+    });
   };
 
   const goKitchen = () => {
@@ -562,9 +567,14 @@ export default function App() {
     setChatOpen(false);
     setChatSheet(null);
     window.requestAnimationFrame(() => {
-      const node = document.getElementById('results');
+      const node = resultsRef.current || document.getElementById('results');
       if (!node) return;
-      node.scrollIntoView({ block: 'start' });
+      if (window.matchMedia('(min-width: 1024px)').matches) {
+        node.scrollTop = 0;
+        window.scrollTo(0, 0);
+      } else {
+        node.scrollIntoView({ block: 'start' });
+      }
       node.focus({ preventScroll: true });
     });
   };
@@ -1042,8 +1052,11 @@ export default function App() {
   };
 
   const handleApplyUpdate = async () => {
+    if (updating) return { ok: false };
+    setUpdating(true);
     const result = await applyAppUpdate(() => {});
-    if (!result?.ok) setUpdateInfo((previous) => previous);
+    if (!result?.ok) setUpdating(false);
+    return result;
   };
 
   // Close the top-most layer for Escape and the Android system Back button.
@@ -1212,6 +1225,11 @@ export default function App() {
       ticking = true;
       window.requestAnimationFrame(() => {
         ticking = false;
+        if (window.matchMedia('(min-width: 1024px)').matches) {
+          setHeaderHidden(false);
+          last = 0;
+          return;
+        }
         const y = window.scrollY || 0;
         const delta = y - last;
         if (y <= 24) setHeaderHidden(false);
@@ -1241,8 +1259,8 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-dvh bg-paper text-ink">
-      <div inert={anyOverlay ? true : undefined}>
+    <div className="min-h-dvh bg-paper text-ink lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
+      <div inert={anyOverlay ? true : undefined} className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
         <a
           href="#results"
           onClick={skipToRecipes}
@@ -1281,7 +1299,7 @@ export default function App() {
 
         <header
           ref={headerRef}
-          className={`on-tomato sticky top-0 z-30 bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] will-change-transform ${
+          className={`on-tomato sticky top-0 z-30 flex-none bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] will-change-transform ${
             headerHidden ? '-translate-y-full' : 'translate-y-0'
           }`}
         >
@@ -1310,22 +1328,17 @@ export default function App() {
                 aria-label={systemOpen ? 'Close menu' : 'Open menu'}
                 aria-haspopup="dialog"
                 aria-expanded={systemOpen}
-                className="ui-icon-btn text-cream hover:bg-cream hover:text-tomato-deep"
+                className="ui-icon-btn text-cream hover:bg-cream/15 hover:text-cream active:scale-95"
               >
                 <span className="relative block size-6" aria-hidden="true">
                   <span
-                    className={`absolute left-0 top-1 h-0.5 w-6 bg-cream transition-all duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-                      systemOpen ? 'top-2.5 rotate-45' : ''
+                    className={`absolute left-0 top-1/2 -mt-px h-0.5 w-6 bg-cream transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                      systemOpen ? 'rotate-45' : '-translate-y-[4px]'
                     }`}
                   />
                   <span
-                    className={`absolute left-0 top-2.5 h-0.5 w-6 bg-cream transition-all duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-                      systemOpen ? 'opacity-0' : 'opacity-100'
-                    }`}
-                  />
-                  <span
-                    className={`absolute left-0 top-4 h-0.5 w-6 bg-cream transition-all duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-                      systemOpen ? 'top-2.5 -rotate-45' : ''
+                    className={`absolute left-0 top-1/2 -mt-px h-0.5 w-6 bg-cream transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                      systemOpen ? '-rotate-45' : 'translate-y-[4px]'
                     }`}
                   />
                 </span>
@@ -1376,23 +1389,11 @@ export default function App() {
           </p>
         </header>
 
-        <main className="ui-page grid grid-cols-1 gap-6 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-5 sm:pt-6 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pb-0 lg:pt-7">
+        <main className="ui-page grid grid-cols-1 gap-6 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-5 sm:pt-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[360px_minmax(0,1fr)] lg:grid-rows-1 lg:items-stretch lg:gap-8 lg:overflow-hidden lg:pb-4 lg:pt-7">
           <aside
-            className={`ui-panel min-w-0 flex-col lg:sticky lg:flex lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain ${
+            className={`ui-panel min-w-0 flex-col lg:flex lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain ${
               mobileTab === 'kitchen' ? 'flex' : 'hidden'
             }`}
-            style={{
-              top: headerHidden
-                ? '0px'
-                : headerHeight
-                  ? `${headerHeight}px`
-                  : '8rem',
-              maxHeight: headerHidden
-                ? 'calc(100dvh - 1px)'
-                : headerHeight
-                  ? `calc(100dvh - ${headerHeight}px)`
-                  : 'calc(100dvh - 8rem)',
-            }}
             aria-label="Your kitchen"
           >
             <KitchenPanel
@@ -1411,9 +1412,10 @@ export default function App() {
 
           <section
             id="results"
+            ref={resultsRef}
             tabIndex={-1}
             aria-label="Recipes"
-            className={`min-w-0 scroll-mt-32 lg:pb-16 ${mobileTab === 'recipes' ? 'block' : 'hidden lg:block'}`}
+            className={`min-w-0 scroll-mt-32 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pb-16 lg:pr-1 ${mobileTab === 'recipes' ? 'block' : 'hidden lg:block'}`}
           >
             <RecipeList
               ranked={ranked}
@@ -1611,6 +1613,7 @@ export default function App() {
           modelApi={modelApi}
           updateInfo={updateInfo}
           onUpdateFound={setUpdateInfo}
+          onApplyUpdate={handleApplyUpdate}
           online={online}
           topOffset={headerHeight}
         />
@@ -1630,6 +1633,29 @@ export default function App() {
           onFinish={finishOnboarding}
           onSkip={skipOnboarding}
         />
+      )}
+
+      {updating && (
+        <div
+          className="fixed inset-0 z-[120] grid place-items-center bg-paper px-6"
+          role="status"
+          aria-live="assertive"
+          aria-label="Updating Tomo"
+        >
+          <div className="flex max-w-sm flex-col items-center text-center">
+            <Nib size={80} mood="think" />
+            <p className="mt-4 font-display text-title font-extrabold uppercase tracking-[0.02em] text-ink">
+              Updating Tomo
+            </p>
+            <p className="mt-2 flex items-center gap-2 text-body text-ink-soft">
+              <span className="ui-spinner text-tomato" aria-hidden="true" />
+              Clearing old files and restarting the app…
+            </p>
+            <p className="mt-1 text-sm text-ink-mute text-pretty">
+              Keep this tab open. Tomo starts back up by itself in a few seconds.
+            </p>
+          </div>
+        </div>
       )}
     </div>
   );
