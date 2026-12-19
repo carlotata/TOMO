@@ -80,17 +80,6 @@ export default function RecipeList({
   const remaining = visible.length - shown.length;
   const readyNotCooked = ready.filter((recipe) => !cookedLog[recipe.id]);
 
-  const summary =
-    ranked.length === 0
-      ? 'Recipes Nib writes and recipes you add are saved here on this device.'
-      : tab === 'cooked'
-        ? cooked.length > 0
-          ? 'Finished meals, newest first, with the date and time you cooked them.'
-          : 'Mark a saved recipe as cooked and it lands here with the date and time.'
-        : tab === 'mine'
-          ? 'Recipes you wrote yourself. Add your own or edit any of these.'
-          : 'Recipes Nib wrote and you saved from chat. Ask Nib for more any time.';
-
   const closestNames =
     closest && closest.missing.length > 0
       ? closest.missing.slice(0, 3).map((id) => nameOf(id)).join(', ')
@@ -114,9 +103,8 @@ export default function RecipeList({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <h2 className="ui-title">Let Nib roll dinner</h2>
-              <p className="mt-1.5 max-w-[56ch] text-sm text-ink-soft text-pretty">
-                List what you have and Nib picks a cooking style, or chat about
-                any dish. Recipes Nib writes can be saved here.
+              <p className="mt-1.5 text-sm text-ink-soft text-pretty">
+                Roll a random style or ask Nib for a dish.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -135,8 +123,8 @@ export default function RecipeList({
               <h2 className="ui-title break-words">Ready when you are: {topReady.title}</h2>
               <p className="mt-1.5 text-sm text-ink-soft text-pretty">
                 {readyNotCooked.length > 0
-                  ? `${readyNotCooked.length} saved ${readyNotCooked.length === 1 ? 'recipe is' : 'recipes are'} ready from your ${have.size} ${have.size === 1 ? 'item' : 'items'}. Open one and mark it cooked to log it.`
-                  : 'Your ready saved recipes are already in your cooked list. Roll something new or pick one from below.'}
+                  ? `${readyNotCooked.length} saved ${readyNotCooked.length === 1 ? 'recipe is' : 'recipes are'} ready from your kitchen.`
+                  : 'All ready recipes are already cooked. Roll something new.'}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -155,17 +143,11 @@ export default function RecipeList({
               <h2 className="ui-title">
                 {hasAnything ? 'Nothing is complete yet' : 'Saved recipes wait for your kitchen'}
               </h2>
-              {hasAnything ? (
-                <p className="mt-1.5 max-w-[58ch] text-sm text-ink-soft text-pretty">
-                  Closest saved recipe: {closest?.title}. Still need {closestNames}
-                  {closest && closest.missing.length > 3 ? ', and more' : ''}.
-                </p>
-              ) : (
-                <p className="mt-1.5 max-w-[58ch] text-sm text-ink-soft text-pretty">
-                  Tick what is in your kitchen. Every saved recipe is checked
-                  against it, so you can see what fits.
-                </p>
-              )}
+              <p className="mt-1.5 text-sm text-ink-soft text-pretty">
+                {hasAnything
+                  ? `Closest: ${closest?.title}. Need ${closestNames}${closest && closest.missing.length > 3 ? ', and more' : ''}.`
+                  : 'Tick your kitchen to check saved recipes against it.'}
+              </p>
             </div>
             <div className="flex flex-wrap gap-2">
               {!hasAnything && (
@@ -184,9 +166,6 @@ export default function RecipeList({
       <div className="flex flex-col gap-4 pb-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-5">
         <div className="min-w-0">
           <h2 className="ui-heading">Recipes</h2>
-          <p className="mt-1.5 max-w-[54ch] text-sm text-ink-mute text-pretty">
-            {summary}
-          </p>
         </div>
 
         <div className="flex w-full flex-col gap-3 sm:w-auto sm:items-end">
@@ -238,14 +217,7 @@ export default function RecipeList({
         {visible.length === 0 ? (
           <EmptyState
             tab={tab}
-            hasAnything={hasAnything}
             rankedCount={ranked.length}
-            closest={closest}
-            closestNames={closestNames}
-            onAsk={onAsk}
-            onCreate={onCreate}
-            onRandomize={onRandomize}
-            onGoKitchen={onGoKitchen}
             onShowTab={setTab}
             savedTab={savedTab}
             savedCount={counts.mine + counts.ai}
@@ -296,8 +268,8 @@ function IdeasRail({ ideas, loading, error, onGetIdeas, onUseIdea }) {
             <IconBulb width={18} height={18} className="flex-none text-tomato-deep" />
             Today&apos;s ideas
           </h2>
-          <p className="mt-1.5 max-w-[52ch] text-sm text-ink-mute text-pretty">
-            Five quick meals from Nib for your kitchen and the time of day.
+          <p className="mt-1.5 text-sm text-ink-mute text-pretty">
+            Five quick meals for your kitchen.
           </p>
         </div>
         {list.length > 0 && (
@@ -343,8 +315,7 @@ function IdeasRail({ ideas, loading, error, onGetIdeas, onUseIdea }) {
       ) : list.length === 0 && !error ? (
         <div className="mt-3 flex flex-col gap-3 rounded-xl border border-dashed border-line-strong bg-paper px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="max-w-[48ch] text-sm text-ink-soft text-pretty">
-            Let Nib look at your kitchen and suggest five simple meals for
-            today. Ideas use Online mode or the downloaded Tomo Model.
+            Five simple meals from Nib for your kitchen today.
           </p>
           <button type="button" onClick={onGetIdeas} className="ui-btn-primary flex-none">
             <IconBulb width={16} height={16} />
@@ -395,36 +366,21 @@ function IdeasRail({ ideas, loading, error, onGetIdeas, onUseIdea }) {
   );
 }
 
-function EmptyState({
-  tab,
-  hasAnything,
-  rankedCount,
-  closest,
-  closestNames,
-  onAsk,
-  onCreate,
-  onRandomize,
-  onGoKitchen,
-  onShowTab,
-  savedTab,
-  savedCount,
-}) {
+function EmptyState({ tab, rankedCount, onShowTab, savedTab, savedCount }) {
   let title = 'No recipes yet';
   let body = '';
   if (tab === 'cooked') {
-    title = rankedCount === 0 ? 'No finished meals yet' : 'No finished meals yet';
+    title = 'No finished meals yet';
     body =
       rankedCount === 0
-        ? 'Save a recipe Nib writes or add your own. Then open it, cook it, and tap I cooked this. Finished meals appear here with the date and time.'
-        : 'Open a saved recipe from My recipes or AI recipes and tap I cooked this. Finished meals appear here with the date and time you cooked them.';
+        ? 'Cook a saved recipe and tap “I cooked this” to log it here.'
+        : 'Open a saved recipe and tap “I cooked this” to log it here.';
   } else if (tab === 'mine') {
     title = 'No recipes of your own yet';
-    body =
-      'Write your own recipe with ingredients from your kitchen. Ready saved recipes show a Pending badge until you mark them cooked.';
+    body = 'Use “Add recipe” above to write one.';
   } else {
     title = 'No AI recipes saved yet';
-    body =
-      'Ask Nib for a meal in chat or roll the randomizer. When Nib gives you a full recipe, tap Add to Recipe Book and it appears here.';
+    body = 'Ask Nib in chat and tap “Add to Recipe Book” to save one here.';
   }
 
   return (
@@ -433,60 +389,15 @@ function EmptyState({
         {title}
       </h3>
       <p className="mt-2 max-w-[48ch] text-sm text-ink-mute text-pretty">{body}</p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {tab === 'cooked' && savedCount > 0 && (
-          <button type="button" onClick={() => onShowTab(savedTab)} className="ui-btn-primary">
-            See saved recipes
-          </button>
-        )}
-        {tab === 'cooked' && savedCount === 0 && (
-          <>
-            <button type="button" onClick={onRandomize} className="ui-btn-primary">
-              <IconShuffle width={16} height={16} />
-              Randomize a meal
-            </button>
-            <button type="button" onClick={onCreate} className="ui-btn-secondary">
-              <IconPlus width={16} height={16} />
-              Add recipe
-            </button>
-          </>
-        )}
-        {tab === 'mine' && (
-          <>
-            <button type="button" onClick={onCreate} className="ui-btn-primary">
-              <IconPlus width={16} height={16} />
-              Add recipe
-            </button>
-            {rankedCount === 0 && (
-              <button type="button" onClick={onRandomize} className="ui-btn-secondary">
-                <IconShuffle width={16} height={16} />
-                Randomize
-              </button>
-            )}
-          </>
-        )}
-        {tab === 'ai' && (
-          <>
-            <button type="button" onClick={onAsk} className="ui-btn-primary">
-              Ask Nib
-            </button>
-            <button type="button" onClick={onRandomize} className="ui-btn-secondary">
-              <IconShuffle width={16} height={16} />
-              Randomize
-            </button>
-          </>
-        )}
-        {tab === 'mine' && !hasAnything && rankedCount > 0 && (
-          <button type="button" onClick={onGoKitchen} className="ui-btn-secondary">
-            Open kitchen
-          </button>
-        )}
-      </div>
-      {closest && rankedCount > 0 && tab === 'cooked' && closest.missing.length > 0 && (
-        <p className="mt-3 text-meta text-ink-mute">
-          Closest saved recipe: {closest.title}. Still need {closestNames}
-          {closest.missing.length > 3 ? ', and more' : ''}.
-        </p>
+      {tab === 'cooked' && savedCount > 0 && (
+        <button
+          type="button"
+          onClick={() => onShowTab(savedTab)}
+          className="ui-link mt-3"
+        >
+          See saved recipes
+          <IconArrow width={14} height={14} className="ml-1.5" />
+        </button>
       )}
     </div>
   );
