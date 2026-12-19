@@ -125,9 +125,11 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   and meal-reminder toggles. There is no "no AI" option. Skip is always
   available, Android Back moves one step back, and Menu has "Replay setup
   guide".
-- **Kitchen panel:** one picker with the item count and Clear all in the header.
-  The cook ticks and unticks in place; picked chips and tiles carry the basil
-tint, so there is no second list of the same items.
+- **Kitchen panel:** Clear all in the header; the app header already shows
+  the in-kitchen count. A segmented control switches between **My kitchen**,
+  which shows only the cook's items under their groups and is the default, and
+  **All ingredients**, the full list. The cook ticks and unticks in place;
+  picked chips and tiles carry the basil tint.
 - **Routes:** `/` shows the landing page on the first web visit and opens the
   workspace after the cook enters the app once (`tomo:entered-app`); the
   installed Android app always opens the workspace at `/`; `/app` is

@@ -131,11 +131,14 @@ fix the cause of any failure. Do not add a test framework unless asked.
   `onboardingVersion: 0`).
 - Kitchen (`src/components/KitchenPanel.jsx`): two styles from
   `prefs.kitchenStyle`: `accordion` (grouped folding lists) and `images`
-  (picture tiles from `public/ingredients/`). A pinned "In my kitchen" block
-  lists only the items the cook ticked. Selected chips use a basil tint and
+  (picture tiles from `public/ingredients/`). Two views in a segmented
+  control: **My kitchen** (the default when the kitchen has items) lists only
+  the ticked items under their groups, and **All ingredients** lists the full
+  catalogue. A search or the group filter always looks at the full list. An
+  empty kitchen starts on All ingredients. Selected chips use a basil tint and
   inset ring (no solid green check chip). Custom items, add-everyday-basics
-  shortcut, search, custom SelectMenu group filter, Randomize button and Ask
-  Nib button.
+  shortcut, search, SelectMenu group filter, Randomize button and Ask Nib
+  button.
 - Randomizer (`src/components/Randomizer.jsx`): the cook lists ingredients
   they have (or uses the ticked kitchen) and rolls a random cooking style, or
   picks one saved recipe (own or AI-saved) at random and opens its drawer. The

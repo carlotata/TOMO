@@ -51,21 +51,24 @@ export default function KitchenPanel({
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [groupOpen, setGroupOpen] = useState({});
+  // Start on the cook's own items. An empty kitchen starts on the full list so
+  // there is always something to pick.
+  const [view, setView] = useState(() => (have.size > 0 ? 'mine' : 'all'));
 
   const hasAnything = have.size > 0;
   const imageMode = kitchenStyle === 'images';
   const q = query.trim();
   const qLower = q.toLowerCase();
 
-  const customMap = useMemo(
-    () => Object.fromEntries(customItems.map((item) => [item.id, item])),
-    [customItems]
-  );
   useEffect(() => {
     if (categoryFilter === 'custom' && customItems.length === 0) {
       setCategoryFilter('all');
     }
   }, [categoryFilter, customItems.length]);
+
+  useEffect(() => {
+    if (!hasAnything && view === 'mine') setView('all');
+  }, [hasAnything, view]);
 
   const baseGroups = useMemo(
     () =>
@@ -74,6 +77,10 @@ export default function KitchenPanel({
         : GROUPS,
     [customItems]
   );
+
+  // "My kitchen" shows only the ticked items, still under their groups. A
+  // search always looks at the full list, so the cook can find and add more.
+  const mineView = view === 'mine' && q.length === 0;
 
   const groups = useMemo(
     () =>
@@ -87,13 +94,14 @@ export default function KitchenPanel({
           pickedCount: group.items.filter((item) => have.has(item.id)).length,
           items: group.items.filter(
             (item) =>
-              !qLower ||
-              item.name.toLowerCase().includes(qLower) ||
-              item.id.includes(qLower)
+              (!mineView || have.has(item.id)) &&
+              (!qLower ||
+                item.name.toLowerCase().includes(qLower) ||
+                item.id.includes(qLower))
           ),
         }))
         .filter((group) => group.items.length > 0),
-    [baseGroups, q.length, qLower, categoryFilter, have]
+    [baseGroups, q.length, qLower, categoryFilter, have, mineView]
   );
 
   const exactMatch =
@@ -121,7 +129,7 @@ export default function KitchenPanel({
   };
 
   const isOpen = (group, index) => {
-    if (q.length > 0 || categoryFilter !== 'all') return true;
+    if (mineView || q.length > 0 || categoryFilter !== 'all') return true;
     if (groupOpen[group.id] !== undefined) return groupOpen[group.id];
     if (!hasAnything) return index === 0;
     return group.pickedCount > 0;
@@ -132,22 +140,50 @@ export default function KitchenPanel({
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="ui-heading">Your kitchen</h2>
         {hasAnything && (
-          <div className="flex items-baseline gap-3">
-            <span className="text-label font-semibold tabular text-ink-mute" role="status">
-              {have.size} {have.size === 1 ? 'item' : 'items'}
-            </span>
-            <button type="button" onClick={onClearAll} className="ui-link whitespace-nowrap">
-              Clear all
-            </button>
-          </div>
+          <button type="button" onClick={onClearAll} className="ui-link whitespace-nowrap">
+            Clear all
+          </button>
         )}
       </div>
 
       <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-        {hasAnything
-          ? 'Tick or untick items below. Nib only sees what you ticked.'
-          : 'Pick what you have at home. Only your picks go to Nib.'}
+        {!hasAnything
+          ? 'Pick what you have at home. Only your picks go to Nib.'
+          : mineView
+            ? 'Untick an item to take it out. Nib only sees what you ticked.'
+            : 'Tick what you have. Nib only sees what you ticked.'}
       </p>
+
+      {hasAnything && (
+        <div
+          role="group"
+          aria-label="Kitchen view"
+          className="mt-3 grid grid-cols-2 gap-[3px] rounded-lg border border-line-strong bg-panel p-[3px]"
+        >
+          {[
+            { id: 'mine', label: 'My kitchen' },
+            { id: 'all', label: 'All ingredients' },
+          ].map((item) => {
+            // A search always looks at the full list, so it shows as the
+            // active view until the cook clears it.
+            const active = q.length > 0 ? item.id === 'all' : view === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setView(item.id);
+                  if (q.length > 0) setQuery('');
+                }}
+                className="inline-flex min-h-12 items-center justify-center whitespace-nowrap rounded-md px-2 text-sm font-semibold text-ink-soft transition-colors hover:bg-ink/5 hover:text-tomato-deep active:scale-[0.98] aria-pressed:bg-ink aria-pressed:text-cream sm:min-h-10"
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <form onSubmit={submitCustom} role="search" className="mt-3">
         <label
@@ -207,7 +243,7 @@ export default function KitchenPanel({
         value={categoryFilter}
         onChange={setCategoryFilter}
         options={[
-          { value: 'all', label: 'All ingredients' },
+          { value: 'all', label: 'All groups' },
           ...GROUPS.map((group) => ({ value: group.id, label: group.label })),
           ...(customItems.length > 0 ? [{ value: 'custom', label: 'My items' }] : []),
         ]}
@@ -225,12 +261,21 @@ export default function KitchenPanel({
 
       {groups.length === 0 ? (
         <div className="mt-4 rounded-lg border border-dashed border-line-strong bg-paper px-3 py-4">
-          <p className="text-sm font-semibold text-ink">No ingredient matches “{q}”.</p>
-          <p className="mt-1 text-sm text-ink-mute text-pretty">
-            {customItems.length >= MAX_CUSTOM
-              ? 'My items is full. Remove one to add another.'
-              : 'Add it as a custom item with the button above.'}
-          </p>
+          {q.length > 0 ? (
+            <>
+              <p className="text-sm font-semibold text-ink">No ingredient matches “{q}”.</p>
+              <p className="mt-1 text-sm text-ink-mute text-pretty">
+                {customItems.length >= MAX_CUSTOM
+                  ? 'My items is full. Remove one to add another.'
+                  : 'Add it as a custom item with the button above.'}
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-ink-mute text-pretty">
+              Nothing ticked in this group yet. Open All ingredients to add
+              something.
+            </p>
+          )}
         </div>
       ) : imageMode ? (
         <div className="mt-3">
@@ -241,9 +286,11 @@ export default function KitchenPanel({
                   {group.label}
                 </h3>
                 <span className="text-label font-semibold tabular text-ink-mute">
-                  {group.pickedCount > 0 && (
-                    <span className="mr-2 text-basil">{group.pickedCount} in kitchen</span>
-                  )}
+                  {!mineView &&
+                    group.pickedCount > 0 &&
+                    group.items.length > group.pickedCount && (
+                      <span className="mr-2 text-basil">{group.pickedCount} in kitchen</span>
+                    )}
                   {group.items.length}
                 </span>
               </div>
@@ -304,35 +351,47 @@ export default function KitchenPanel({
             const open = isOpen(group, index);
             return (
               <section key={group.id} className="border-t border-line">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setGroupOpen(() => {
-                      const next = {};
-                      for (const item of groups) next[item.id] = false;
-                      next[group.id] = !open;
-                      return next;
-                    })
-                  }
-                  aria-expanded={open}
-                  aria-controls={`kitchen-group-${group.id}`}
-                  className="flex min-h-12 w-full items-center justify-between gap-2 py-2 text-left"
-                >
-                  <span className="text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
-                    {group.label}
-                  </span>
-                  <span className="flex items-center gap-2 text-label font-semibold tabular text-ink-mute">
-                    {group.pickedCount > 0 && (
-                      <span className="text-basil">{group.pickedCount} picked</span>
-                    )}
-                    <span>{group.items.length}</span>
-                    <IconChevron
-                      width={16}
-                      height={16}
-                      className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-                    />
-                  </span>
-                </button>
+                {mineView ? (
+                  <div className="flex min-h-12 w-full items-center justify-between gap-2 py-2">
+                    <h3 className="text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
+                      {group.label}
+                    </h3>
+                    <span className="text-label font-semibold tabular text-ink-mute">
+                      {group.items.length}
+                    </span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setGroupOpen(() => {
+                        const next = {};
+                        for (const item of groups) next[item.id] = false;
+                        next[group.id] = !open;
+                        return next;
+                      })
+                    }
+                    aria-expanded={open}
+                    aria-controls={`kitchen-group-${group.id}`}
+                    className="flex min-h-12 w-full items-center justify-between gap-2 py-2 text-left"
+                  >
+                    <span className="text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
+                      {group.label}
+                    </span>
+                    <span className="flex items-center gap-2 text-label font-semibold tabular text-ink-mute">
+                      {group.pickedCount > 0 &&
+                        group.items.length > group.pickedCount && (
+                          <span className="text-basil">{group.pickedCount} picked</span>
+                        )}
+                      <span>{group.items.length}</span>
+                      <IconChevron
+                        width={16}
+                        height={16}
+                        className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+                      />
+                    </span>
+                  </button>
+                )}
 
                 {open && (
                   <div id={`kitchen-group-${group.id}`} className="flex flex-wrap gap-2 pb-3">
