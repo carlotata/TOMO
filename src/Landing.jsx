@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { GROUPS, INGREDIENT_MAP, INGREDIENTS, ingredientImage } from './lib/ingredients.js';
 import Nib from './lib/Nib.jsx';
 import { dismissBootSplash } from './lib/Splash.jsx';
@@ -6,11 +6,16 @@ import {
   IconArrow,
   IconChat,
   IconCheck,
+  IconChevron,
+  IconClose,
   IconCloud,
   IconCpu,
   IconDownload,
   IconGlobe,
+  IconGrid,
   IconKitchen,
+  IconList,
+  IconMenu,
   IconShuffle,
 } from './lib/icons.jsx';
 
@@ -61,6 +66,15 @@ const FEATURES = [
   },
 ];
 
+const MENU_LINKS = [
+  { href: '#demo', label: 'Try the kitchen' },
+  { href: '#features', label: 'Three steps' },
+  { href: '#modes', label: 'Ask Nib' },
+  { href: '#android', label: 'Android app' },
+  { href: '/app', label: 'Open Tomo' },
+  { href: '/terms?from=landing', label: 'Terms' },
+];
+
 const APK_STEPS = [
   'Tap “Download Android APK”.',
   'Open the file when it finishes.',
@@ -82,6 +96,128 @@ const SAFARI_STEPS = [
   'Tap “Add”, then open Tomo from your home screen.',
 ];
 
+function DemoKitchen({ demoHave, toggleDemo, kitchenStyle }) {
+  const [openGroup, setOpenGroup] = useState('vegetables');
+
+  const demoGroups = useMemo(
+    () =>
+      GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => DEMO_INGREDIENTS.includes(item.id)),
+      })).filter((group) => group.items.length > 0),
+    []
+  );
+
+  if (kitchenStyle === 'images') {
+    return (
+      <div className="mt-4 space-y-4">
+        {demoGroups.map((group) => (
+          <section key={group.id}>
+            <h3 className="text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
+              {group.label}
+            </h3>
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {group.items.map((item) => {
+                const active = demoHave.has(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggleDemo(item.id)}
+                    className={`flex min-h-[92px] flex-col items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 text-center transition-colors active:scale-[0.98] ${
+                      active
+                        ? 'border-basil bg-basil-tint shadow-[inset_0_0_0_1px_var(--color-basil)] hover:bg-basil-tint-hover'
+                        : 'border-line-strong bg-paper hover:border-ink'
+                    }`}
+                  >
+                    <img
+                      src={ingredientImage(item.id)}
+                      alt=""
+                      loading="lazy"
+                      draggable="false"
+                      className="size-12 flex-none select-none object-contain"
+                    />
+                    <span
+                      className={`text-[12px] leading-tight ${
+                        active ? 'font-bold text-ink' : 'font-semibold text-ink-soft'
+                      }`}
+                    >
+                      {item.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-4" role="group" aria-label="Demo ingredients">
+      {demoGroups.map((group) => {
+        const open = openGroup === group.id;
+        return (
+          <section key={group.id} className="border-t border-line">
+            <button
+              type="button"
+              onClick={() => setOpenGroup(open ? null : group.id)}
+              aria-expanded={open}
+              className="flex min-h-12 w-full items-center justify-between gap-2 py-2 text-left"
+            >
+              <span className="text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
+                {group.label}
+              </span>
+              <span className="flex items-center gap-2 text-label font-semibold tabular text-ink-mute">
+                {group.items.filter((item) => demoHave.has(item.id)).length > 0 && (
+                  <span className="text-basil">
+                    {group.items.filter((item) => demoHave.has(item.id)).length} picked
+                  </span>
+                )}
+                <span>{group.items.length}</span>
+                <IconChevron
+                  width={16}
+                  height={16}
+                  className={`flex-none text-ink-mute transition-transform duration-200 ${
+                    open ? 'rotate-180' : ''
+                  }`}
+                />
+              </span>
+            </button>
+            {open && (
+              <div className="flex flex-wrap gap-2 pb-3">
+                {group.items.map((item) => {
+                  const active = demoHave.has(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleDemo(item.id)}
+                      className="ui-chip !min-h-12 sm:!min-h-11"
+                    >
+                      <img
+                        src={ingredientImage(item.id)}
+                        alt=""
+                        loading="lazy"
+                        draggable="false"
+                        className="size-5 flex-none select-none object-contain"
+                      />
+                      {item.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Landing() {
   useEffect(() => {
     dismissBootSplash();
@@ -89,6 +225,26 @@ export default function Landing() {
   const [downloading, setDownloading] = useState(false);
   const [demoHave, setDemoHave] = useState(() => new Set(['egg', 'rice', 'onion']));
   const [rolled, setRolled] = useState('');
+  const [kitchenStyle, setKitchenStyle] = useState('accordion');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeBtnRef = useRef(null);
+
+  // Full-page menu: Escape closes, body scroll locks, focus moves to close.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    const timer = window.setTimeout(() => closeBtnRef.current?.focus(), 40);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener('keydown', onKey);
+      window.clearTimeout(timer);
+    };
+  }, [menuOpen]);
 
   const toggleDemo = (id) => {
     setDemoHave((previous) => {
@@ -118,8 +274,8 @@ export default function Landing() {
 
   return (
     <div className="min-h-dvh bg-paper text-ink">
-      <header className="bg-tomato pt-safe text-cream">
-        <div className="ui-page flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3.5 sm:py-4">
+      <header className="sticky top-0 z-30 bg-tomato pt-safe text-cream">
+        <div className="ui-page flex items-center justify-between gap-x-6 gap-y-3 py-3.5 sm:py-4">
           <a href="/landing" className="flex min-w-0 items-center gap-2.5">
             <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-11">
               <Nib size={34} title="Nib, the Tomo kitchen sprite" />
@@ -133,7 +289,7 @@ export default function Landing() {
               </span>
             </span>
           </a>
-          <nav aria-label="Landing links" className="flex flex-none items-center gap-2">
+          <nav aria-label="Landing links" className="hidden flex-none items-center gap-2 sm:flex">
             <a
               href="/terms?from=landing"
               className="min-h-11 px-2 py-2 text-sm font-semibold text-cream-soft hover:text-cream"
@@ -145,8 +301,85 @@ export default function Landing() {
               <IconArrow width={16} height={16} />
             </a>
           </nav>
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+            aria-haspopup="dialog"
+            className="on-tomato grid size-12 flex-none place-items-center rounded-lg text-cream transition-colors hover:bg-cream/15 active:scale-95 sm:hidden"
+          >
+            <IconMenu width={24} height={24} />
+          </button>
         </div>
       </header>
+
+      {menuOpen && (
+        <div
+          className="landing-menu fixed inset-0 z-50 flex flex-col bg-tomato pt-safe text-cream"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Landing menu"
+        >
+          <div className="ui-page flex flex-none items-center justify-between py-3.5">
+            <span className="flex items-center gap-2.5">
+              <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream">
+                <Nib size={32} title="" />
+              </span>
+              <span className="font-display text-hero-sm font-extrabold uppercase leading-none tracking-[0.015em]">
+                Tomo
+              </span>
+            </span>
+            <button
+              ref={closeBtnRef}
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              aria-label="Close menu"
+              className="on-tomato grid size-12 flex-none place-items-center rounded-lg text-cream transition-colors hover:bg-cream/15 active:scale-95"
+            >
+              <IconClose width={24} height={24} />
+            </button>
+          </div>
+
+          <nav
+            aria-label="Landing sections"
+            className="ui-page flex min-h-0 flex-1 flex-col justify-center"
+          >
+            <ul className="list-none p-0">
+              {MENU_LINKS.map((link, index) => (
+                <li
+                  key={link.href}
+                  className="landing-menu-item border-b border-cream/20"
+                  style={{ '--i': index }}
+                >
+                  <a
+                    href={link.href}
+                    onClick={() => setMenuOpen(false)}
+                    className="group flex min-h-16 items-center justify-between gap-4 py-2 font-display text-hero-sm font-extrabold uppercase leading-none tracking-[0.015em] text-cream transition-colors hover:text-cream-soft"
+                  >
+                    <span>{link.label}</span>
+                    <IconArrow
+                      width={24}
+                      height={24}
+                      className="flex-none -translate-x-2 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100"
+                    />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div className="landing-menu-foot ui-page flex flex-none flex-wrap items-center justify-between gap-3 border-t border-cream/20 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <p className="text-meta font-semibold text-cream-soft">
+              Cook from what you have.
+            </p>
+            <a href="/app" onClick={() => setMenuOpen(false)} className="ui-btn-cream">
+              Launch Tomo
+              <IconArrow width={16} height={16} />
+            </a>
+          </div>
+        </div>
+      )}
 
       <main className="ui-page pb-16 pt-7 sm:pt-10">
         <section className="max-w-[62ch]">
@@ -188,15 +421,15 @@ export default function Landing() {
           </div>
         </section>
 
-        <section aria-labelledby="demo-title" className="mt-9 sm:mt-11">
+        <section id="demo" aria-labelledby="demo-title" className="mt-9 scroll-mt-24 sm:mt-11">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
             <div className="min-w-0">
               <h2 id="demo-title" className="ui-heading">
                 Try the kitchen
               </h2>
               <p className="mt-1.5 max-w-[58ch] text-sm text-ink-mute text-pretty">
-                Tap ingredients you have, then roll a cooking style. In the app,
-                Nib writes the meal around this list.
+                Tap ingredients you have, then roll a style. Pick the kitchen
+                style you like best.
               </p>
             </div>
             <p
@@ -210,33 +443,40 @@ export default function Landing() {
           </div>
 
           <div className="mt-4 rounded-xl border border-line-strong bg-panel p-4 sm:p-5">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Demo ingredients">
-              {DEMO_INGREDIENTS.map((id) => {
-                const active = demoHave.has(id);
+            <div
+              role="group"
+              aria-label="Kitchen style"
+              className="grid grid-cols-2 gap-1 rounded-lg border border-line-strong bg-paper p-1"
+            >
+              {[
+                { id: 'accordion', label: 'Accordion', Icon: IconList },
+                { id: 'images', label: 'Images', Icon: IconGrid },
+              ].map((option) => {
+                const active = kitchenStyle === option.id;
                 return (
                   <button
-                    key={id}
+                    key={option.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => toggleDemo(id)}
-                    className={`inline-flex min-h-12 items-center gap-2.5 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors active:scale-[0.98] sm:min-h-11 ${
+                    onClick={() => setKitchenStyle(option.id)}
+                    className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition-colors sm:min-h-11 ${
                       active
-                        ? 'border-basil bg-basil text-paper hover:bg-basil-deep'
-                        : 'border-line-strong bg-paper text-ink-soft hover:border-ink hover:text-ink'
+                        ? 'bg-ink text-cream'
+                        : 'text-ink-soft hover:bg-panel hover:text-ink'
                     }`}
                   >
-                    <img
-                      src={ingredientImage(id)}
-                      alt=""
-                      loading="lazy"
-                      draggable="false"
-                      className="size-6 flex-none select-none object-contain"
-                    />
-                    {INGREDIENT_MAP[id]?.name || id}
+                    <option.Icon width={16} height={16} />
+                    {option.label}
                   </button>
                 );
               })}
             </div>
+
+            <DemoKitchen
+              demoHave={demoHave}
+              toggleDemo={toggleDemo}
+              kitchenStyle={kitchenStyle}
+            />
 
             <div className="mt-4 flex flex-col gap-3 border-t-2 border-ink pt-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
@@ -263,8 +503,7 @@ export default function Landing() {
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-ink-mute text-pretty">
-                {INGREDIENTS.length} ingredients in {GROUPS.length} groups,
-                with everyday basics included.
+                {INGREDIENTS.length} ingredients in {GROUPS.length} groups.
               </p>
               <a href="/app" className="ui-link inline-flex items-center gap-1.5">
                 Open Tomo with your own kitchen
@@ -274,7 +513,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section aria-labelledby="features-title" className="mt-9 sm:mt-11">
+        <section id="features" aria-labelledby="features-title" className="mt-9 scroll-mt-24 sm:mt-11">
           <h2 id="features-title" className="ui-heading">
             Three steps to dinner
           </h2>
@@ -305,7 +544,7 @@ export default function Landing() {
           </ol>
         </section>
 
-        <section aria-labelledby="nib-title" className="mt-9 sm:mt-11">
+        <section id="modes" aria-labelledby="nib-title" className="mt-9 scroll-mt-24 sm:mt-11">
           <h2 id="nib-title" className="ui-heading">
             Ask Nib in two ways
           </h2>
@@ -403,7 +642,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section aria-labelledby="install-title" className="mt-9 sm:mt-11">
+        <section id="android" aria-labelledby="install-title" className="mt-9 scroll-mt-24 sm:mt-11">
           <div className="rounded-xl border border-line-strong bg-panel p-4 sm:p-5">
             <p className="ui-label">Android first</p>
             <h2 id="install-title" className="ui-heading mt-1.5">
