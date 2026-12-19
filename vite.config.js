@@ -17,10 +17,32 @@ function isWebllmChunk(item) {
   return ids.some((id) => id.includes(WEBLLM_HINT)) || /(^|\/)lib-/.test(item.fileName || '');
 }
 
-// Builds sw.js from sw.template.js and injects the hashed JS, CSS and font
-// files, so the service worker can precache all of them on install. Chat,
-// landing and terms chunks are precached too; only the WebLLM library is left
-// out. Also emits version.json with the asset list for Android live updates.
+// Static import closure of the app entry and the workspace App chunk: the
+// shell JS and CSS the app needs to boot. Lazy route and panel chunks are
+// left out and get cached at runtime by the service worker fetch handler.
+function collectShellFiles(bundle) {
+  const files = new Set();
+  const visit = (chunk) => {
+    if (!chunk || chunk.type !== 'chunk' || files.has(chunk.fileName)) return;
+    files.add(chunk.fileName);
+    for (const imported of chunk.imports || []) visit(bundle[imported]);
+    for (const css of chunk.viteMetadata?.importedCss || []) files.add(css);
+  };
+  for (const item of Object.values(bundle)) {
+    if (item.type !== 'chunk') continue;
+    const facade = String(item.facadeModuleId || '').replace(/\\/g, '/');
+    if (item.isEntry || item.name === 'App' || facade.endsWith('/src/App.jsx')) {
+      visit(item);
+    }
+  }
+  return files;
+}
+
+// Builds sw.js from sw.template.js and injects the shell JS, CSS and font
+// files, so the service worker can precache them on install. Lazy route and
+// panel chunks and the WebLLM library are left out; the fetch handler caches
+// lazy chunks on first use. Also emits version.json with the full asset list
+// for updates.
 function tomoServiceWorker() {
   return {
     name: 'tomo-sw',
@@ -32,10 +54,12 @@ function tomoServiceWorker() {
         .map(([file]) => '/' + file)
         .sort();
       const ingredientAssets = ['/ingredients/sprite.svg'];
+      const shellFiles = collectShellFiles(bundle);
       const precacheBuilt = [
         ...builtEntries
           .filter(([file]) => /\.(js|css|woff2?|ttf)$/.test(file))
           .filter(([, item]) => !isWebllmChunk(item))
+          .filter(([file]) => shellFiles.has(file) || /\.(woff2?|ttf)$/.test(file))
           .map(([file]) => '/' + file),
         ...ingredientAssets,
       ].sort();

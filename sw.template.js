@@ -1,17 +1,16 @@
 // Tomo offline service worker.
-// Precache on install: the app shell, the icons, the mascot, every route and
-// every built JS, CSS and font file except the lazy WebLLM library (the build
-// fills in __BUILT_ASSETS__). Then serve everything cache-first so the app,
-// the chat panel and the Nib assistant work with no network after the first
-// visit. The downloaded Tomo Model lives in webllm/* caches and is never
-// deleted by a Tomo app update.
+// Precache on install: the app shell, the icons, the mascot and the entry JS,
+// CSS and font files except the lazy WebLLM library (the build fills in
+// __BUILT_ASSETS__). Lazy route and panel chunks are cached by the fetch
+// handler on first use. Then serve everything cache-first so the app, the chat
+// panel and the Nib assistant work with no network after the first visit. The
+// downloaded Tomo Model lives in webllm/* caches and is never deleted by a
+// Tomo app update.
 
 const CACHE = __CACHE_VERSION__;
 const PRECACHE = [
   '/',
   '/index.html',
-  '/landing',
-  '/terms',
   '/manifest.webmanifest',
   '/icon.svg',
   '/icon-maskable.svg',

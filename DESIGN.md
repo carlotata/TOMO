@@ -24,82 +24,82 @@ colors:
   drawer-shadow: "rgb(8 16 12 / 0.45)"
 typography:
   display:
-    fontFamily: "Big Shoulders Display, Arial Narrow, Helvetica Neue, sans-serif"
+    fontFamily: "Big Shoulders Display, Big Shoulders Fallback, Arial Narrow, Helvetica Neue, sans-serif"
     fontSize: "42px"
     fontWeight: 800
     lineHeight: 0.92
     letterSpacing: "0.015em"
   display-phone:
-    fontFamily: "Big Shoulders Display, Arial Narrow, Helvetica Neue, sans-serif"
+    fontFamily: "Big Shoulders Display, Big Shoulders Fallback, Arial Narrow, Helvetica Neue, sans-serif"
     fontSize: "34px"
     fontWeight: 800
     lineHeight: 0.92
     letterSpacing: "0.012em"
   figure:
-    fontFamily: "Big Shoulders Display, Arial Narrow, Helvetica Neue, sans-serif"
+    fontFamily: "Big Shoulders Display, Big Shoulders Fallback, Arial Narrow, Helvetica Neue, sans-serif"
     fontSize: "38px"
     fontWeight: 800
     lineHeight: 0.85
     letterSpacing: "0.01em"
   figure-sm:
-    fontFamily: "Big Shoulders Display, Arial Narrow, Helvetica Neue, sans-serif"
+    fontFamily: "Big Shoulders Display, Big Shoulders Fallback, Arial Narrow, Helvetica Neue, sans-serif"
     fontSize: "30px"
     fontWeight: 800
     lineHeight: 0.85
     letterSpacing: "0.01em"
   heading:
-    fontFamily: "Big Shoulders Display, Arial Narrow, Helvetica Neue, sans-serif"
+    fontFamily: "Big Shoulders Display, Big Shoulders Fallback, Arial Narrow, Helvetica Neue, sans-serif"
     fontSize: "30px"
     fontWeight: 700
     lineHeight: 0.95
     letterSpacing: "0.015em"
   heading-phone:
-    fontFamily: "Big Shoulders Display, Arial Narrow, Helvetica Neue, sans-serif"
+    fontFamily: "Big Shoulders Display, Big Shoulders Fallback, Arial Narrow, Helvetica Neue, sans-serif"
     fontSize: "26px"
     fontWeight: 700
     lineHeight: 0.95
     letterSpacing: "0.015em"
   title:
-    fontFamily: "Big Shoulders Display, Arial Narrow, Helvetica Neue, sans-serif"
+    fontFamily: "Big Shoulders Display, Big Shoulders Fallback, Arial Narrow, Helvetica Neue, sans-serif"
     fontSize: "26px"
     fontWeight: 700
     lineHeight: 1
     letterSpacing: "0.012em"
   title-phone:
-    fontFamily: "Big Shoulders Display, Arial Narrow, Helvetica Neue, sans-serif"
+    fontFamily: "Big Shoulders Display, Big Shoulders Fallback, Arial Narrow, Helvetica Neue, sans-serif"
     fontSize: "24px"
     fontWeight: 700
     lineHeight: 1
     letterSpacing: "0.012em"
   status-figure:
-    fontFamily: "Big Shoulders Display, Arial Narrow, Helvetica Neue, sans-serif"
+    fontFamily: "Big Shoulders Display, Big Shoulders Fallback, Arial Narrow, Helvetica Neue, sans-serif"
     fontSize: "19px"
     fontWeight: 800
     lineHeight: 1
     letterSpacing: "0.02em"
   body:
-    fontFamily: "Schibsted Grotesk, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
+    fontFamily: "Schibsted Grotesk, Schibsted Fallback, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.5
   body-sm:
-    fontFamily: "Schibsted Grotesk, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
+    fontFamily: "Schibsted Grotesk, Schibsted Fallback, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.45
   meta:
-    fontFamily: "Schibsted Grotesk, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
+    fontFamily: "Schibsted Grotesk, Schibsted Fallback, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
     fontSize: "13px"
     fontWeight: 500
     lineHeight: 1.4
   label:
-    fontFamily: "Schibsted Grotesk, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
+    fontFamily: "Schibsted Grotesk, Schibsted Fallback, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
     fontSize: "11px"
     fontWeight: 700
     lineHeight: 1.2
     letterSpacing: "0.08em"
   label-sm:
-    fontFamily: "Schibsted Grotesk, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
+    fontFamily: "Schibsted Grotesk, Schibsted Fallback, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
     fontSize: "12px"
     fontWeight: 700
     lineHeight: 1.2

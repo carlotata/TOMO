@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { INGREDIENT_MAP } from './lib/ingredients.js';
 import { normalizeLearnedList } from './lib/learn.js';
 import {
@@ -36,10 +36,10 @@ const ChatPanel = lazy(() => import('./lib/ChatPanel.jsx'));
 const SystemSettings = lazy(() => import('./lib/SystemSettings.jsx'));
 const OfflineDialog = lazy(() => import('./lib/OfflineCheck.jsx'));
 import Nib from './lib/Nib.jsx';
-import Onboarding from './Onboarding.jsx';
-import KitchenPanel from './components/KitchenPanel.jsx';
+const Onboarding = lazy(() => import('./Onboarding.jsx'));
+const KitchenPanel = lazy(() => import('./components/KitchenPanel.jsx'));
 const Randomizer = lazy(() => import('./components/Randomizer.jsx'));
-import RecipeList from './components/RecipeList.jsx';
+const RecipeList = lazy(() => import('./components/RecipeList.jsx'));
 const RecipeDrawer = lazy(() => import('./components/RecipeDrawer.jsx'));
 const RecipeEditor = lazy(() => import('./components/RecipeEditor.jsx'));
 const ConfirmDialog = lazy(() => import('./components/ConfirmDialog.jsx'));
@@ -242,6 +242,7 @@ export default function App() {
   const [deletingRecipe, setDeletingRecipe] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
   const [updating, setUpdating] = useState(false);
+  const [onboardingModelStep, setOnboardingModelStep] = useState(false);
   const [activeId, setActiveId] = useState(null);
   const [mobileTab, setMobileTab] = useState('kitchen');
   const [chatOpen, setChatOpen] = useState(false);
@@ -259,7 +260,11 @@ export default function App() {
   const [headerHeight, setHeaderHeight] = useState(0);
 
   const online = useOnlineStatus();
-  const modelApi = useLocalModel(prefs.modelTier);
+  // Check WebGPU only in Offline mode or once the onboarding model step opens.
+  const modelApi = useLocalModel(
+    prefs.modelTier,
+    prefs.chatEngine === 'offline' || onboardingModelStep
+  );
 
   const learnedRef = useRef([]);
   const customItemsRef = useRef(customItems);
@@ -312,18 +317,11 @@ export default function App() {
     setSetting('prefs', next);
   };
 
-  // Boot splash: wait for the self-hosted faces, with a short floor so the
-  // mascot frame is readable.
+  // Boot splash: a short floor so the mascot frame is readable. Fonts do not
+  // block the splash; the metric fallbacks keep the swap calm.
   useEffect(() => {
-    let alive = true;
-    const floor = new Promise((resolve) => setTimeout(resolve, 380));
-    const fonts = document.fonts?.ready ?? Promise.resolve();
-    Promise.all([floor, fonts]).then(() => {
-      if (alive) setBooting(false);
-    });
-    return () => {
-      alive = false;
-    };
+    const timer = window.setTimeout(() => setBooting(false), 380);
+    return () => window.clearTimeout(timer);
   }, []);
 
   // Load the saved chat, learned recipes and settings. Nothing shows until
@@ -475,6 +473,10 @@ export default function App() {
 
   const onboardingOpen =
     hydrated && (prefs.onboardingVersion !== ONBOARDING_VERSION || !prefs.onboarded);
+  useEffect(() => {
+    if (!onboardingOpen) setOnboardingModelStep(false);
+  }, [onboardingOpen]);
+  const requestModelStep = useCallback(() => setOnboardingModelStep(true), []);
   const anyDismissible = Boolean(
           pendingDeleteId ||
       recipeDraft ||
@@ -1396,18 +1398,20 @@ export default function App() {
             }`}
             aria-label="Your kitchen"
           >
-            <KitchenPanel
-              have={have}
-              customItems={customItems}
-              kitchenStyle={prefs.kitchenStyle}
-              onToggle={toggle}
-              onAddCustom={addCustomItem}
-              onRemoveCustom={removeCustomItem}
-              onClearAll={clearAll}
-              onPickStaples={pickStarterStaples}
-              onAsk={askWithKitchen}
-              onRandomize={() => setRandomizerOpen(true)}
-            />
+            <Suspense fallback={<KitchenFallback />}>
+              <KitchenPanel
+                have={have}
+                customItems={customItems}
+                kitchenStyle={prefs.kitchenStyle}
+                onToggle={toggle}
+                onAddCustom={addCustomItem}
+                onRemoveCustom={removeCustomItem}
+                onClearAll={clearAll}
+                onPickStaples={pickStarterStaples}
+                onAsk={askWithKitchen}
+                onRandomize={() => setRandomizerOpen(true)}
+              />
+            </Suspense>
           </aside>
 
           <section
@@ -1417,26 +1421,28 @@ export default function App() {
             aria-label="Recipes"
             className={`min-w-0 scroll-mt-32 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pb-16 lg:pr-1 ${mobileTab === 'recipes' ? 'block' : 'hidden lg:block'}`}
           >
-            <RecipeList
-              ranked={ranked}
-              have={have}
-              hasAnything={hasAnything}
-              topReady={topReady}
-              closest={closest}
-              cookedLog={cookedLog}
-              onOpen={setActiveId}
-              onCreate={() => openRecipeEditor()}
-              onAsk={openAsk}
-              onRandomize={() => setRandomizerOpen(true)}
-              onGoKitchen={goKitchen}
-              onLongPress={(recipe) => setQuickRecipeId(recipe.id)}
-              ideas={ideas}
-              ideasLoading={ideasLoading}
-              ideasError={ideasError}
-              onGetIdeas={fetchIdeas}
-              onUseIdea={useIdea}
-              nameOf={(id) => nameOf(id)}
-            />
+            <Suspense fallback={<RecipesFallback />}>
+              <RecipeList
+                ranked={ranked}
+                have={have}
+                hasAnything={hasAnything}
+                topReady={topReady}
+                closest={closest}
+                cookedLog={cookedLog}
+                onOpen={setActiveId}
+                onCreate={() => openRecipeEditor()}
+                onAsk={openAsk}
+                onRandomize={() => setRandomizerOpen(true)}
+                onGoKitchen={goKitchen}
+                onLongPress={(recipe) => setQuickRecipeId(recipe.id)}
+                ideas={ideas}
+                ideasLoading={ideasLoading}
+                ideasError={ideasError}
+                onGetIdeas={fetchIdeas}
+                onUseIdea={useIdea}
+                nameOf={(id) => nameOf(id)}
+              />
+            </Suspense>
           </section>
         </main>
 
@@ -1628,11 +1634,14 @@ export default function App() {
       </Suspense>
 
       {onboardingOpen && (
-        <Onboarding
-          modelApi={modelApi}
-          onFinish={finishOnboarding}
-          onSkip={skipOnboarding}
-        />
+        <Suspense fallback={<Splash />}>
+          <Onboarding
+            modelApi={modelApi}
+            onFinish={finishOnboarding}
+            onSkip={skipOnboarding}
+            onModelStep={requestModelStep}
+          />
+        </Suspense>
       )}
 
       {updating && (
@@ -1657,6 +1666,34 @@ export default function App() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function KitchenFallback() {
+  return (
+    <div className="ui-panel min-h-[320px]" role="status" aria-label="Loading kitchen">
+      <div className="h-4 w-24 animate-skeleton rounded-sm bg-line" />
+      <div className="mt-2 h-3 w-40 animate-skeleton rounded-sm bg-line" />
+      <div className="mt-5 grid grid-cols-2 gap-2">
+        {[0, 1, 2, 3, 4, 5].map((index) => (
+          <div key={index} className="h-10 animate-skeleton rounded-md bg-line" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function RecipesFallback() {
+  return (
+    <div className="ui-panel min-h-[320px]" role="status" aria-label="Loading recipes">
+      <div className="h-4 w-32 animate-skeleton rounded-sm bg-line" />
+      <div className="mt-3 h-3 w-56 animate-skeleton rounded-sm bg-line" />
+      <div className="mt-5 space-y-3">
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="h-20 rounded-lg border border-line bg-line/40" />
+        ))}
+      </div>
     </div>
   );
 }

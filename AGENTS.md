@@ -99,8 +99,9 @@ fix the cause of any failure. Do not add a test framework unless asked.
 ## App behaviour to preserve
 
 - Routes: `/` and `/app` render `src/App.jsx` (the workspace); `/landing`
-  renders `src/Landing.jsx`; `/terms` renders `src/Terms.jsx`. The switch is
-  in `src/main.jsx`. `vercel.json` rewrites `/app`, `/app/*`, `/landing` and
+  renders `src/Landing.jsx`; `/terms` renders `src/Terms.jsx`. All three are
+  lazy chunks switched in `src/main.jsx`. Onboarding, KitchenPanel and
+  RecipeList are lazy chunks inside the workspace. `vercel.json` rewrites `/app`, `/app/*`, `/landing` and
   `/terms` to `/index.html`.
 - Onboarding (`src/Onboarding.jsx`): a four-step one-time flow, versioned by
   `ONBOARDING_VERSION` in `src/lib/db.js` (currently 3). A cook sees it when
@@ -170,20 +171,25 @@ fix the cause of any failure. Do not add a test framework unless asked.
   `prefs.modelTier` is `'lite'` (default): `SmolLM2-360M-Instruct-q4f16_1-MLC`,
   about 380 MB. `'full'`: `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, about 1.6 GB.
   WebGPU is required; local generation uses temperature 0.8, topP 0.95 and 650
-  tokens. Nothing downloads until the user confirms in onboarding, Menu or Chat
-  settings; download works on web and Android and has a Cancel button
+  tokens. WebGPU is checked only when Offline mode is active or the onboarding
+  model step opens (`useLocalModel(tier, enabled)`). Nothing downloads until
+  the user confirms in onboarding, Menu or Chat settings; download works on
+  web and Android and has a Cancel button
   (`cancelDownload()`) and Delete model. Download state is tracked with a
   completion marker plus `webllm/*` caches; delete unloads the engine and
   refuses while a download is running. The WebLLM chunk is lazy and not
   precached by the service worker.
-- PWA: `public/manifest.webmanifest`; `sw.template.js` is filled with built
-  assets (minus WebLLM chunks) and all `public/ingredients/*.svg` by the
-  `tomo-sw` Vite plugin during build and emitted as `dist/sw.js`, with
-  `dist/version.json` (`build`, `buildTime`, `apkUrl`, asset `files`).
-  Precache includes `/`, `/index.html`, `/landing`, `/terms`, icons, manifest,
-  Nib portrait, ingredient pictures and built assets. The worker deletes only
-  old `tomo-*` caches; `webllm/*` stays. `src/main.jsx` registers it only in
-  production. Do not manually create `public/sw.js`.
+- PWA: `public/manifest.webmanifest`; `sw.template.js` is filled with the
+  app shell (static import closure of the entry and workspace `App` chunks),
+  fonts and `/ingredients/sprite.svg` by the `tomo-sw` Vite plugin during
+  build and emitted as `dist/sw.js`, with `dist/version.json` (`build`,
+  `buildTime`, `apkUrl`, full asset `files`). Precache includes `/`,
+  `/index.html`, icons, manifest, Nib portrait, sprite and shell assets. Lazy
+  route and panel chunks (Landing, Terms, Onboarding, KitchenPanel, RecipeList,
+  overlays) and WebLLM are not precached; the fetch handler caches lazy chunks
+  on first use. The worker deletes only old `tomo-*` caches; `webllm/*` stays.
+  `src/main.jsx` registers it only in production. Do not manually create
+  `public/sw.js`.
 - Icon asset names use hyphens, not spaces (`sweet-potato.svg`), because the
   Android OTA updater's safe path regex rejects spaces.
 - Updates (`src/lib/updater.js`): compare `__APP_BUILD__` with `/version.json`

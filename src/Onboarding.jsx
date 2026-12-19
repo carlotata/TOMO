@@ -70,7 +70,7 @@ function StepIcon({ children }) {
 // Four-step first-run setup. It covers every Settings choice: name, kitchen
 // picks, country, kitchen style with samples, answer mode, model size, saving
 // Nib recipes and meal reminders. One-time per onboarding version.
-export default function Onboarding({ modelApi, onFinish, onSkip }) {
+export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) {
   const panelRef = useRef(null);
   const stepRef = useRef(0);
   useFocusTrap(panelRef, true);
@@ -129,6 +129,11 @@ export default function Onboarding({ modelApi, onFinish, onSkip }) {
   useEffect(() => {
     panelRef.current?.focus({ preventScroll: true });
   }, [step]);
+
+  // Ask App to check WebGPU only when the model step opens.
+  useEffect(() => {
+    if (stepName === 'mode') onModelStep?.();
+  }, [stepName, onModelStep]);
 
   // Keep the workspace behind the guide from scrolling under it.
   useEffect(() => {
@@ -446,7 +451,7 @@ export default function Onboarding({ modelApi, onFinish, onSkip }) {
                 or Chat settings.
               </p>
 
-              {(support.phase === 'checking' || modelApi.downloadState.phase === 'downloading') && (
+              {((support.phase === 'idle' || support.phase === 'checking') || modelApi.downloadState.phase === 'downloading') && (
                 <div
                   className="mt-4 flex items-center gap-3 rounded-xl border border-line-strong bg-panel p-3"
                   role="status"
@@ -537,7 +542,7 @@ export default function Onboarding({ modelApi, onFinish, onSkip }) {
                         Download offline Tomo Model
                       </span>
                       <span className="mt-1 block text-sm text-ink-soft text-pretty">
-                        {support.phase === 'checking'
+                        {support.phase === 'idle' || support.phase === 'checking'
                           ? 'Checking this device…'
                           : offlineSupported
                             ? `${model.label} · ${model.sizeText} one-time download. Works with no internet after that. You can use Tomo while it downloads.`

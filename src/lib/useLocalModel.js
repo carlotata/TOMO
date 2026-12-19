@@ -13,9 +13,13 @@ import {
 
 // Owns the on-device model state for every screen: WebGPU support, which
 // model fits the chosen tier, whether its weights are cached, and download
-// progress. Nothing downloads until download() is called.
-export function useLocalModel(tier = 'lite') {
-  const [support, setSupport] = useState({ phase: 'checking', reason: '' });
+// progress. Nothing is checked until enabled is true (Offline mode or the
+// onboarding model step), and nothing downloads until download() is called.
+export function useLocalModel(tier = 'lite', enabled = true) {
+  const [support, setSupport] = useState(() => ({
+    phase: enabled ? 'checking' : 'idle',
+    reason: '',
+  }));
   const [model, setModel] = useState(null);
   const [cached, setCached] = useState(false);
   const [downloadState, setDownloadState] = useState(() => getDownloadState());
@@ -30,6 +34,12 @@ export function useLocalModel(tier = 'lite') {
   );
 
   useEffect(() => {
+    if (!enabled) {
+      setSupport((current) =>
+        current.phase === 'checking' ? { phase: 'idle', reason: '' } : current
+      );
+      return undefined;
+    }
     let alive = true;
     setSupport({ phase: 'checking', reason: '' });
     setCached(false);
@@ -50,7 +60,7 @@ export function useLocalModel(tier = 'lite') {
     return () => {
       alive = false;
     };
-  }, [tier]);
+  }, [tier, enabled]);
 
   const download = useCallback(async () => {
     if (!model) return { ok: false, error: 'no-model' };

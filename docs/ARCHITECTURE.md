@@ -10,12 +10,13 @@ behaviour.
 - `src/main.jsx` reads `window.location.pathname`:
   - `/landing` renders `src/Landing.jsx` (lazy).
   - `/terms` renders `src/Terms.jsx` (lazy).
-  - everything else renders `src/App.jsx` (the workspace).
+  - everything else renders `src/App.jsx` (the workspace, lazy).
 - All pages use the same `index.html`. `vercel.json` rewrites `/app`, `/app/*`,
   `/landing` and `/terms` to `/index.html`.
 - Styling is Tailwind CSS 4 with tokens and shared `.ui-*` classes in
-  `src/index.css`. Fonts are self-hosted WOFF2 files in `src/assets/fonts`. See
-  `DESIGN.md` for locked visual rules.
+  `src/index.css`. Fonts are self-hosted WOFF2 files in `src/assets/fonts`,
+  preloaded in `index.html` with metric-matched local fallback faces in
+  `src/index.css`. See `DESIGN.md` for locked visual rules.
 - In production, `src/main.jsx` registers `/sw.js` after page load and only
   when `import.meta.env.PROD`.
 
@@ -56,8 +57,9 @@ Main state:
 On mount the app loads messages, saved recipes and settings from IndexedDB,
 migrates old prefs, starts the online/offline listener and meal reminders, and
 wires the Back button and Escape to close the top overlay while the rest of the
-shell is `inert`. A boot splash runs until fonts are ready with a short
-minimum delay.
+shell is `inert`. A boot splash runs with a short minimum delay; it does not
+wait for fonts. Onboarding, KitchenPanel and RecipeList are lazy chunks with
+lightweight loading fallbacks.
 
 Onboarding (`src/Onboarding.jsx`) is a four-step flow that shows once per
 `ONBOARDING_VERSION` (`src/lib/db.js`, currently 3): `onboardingOpen` is true
@@ -73,8 +75,8 @@ Existing local profiles therefore see the new guide once.
    Images) that write `prefs.kitchenStyle`.
 4. **Mode:** exactly "Online mode only" and "Download offline Tomo Model
    (works without internet)", with a device-check loader while WebGPU is
-   checked, model size cards (Lite / Full), and the save-recipes and
-   meal-reminders switches. Reminder permission is requested when the cook
+   checked (the check starts only when this step opens), model size cards
+   (Lite / Full), and the save-recipes and meal-reminders switches. Reminder permission is requested when the cook
    turns reminders on. On finish, `downloadNow` starts the model download
    without blocking, and reminders are scheduled.
 
@@ -204,8 +206,11 @@ and "Clear chat history".
   (default): `SmolLM2-360M-Instruct-q4f16_1-MLC`, about 380 MB; or **Full**:
   `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, about 1.6 GB (a `q4f32` build is tried
   when `shader-f16` is missing). WebGPU is checked for an adapter and enough
-  storage textures and workgroup memory. Onboarding and Menu show the size
-  before download. Download is available on web and Android.
+  storage textures and workgroup memory. `useLocalModel(tier, enabled)` runs
+  `checkWebGpu()` only when enabled: Offline mode is active or the onboarding
+  model step opens, so Online-only cooks never call `requestAdapter()`.
+  Onboarding and Menu show the size before download. Download is available on
+  web and Android.
 - `generateLocal()` uses `temperature: 0.8`, `top_p: 0.95`,
   `max_tokens: 650`.
 - `cancelDownload()` stops an in-flight download immediately: it clears the
@@ -273,11 +278,13 @@ does not touch them. Any hosted change needs the user's OK first; see
   `scripts/make-icons.mjs` from the same pixel grid as `src/lib/Nib.jsx`.
 - `sw.template.js` is a cache-first service worker template. During
   `npm run build`, the `tomo-sw` plugin in `vite.config.js` collects the
-  built JS, CSS and font assets except the lazy WebLLM chunks, all
-  `public/ingredients/*.svg` files, `${BUILD_ID}`, the precache list and the
-  asset list, and emits `dist/sw.js` and `dist/version.json`. The precache
-  includes `/`, `/index.html`, `/landing`, `/terms`, the manifest, icons, Nib
-  portrait, ingredient pictures and built assets.
+  static import closure of the entry and workspace `App` chunks (shell JS and
+  CSS), font files, `${BUILD_ID}`, the precache list and the full asset list,
+  and emits `dist/sw.js` and `dist/version.json`. The precache includes `/`,
+  `/index.html`, the manifest, icons, Nib portrait, the ingredient sprite and
+  the shell assets. Lazy route and panel chunks and the WebLLM library are not
+  precached; the fetch handler caches lazy chunks on first use. `version.json`
+  still lists every built asset for updates.
 - On activate, the worker deletes only older `tomo-*` caches, so downloaded
   `webllm/*` model files stay.
 - The worker is registered only in production (`main.jsx`). `/version.json`

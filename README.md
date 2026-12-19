@@ -117,7 +117,7 @@ loads the page, so never put a secret key or database password in one.
 
 | Path | Role |
 | --- | --- |
-| `src/App.jsx` | Workspace: kitchen, saved recipes, randomizer, Ask Nib flow, settings, onboarding gate. |
+| `src/App.jsx` | Workspace (lazy chunk): kitchen, saved recipes, randomizer, Ask Nib flow, settings, onboarding gate. |
 | `src/Landing.jsx`, `src/Terms.jsx` | Landing page at `/landing` and Terms at `/terms`. |
 | `src/Onboarding.jsx` | Four-step one-time guide: kitchen picks and name, country, kitchen style with samples, answer mode and model size with toggles. |
 | `src/components/` | Kitchen panel, randomizer, saved recipe list with Today's ideas, recipe drawer with timer, recipe editor, confirm dialog, QuickActions long-press sheet, SelectMenu, KitchenStylePicker. |
@@ -129,9 +129,9 @@ loads the page, so never put a secret key or database password in one.
 | `src/lib/localModel.js` | Optional on-device WebLLM Tomo Model (Lite / Full tiers, download and cancel). |
 | `src/lib/reminders.js`, `src/lib/cookTimer.js` | Meal reminders, native Android notifications and the shared recipe timer. |
 | `src/lib/db.js` | IndexedDB storage (Dexie) and prefs migration. |
-| `src/lib/updater.js`, `sw.template.js` | Offline service worker, update check and Android OTA sync. |
+| `src/lib/updater.js`, `sw.template.js` | Offline service worker (precaches the app shell only), update check and Android OTA sync. |
 | `src/lib/OfflineCheck.jsx` | Offline self-check and install steps. |
-| `src/index.css` | Locked design tokens, shared classes and self-hosted fonts. |
+| `src/index.css` | Locked design tokens, shared classes, self-hosted fonts and metric-matched fallback faces. |
 | `public/ingredients/` | Ingredient pictures (Twemoji CC-BY 4.0 + Tomo pictograms). |
 | `public/` | Manifest, icons, Nib portrait. |
 | `android/` | Capacitor Android project. |
