@@ -19,7 +19,8 @@ runtime behaviour.
 
 ## Commands
 
-Run from the project folder.
+Run from the project folder. Package manager: **npm**. `package-lock.json` is
+the only lockfile; do not add `bun.lock` or another lockfile.
 
 ```bash
 npm install
