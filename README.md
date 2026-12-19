@@ -31,10 +31,10 @@ country. There is no bundled recipe catalogue and no local keyword search.
 | **Recipes** | No bundled recipes. Today's ideas rail (5 AI meal ideas cached for the day) plus three tabs: **Cooked** (finished meals with date and time), **My recipes** (yours) and **AI recipes** (saved from Nib). Ready meals show a peach Pending badge until cooked. Long-press a row for quick actions. Scored against your kitchen. |
 | **Tomo Model** | Two sizes: **Lite** (SmolLM2 360M, about 380 MB) and **Full** (Qwen2.5 1.5B, about 1.6 GB). Pick a size in onboarding or Menu. Download works on web and Android, with a Cancel button and Delete model. |
 | **Timers and reminders** | Each recipe has a cooking timer with pause, resume, +1 minute and reset, saved across reloads. Three meal reminders (8:00 AM, 12:30 PM, 6:30 PM) work on web while Tomo is open and on Android with local alarms even when Tomo is closed. |
-| **Menu** | Borderless two-line hamburger in the header opens a drop-down flush under the header stats line. Profile name, country, kitchen style samples, answer mode, model size, reminders, updates and APK download all save with **Save changes**. On phones the header hides while scrolling down and slides back when scrolling up; on desktop the kitchen and recipes panes scroll inside a fixed viewport. "Update now" shows an updating screen while the app restarts. |
+| **Menu** | Borderless two-line hamburger in the header opens a drop-down flush under the header stats line. Profile name, country, kitchen style samples, answer mode, model size, reminders, updates and APK download all save with **Save changes**. On phones the header hides while scrolling down and slides back when scrolling up; on desktop the kitchen and recipes panes scroll inside a fixed viewport. "Update now" shows an updating screen while the app restarts, and a short error if it cannot finish. Android update sync follows safe same-origin redirects. The Menu drops with a reveal and wipes back up on close. |
 | **Offline** | Installable PWA and Android APK. Kitchen, saved recipes, cooked log, timers, settings and chat history work with no network. Chat needs Online mode or the downloaded model. |
 | **Data** | No account and no sign-in. Kitchen, recipes, cooked log, settings, timer and chat stay on the device. |
-| **Routes** | `/` landing on the first visit, then workspace after the first "Open Tomo" · `/app` workspace · `/landing` landing page · `/terms` Terms and Services (adaptive back button). |
+| **Routes** | `/` landing on the first web visit, then workspace after the first "Open Tomo"; the installed Android app always opens the workspace · `/app` workspace · `/landing` landing page · `/terms` Terms and Services (adaptive back button). Phone tab, open chat and open recipe survive a reload. |
 
 ## How it works
 
@@ -86,8 +86,10 @@ npm install
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173>. The workspace is at `/` (also `/app`). The
-landing page is at `/landing` and Terms is at `/terms`.
+Open <http://127.0.0.1:5173>. On the web, `/` shows the landing page on the
+first visit and the workspace after you enter once; `/app` opens the workspace
+directly. The landing page is always at `/landing` and Terms is at `/terms`.
+The installed Android app opens the workspace at `/`.
 
 | Command | What it does |
 | --- | --- |

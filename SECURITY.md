@@ -61,7 +61,9 @@ Android code changes.
   `/index.html` (static files needed by the Android OTA sync).
 - **Android OTA updater (`TomoUpdaterPlugin.java`):** fixed origin
   `https://tomokitchen.vercel.app` (caller origin ignored); every URL must
-  start with that origin; redirects are not followed; size caps are 512 KB
+  start with that origin; same-origin redirects are followed for at most 3
+  hops (so `/index.html` can resolve to `/`) and any redirect to another host
+  is refused; size caps are 512 KB
   manifest / 12 MB per file / 80 MB total with a 400 file limit; file paths
   must match a safe regex and resolve inside the app's web root; one sync at a
   time with an `AtomicBoolean`.

@@ -238,13 +238,45 @@ export default function Landing() {
   const [rolled, setRolled] = useState('');
   const [kitchenStyle, setKitchenStyle] = useState('accordion');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuClosing, setMenuClosing] = useState(false);
+  const [headerHidden, setHeaderHidden] = useState(false);
   const closeBtnRef = useRef(null);
+  const menuBtnRef = useRef(null);
+  const menuCloseTimerRef = useRef(null);
+  const closeMenuRef = useRef(null);
+
+  const openMenu = () => {
+    window.clearTimeout(menuCloseTimerRef.current);
+    setMenuClosing(false);
+    setMenuOpen(true);
+  };
+
+  // Closing plays the exit wipe before the overlay unmounts.
+  const closeMenu = ({ restoreFocus = true } = {}) => {
+    if (!menuOpen || menuClosing) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const finish = () => {
+      setMenuOpen(false);
+      setMenuClosing(false);
+      if (restoreFocus) menuBtnRef.current?.focus();
+    };
+    if (reduce) {
+      finish();
+      return;
+    }
+    setMenuClosing(true);
+    window.clearTimeout(menuCloseTimerRef.current);
+    menuCloseTimerRef.current = window.setTimeout(finish, 280);
+  };
+  closeMenuRef.current = closeMenu;
+
+  useEffect(() => () => window.clearTimeout(menuCloseTimerRef.current), []);
 
   // Full-page menu: Escape closes, body scroll locks, focus moves to close.
   useEffect(() => {
     if (!menuOpen) return undefined;
     const onKey = (event) => {
-      if (event.key === 'Escape') setMenuOpen(false);
+      if (event.key === 'Escape') closeMenuRef.current?.();
     };
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -255,6 +287,37 @@ export default function Landing() {
       window.removeEventListener('keydown', onKey);
       window.clearTimeout(timer);
     };
+  }, [menuOpen]);
+
+  // On phones the landing header slides away on scroll down and returns on
+  // scroll up, matching the workspace masthead.
+  useEffect(() => {
+    if (menuOpen) {
+      setHeaderHidden(false);
+      return undefined;
+    }
+    let last = window.scrollY || 0;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        ticking = false;
+        if (window.matchMedia('(min-width: 640px)').matches) {
+          setHeaderHidden(false);
+          last = 0;
+          return;
+        }
+        const y = window.scrollY || 0;
+        const delta = y - last;
+        if (y <= 24) setHeaderHidden(false);
+        else if (delta > 8 && y > 72) setHeaderHidden(true);
+        else if (delta < -8) setHeaderHidden(false);
+        last = y;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, [menuOpen]);
 
   const toggleDemo = (id) => {
@@ -281,7 +344,11 @@ export default function Landing() {
 
   return (
     <div className="min-h-dvh bg-paper text-ink">
-      <header className="sticky top-0 z-30 bg-tomato pt-safe text-cream">
+      <header
+        className={`sticky top-0 z-30 bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] will-change-transform ${
+          headerHidden && !menuOpen ? '-translate-y-full' : 'translate-y-0'
+        }`}
+      >
         <div className="ui-page flex items-center justify-between gap-x-6 gap-y-3 py-3.5 sm:py-4">
           <a href="/landing" className="flex min-w-0 items-center gap-2.5">
             <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-11">
@@ -309,10 +376,11 @@ export default function Landing() {
             </a>
           </nav>
           <button
+            ref={menuBtnRef}
             type="button"
-            onClick={() => setMenuOpen(true)}
+            onClick={openMenu}
             aria-label="Open menu"
-            aria-expanded={menuOpen}
+            aria-expanded={menuOpen && !menuClosing}
             aria-haspopup="dialog"
             className="on-tomato grid size-12 flex-none place-items-center rounded-lg text-cream transition-colors hover:bg-cream/15 active:scale-95 sm:hidden"
           >
@@ -323,7 +391,9 @@ export default function Landing() {
 
       {menuOpen && (
         <div
-          className="landing-menu fixed inset-0 z-50 flex flex-col bg-tomato pt-safe text-cream"
+          className={`landing-menu fixed inset-0 z-50 flex flex-col bg-tomato pt-safe text-cream ${
+            menuClosing ? 'landing-menu-out' : ''
+          }`}
           role="dialog"
           aria-modal="true"
           aria-label="Landing menu"
@@ -340,8 +410,9 @@ export default function Landing() {
             <button
               ref={closeBtnRef}
               type="button"
-              onClick={() => setMenuOpen(false)}
+              onClick={() => closeMenu()}
               aria-label="Close menu"
+              disabled={menuClosing}
               className="on-tomato grid size-12 flex-none place-items-center rounded-lg text-cream transition-colors hover:bg-cream/15 active:scale-95"
             >
               <IconClose width={24} height={24} />
@@ -363,7 +434,8 @@ export default function Landing() {
                     href={link.href}
                     onClick={() => {
                       if (link.href === '/app') enterApp();
-                      setMenuOpen(false);
+                      if (link.href.startsWith('#')) closeMenu({ restoreFocus: false });
+                      else setMenuOpen(false);
                     }}
                     className="group flex min-h-16 items-center justify-between gap-4 py-2 font-display text-hero-sm font-extrabold uppercase leading-none tracking-[0.015em] text-cream transition-colors hover:text-cream-soft"
                   >

@@ -23,7 +23,30 @@ function hasEnteredApp() {
   }
 }
 
-const isLanding = path === '/landing' || (path === '/' && !hasEnteredApp());
+function inNativeApp() {
+  try {
+    return (
+      window.Capacitor?.isNativePlatform?.() === true ||
+      window.location.protocol === 'capacitor:'
+    );
+  } catch {
+    return false;
+  }
+}
+
+const native = inNativeApp();
+// The installed Android app opens the workspace directly. The landing page
+// stays reachable at /landing.
+if (native) {
+  try {
+    window.localStorage.setItem(ENTERED_KEY, '1');
+  } catch {
+    // Storage can be blocked. Native still opens the workspace.
+  }
+}
+
+const isLanding =
+  path === '/landing' || (path === '/' && !native && !hasEnteredApp());
 const isTerms = path === '/terms';
 
 createRoot(document.getElementById('root')).render(
@@ -47,15 +70,49 @@ createRoot(document.getElementById('root')).render(
 function PageSkeleton() {
   return (
     <div
-      className="min-h-dvh bg-paper p-4"
+      className="min-h-dvh bg-paper"
       role="status"
       aria-live="polite"
       aria-label="Loading Tomo"
     >
-      <div className="mx-auto flex max-w-[1240px] flex-col items-center gap-4 pt-24">
-        <Nib size={56} mood="think" />
-        <div className="h-4 w-32 animate-skeleton rounded-sm bg-line" />
-        <div className="h-3 w-48 animate-skeleton rounded-sm bg-line" />
+      <div className="bg-tomato pb-3.5 pt-3.5">
+        <div className="ui-page flex items-center justify-between gap-6">
+          <div className="flex items-center gap-2.5">
+            <div className="size-10 animate-skeleton rounded-lg bg-cream/40 sm:size-11" />
+            <div>
+              <div className="h-6 w-20 animate-skeleton rounded-sm bg-cream/40" />
+              <div className="mt-1.5 h-2.5 w-40 max-w-[50vw] animate-skeleton rounded-sm bg-cream/30" />
+            </div>
+          </div>
+          <div className="hidden h-10 w-32 animate-skeleton rounded-lg bg-cream/30 sm:block" />
+          <div className="size-12 animate-skeleton rounded-lg bg-cream/30 sm:hidden" />
+        </div>
+      </div>
+      <div className="ui-page pb-16 pt-7 sm:pt-10">
+        <div className="h-11 w-full max-w-[520px] animate-skeleton rounded-sm bg-line sm:h-12" />
+        <div className="mt-2 h-11 w-3/4 max-w-[420px] animate-skeleton rounded-sm bg-line" />
+        <div className="mt-4 space-y-2">
+          <div className="h-4 w-full max-w-[540px] animate-skeleton rounded-sm bg-line" />
+          <div className="h-4 w-2/3 max-w-[380px] animate-skeleton rounded-sm bg-line" />
+        </div>
+        <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+          <div className="h-12 w-full animate-skeleton rounded-lg bg-line sm:w-44" />
+          <div className="h-12 w-full animate-skeleton rounded-lg bg-panel sm:w-52" />
+        </div>
+        <div className="mt-10 rounded-xl border border-line-strong bg-panel p-4 sm:p-5">
+          <div className="grid grid-cols-2 gap-1 rounded-lg border border-line-strong bg-paper p-1">
+            <div className="h-12 animate-skeleton rounded-md bg-line sm:h-11" />
+            <div className="h-12 animate-skeleton rounded-md bg-line sm:h-11" />
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {[0, 1, 2, 3, 4, 5, 6].map((index) => (
+              <div
+                key={index}
+                className="h-12 w-24 animate-skeleton rounded-md bg-line sm:h-11"
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

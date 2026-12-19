@@ -89,45 +89,62 @@ public class TomoUpdaterPlugin extends Plugin {
         target.delete();
     }
 
-    // Downloads a fixed-origin URL with a hard byte limit. Redirects are
-    // refused so a response cannot point the app at another host.
+    // Downloads a fixed-origin URL with a hard byte limit. Same-origin
+    // redirects are followed up to 3 hops (the host redirects /index.html to
+    // /), but any redirect to another host is refused.
     private static byte[] downloadBytes(String urlStr, int maxBytes) throws Exception {
-        if (urlStr == null || !urlStr.startsWith(ORIGIN + "/")) {
-            throw new Exception("Blocked non-Tomo URL");
-        }
-        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(25000);
-        conn.setUseCaches(false);
-        conn.setInstanceFollowRedirects(false);
-        conn.setRequestProperty("Cache-Control", "no-cache");
-        conn.setRequestProperty("Accept-Encoding", "identity");
-        try {
-            int code = conn.getResponseCode();
-            if (code < 200 || code >= 300) {
-                throw new Exception("HTTP " + code + " for " + urlStr);
+        String current = urlStr;
+        for (int hop = 0; hop <= 3; hop++) {
+            if (current == null || !current.startsWith(ORIGIN + "/")) {
+                throw new Exception("Blocked non-Tomo URL");
             }
-            long declared = conn.getContentLengthLong();
-            if (declared > maxBytes) {
-                throw new Exception("File too large: " + urlStr);
-            }
-            try (InputStream in = conn.getInputStream()) {
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                byte[] buf = new byte[16384];
-                int n;
-                int total = 0;
-                while ((n = in.read(buf)) != -1) {
-                    total += n;
-                    if (total > maxBytes) {
-                        throw new Exception("File exceeds size cap: " + urlStr);
+            HttpURLConnection conn = (HttpURLConnection) new URL(current).openConnection();
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(25000);
+            conn.setUseCaches(false);
+            conn.setInstanceFollowRedirects(false);
+            conn.setRequestProperty("Cache-Control", "no-cache");
+            conn.setRequestProperty("Accept-Encoding", "identity");
+            try {
+                int code = conn.getResponseCode();
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    String location = conn.getHeaderField("Location");
+                    if (location == null || location.isEmpty()) {
+                        throw new Exception("Redirect without location for " + current);
                     }
-                    out.write(buf, 0, n);
+                    String next = new URL(current).toURI().resolve(location).toString();
+                    if (!next.startsWith(ORIGIN + "/")) {
+                        throw new Exception("Blocked redirect to " + location);
+                    }
+                    current = next;
+                    continue;
                 }
-                return out.toByteArray();
+                if (code < 200 || code >= 300) {
+                    throw new Exception("HTTP " + code + " for " + current);
+                }
+                long declared = conn.getContentLengthLong();
+                if (declared > maxBytes) {
+                    throw new Exception("File too large: " + current);
+                }
+                try (InputStream in = conn.getInputStream()) {
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    byte[] buf = new byte[16384];
+                    int n;
+                    int total = 0;
+                    while ((n = in.read(buf)) != -1) {
+                        total += n;
+                        if (total > maxBytes) {
+                            throw new Exception("File exceeds size cap: " + current);
+                        }
+                        out.write(buf, 0, n);
+                    }
+                    return out.toByteArray();
+                }
+            } finally {
+                conn.disconnect();
             }
-        } finally {
-            conn.disconnect();
         }
+        throw new Exception("Too many redirects for " + urlStr);
     }
 
     // Returns a safe relative path or throws. Rejects traversal, backslashes,

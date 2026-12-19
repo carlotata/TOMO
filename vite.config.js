@@ -64,7 +64,8 @@ function tomoServiceWorker() {
       const script =
         `<script>var p=location.pathname;while(p.length>1&&p.endsWith('/'))p=p.slice(0,-1);` +
         `var entered=false;try{entered=localStorage.getItem('tomo:entered-app')==='1'}catch(e){}` +
-        `if(p==='/app'||(p==='/'&&entered)){var l=document.createElement('link');` +
+        `var native=false;try{native=location.protocol==='capacitor:'||!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())}catch(e){}` +
+        `if(p==='/app'||(p==='/'&&(entered||native))){var l=document.createElement('link');` +
         `l.rel='modulepreload';l.crossOrigin='anonymous';` +
         `l.href='${appHref}';document.head.appendChild(l)}</script>`;
       writeFileSync(htmlPath, html.replace('</head>', `  ${script}\n  </head>`));

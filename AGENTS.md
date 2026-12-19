@@ -107,7 +107,10 @@ fix the cause of any failure. Do not add a test framework unless asked.
   RecipeList are lazy chunks inside the workspace. `/` and `/app` preload the
   `App` chunk with a small inline script injected by the `tomo-sw` plugin;
   `/landing` and `/terms` skip it, and `/` preloads it only when
-  `tomo:entered-app` is set. The onboarding screen renders alone on first
+  `tomo:entered-app` is set or the page runs inside the native Android app.
+  The installed Android app always opens the workspace at `/` (native sets
+  `tomo:entered-app=1` and skips first-visit landing); the landing page stays
+  reachable at `/landing`. The onboarding screen renders alone on first
   run and the workspace mounts after it closes. `index.html` holds the initial
   splash (`#boot-splash`), which paints before JS and is removed by
   `src/main.jsx` once React paints the route fallback. `vercel.json` rewrites
@@ -153,10 +156,15 @@ fix the cause of any failure. Do not add a test framework unless asked.
   desktop two-pane layout (360px kitchen column + results). Header has a
   borderless hamburger icon (no box) and the desktop Ask Nib button. The
   hamburger opens `SystemSettings` as a top drop-down attached under the
-  measured header height, not a bottom sheet. Header hides on scroll down and
-  slides back on scroll up. Settings use draft state and apply only on **Save
-  changes**. No bundled recipe set. Overlays use history Back and Escape; the
-  shell is `inert` while one is open.
+  measured header height, not a bottom sheet. The Menu drops with a clip-path
+  reveal and wipes back up on close (180ms). Header hides on scroll down and
+  slides back on scroll up. The phone tab, open chat and open recipe drawer are
+  kept in `sessionStorage` (`tomo:mobile-tab`, `tomo:chat-open`,
+  `tomo:active-recipe`) so a reload stays on the same page. Kitchen, Recipes
+  and Today's ideas loading fallbacks are full-size skeletons of the real
+  panels, cards, tabs and rows, not short placeholder boxes. Settings use
+  draft state and apply only on **Save changes**. No bundled recipe set.
+  Overlays use history Back and Escape; the shell is `inert` while one is open.
 - Recipe drawer (`src/components/RecipeDrawer.jsx`): spec table, cooking timer
   from `src/lib/cookTimer.js` (start, pause, resume, +1 min, reset; survives
   reloads; native alarm on Android), have/need checklist, numbered method, and
@@ -208,7 +216,10 @@ fix the cause of any failure. Do not add a test framework unless asked.
 - Updates (`src/lib/updater.js`): compare `__APP_BUILD__` with `/version.json`
   (live origin in the APK). Web updates the service worker and removes
   `tomo-*` caches before reload. Android calls `TomoUpdater.syncUpdate` with
-  the fixed origin, then reloads.
+  the fixed origin, then reloads. The Android plugin follows same-origin
+  redirects (up to 3 hops, e.g. `/index.html` to `/`) and still refuses any
+  redirect to another host. A failed sync shows an error in the update banner
+  or Menu instead of failing silently.
 - Terms (`src/Terms.jsx`): the back button is adaptive. `/terms?from=landing`
   or a landing referrer shows "Back to landing" and "Open Tomo"; coming from
   the app shows "Back to the app" and "About Tomo".
@@ -250,8 +261,9 @@ fix the cause of any failure. Do not add a test framework unless asked.
 - `localStorage` keys: `cook-from-what-you-have:pantry`,
   `cook-from-what-you-have:custom-items`, `tomo:cooked-log` (maps recipe id
   to ISO cooked time; legacy `tomo:cooked-ids` is migrated once and removed),
-  `tomo:cook-timer`, `tomo:daily-ideas`, `tomo:meal-reminder-fired`, and
-  `tomo:model-ready:<modelId>` markers.
+  `tomo:cook-timer`, `tomo:daily-ideas`, `tomo:meal-reminder-fired`,
+  `tomo:entered-app`, and `tomo:model-ready:<modelId>` markers. Session keys
+  (`sessionStorage`): `tomo:mobile-tab`, `tomo:chat-open`, `tomo:active-recipe`.
 - Supabase is not used by the app. `supabase/schema.sql` and
   `supabase/migrations/` are legacy files from earlier backup and family work;
   there is no `src/lib/sync.js` and no Supabase package. Do not reintroduce a

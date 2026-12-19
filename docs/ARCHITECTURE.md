@@ -52,7 +52,12 @@ Main state:
 - `activeId`, `recipeDraft`, `quickRecipeId`, `pendingDeleteId`: recipe
   drawer, editor, long-press QuickActions sheet and delete confirm.
 - `mobileTab`: `kitchen` or `recipes` on phones; `ask` opens the chat panel.
-- `updateInfo`: pending app update from `/version.json`.
+  Restored from `sessionStorage` on reload.
+- `chatOpen`, `activeId`: also restored from `sessionStorage` (`tomo:chat-open`,
+  `tomo:active-recipe`) so a phone reload stays on the current page or drawer.
+- `updateInfo`, `updating`, `updateStep`, `updateError`: pending app update
+  from `/version.json` and the status or error of an apply attempt.
+- `systemClosing`: plays the Menu panel exit wipe for 180ms before unmount.
 
 On mount the app loads messages, saved recipes and settings from IndexedDB,
 migrates old prefs, starts the online/offline listener and meal reminders, and
@@ -61,7 +66,8 @@ shell is `inert`. `index.html` carries the boot splash markup (`#boot-splash`)
 so it paints before JS; `src/main.jsx` removes it after React paints the route
 fallback. The React `Splash` runs with a 200 ms minimum delay; it does not
 wait for fonts. Onboarding, KitchenPanel and RecipeList are lazy chunks with
-lightweight loading fallbacks. During onboarding the workspace is not mounted
+full-size loading skeletons that match the Kitchen panel, Recipes ideas rail,
+summary panel, tabs and rows. During onboarding the workspace is not mounted
 and the onboarding chunk starts loading while the splash is up, so first-run
 loads do not fetch or shift panels behind the guide. `/app`, and `/` once
 `tomo:entered-app` is set in `localStorage`, preload the workspace `App` chunk
@@ -69,7 +75,10 @@ from `index.html` (injected by the `tomo-sw` plugin); first-visit `/`,
 `/landing` and `/terms` skip that preload. First-visit `/` renders
 `src/Landing.jsx`; every "Open Tomo" / "Launch Tomo" link sets
 `tomo:entered-app=1` before opening `/app`, so later visits to `/` go straight
-to the workspace while `/landing` stays reachable as the about page. Today's ideas are not fetched until
+to the workspace while `/landing` stays reachable as the about page. The
+installed Android app is native (`window.Capacitor.isNativePlatform()`): at
+boot it sets `tomo:entered-app=1` and always renders the workspace at `/`, so
+it never opens on the landing page. Today's ideas are not fetched until
 onboarding closes.
 
 Onboarding (`src/Onboarding.jsx`) is a four-step flow that shows once per
@@ -268,8 +277,12 @@ random and opens it directly in the recipe drawer.
   meal so the 20-second checker does not fire twice.
 - Model markers: `tomo:model-ready:<modelId>`.
 - Route memory: `tomo:entered-app` (`'1'` after the first "Open Tomo" /
-  "Launch Tomo" click; first visit to `/` shows the landing page, later visits
-  go straight to the workspace).
+  "Launch Tomo" click, and set automatically in the native Android app; first
+  visit to `/` on the web shows the landing page, later visits and native
+  opens go straight to the workspace).
+- Session memory (`sessionStorage`, survives a reload of the phone page or
+  WebView): `tomo:mobile-tab` (`kitchen` / `recipes`), `tomo:chat-open`
+  (`true` when Ask Nib is open) and `tomo:active-recipe` (open recipe id).
 - IndexedDB via Dexie (`src/lib/db.js`): database `tomo`, version 3, with
   stores:
   - `messages`: `id, createdAt, synced, threadId` (version 1 and 2 kept so old
@@ -332,16 +345,20 @@ does not touch them. Any hosted change needs the user's OK first; see
     `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`; the plugin is registered
     in `MainActivity`.
   - `TomoUpdaterPlugin.java`: fixed origin; caller origin ignored; every URL
-    must start with the origin; redirects not followed; caps of 512 KB for the
-    manifest, 12 MB per file and 80 MB total, at most 400 files; safe path
-    regex plus canonical-path check against `dist`; one sync at a time with an
-    `AtomicBoolean`. The safe path regex allows letters, numbers, dot,
-    underscore, hyphen and slash only, so public asset names must not contain
-    spaces.
+    must start with the origin; same-origin redirects are followed up to 3 hops
+    (Vercel redirects `/index.html` to `/`) and any other host is refused; caps
+    of 512 KB for the manifest, 12 MB per file and 80 MB total, at most 400
+    files; safe path regex plus canonical-path check against `dist`; one sync
+    at a time with an `AtomicBoolean`. The safe path regex allows letters,
+    numbers, dot, underscore, hyphen and slash only, so public asset names must
+    not contain spaces.
 - App update notice and "Check for updates" live in the Menu drop-down.
   "Update now" (banner or Menu) calls App's `handleApplyUpdate`, which shows a
   full-screen updating status screen while `applyAppUpdate` syncs and reloads
-  the app; the web path waits 450ms so the screen paints before reload.
+  the app; the web path waits 450ms so the screen paints before reload. If the
+  sync fails, the screen closes and the banner or Menu shows a short error so
+  the cook can retry. The Menu panel wipes back up on close (`.menu-panel-out`,
+  180ms).
 - `SystemSettings.jsx` holds a draft of the editable prefs and applies them
   only through `onSave` (App's `handleSaveSettings`) when **Save changes** is
   pressed. It reads the header height as `topOffset`, so the panel opens flush
@@ -349,7 +366,8 @@ does not touch them. Any hosted change needs the user's OK first; see
 - At `lg` and up the workspace is a fixed `100dvh` shell with the page scroll
   locked; the kitchen `<aside>` and the `#results` section are the only
   scroll containers. On phones the header hides on window scroll down and
-  reveals on scroll up with a CSS transform transition.
+  reveals on scroll up with a CSS transform transition; the landing header
+  uses the same slide on screens under 640px.
 - Notifications: on the web, `reminders.js` checks every 20 seconds while the
   page is open and posts through the Notification API; on Android the native
   plugin schedules `AlarmManager` alarms that fire when Tomo is closed.
@@ -362,7 +380,9 @@ does not touch them. Any hosted change needs the user's OK first; see
 - `Landing.jsx`: hero, interactive kitchen demo (ingredient picture chips +
   random style roll, no fake recipe list), three features, two Ask Nib modes,
   country section, Android install steps, footer. Links to
-  `/terms?from=landing`.
+  `/terms?from=landing`. On phones the header slides away on scroll down and
+  returns on scroll up. The full-page hamburger menu plays an exit wipe
+  (`landing-menu-out`, 280ms) and item fall before unmounting.
 - `Terms.jsx`: adaptive back button. `?from=landing` or a landing referrer
   gives "Back to landing" and "Open Tomo"; otherwise "Back to the app" and
   "About Tomo". Settings links to `/terms?from=app`.

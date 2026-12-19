@@ -308,8 +308,15 @@ function IdeasRail({ ideas, loading, error, onGetIdeas, onUseIdea }) {
           {[0, 1, 2].map((index) => (
             <div
               key={index}
-              className="h-36 w-[72vw] max-w-[260px] flex-none animate-skeleton rounded-xl border border-line bg-panel"
-            />
+              className="flex h-[196px] w-[74vw] min-w-[230px] max-w-[270px] flex-none flex-col rounded-xl border border-line-strong bg-paper p-3.5"
+            >
+              <div className="h-6 w-4/5 animate-skeleton rounded-sm bg-line" />
+              <div className="mt-2 h-3.5 w-full animate-skeleton rounded-sm bg-line" />
+              <div className="mt-1.5 h-3.5 w-2/3 animate-skeleton rounded-sm bg-line" />
+              <div className="mt-3 h-3 w-28 animate-skeleton rounded-sm bg-line" />
+              <div className="mt-2 h-3 w-36 max-w-full animate-skeleton rounded-sm bg-line" />
+              <div className="mt-auto h-12 w-full animate-skeleton rounded-lg bg-line sm:h-11" />
+            </div>
           ))}
         </div>
       ) : list.length === 0 && !error ? (

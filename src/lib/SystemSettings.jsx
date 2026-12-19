@@ -56,6 +56,7 @@ export default function SystemSettings({
   onApplyUpdate,
   online,
   topOffset = 0,
+  closing = false,
 }) {
   const panelRef = useRef(null);
   const closeRef = useRef(null);
@@ -155,7 +156,10 @@ export default function SystemSettings({
       return;
     }
     const result = await applyAppUpdate(setUpdateStatus);
-    if (!result?.ok) setApplyingUpdate(false);
+    if (!result?.ok) {
+      setApplyingUpdate(false);
+      setUpdateStatus('The update could not finish. Check your connection and try again.');
+    }
   };
 
   const handleDownloadApk = (event) => {
@@ -168,16 +172,23 @@ export default function SystemSettings({
   };
 
   return (
-    <div className="fixed inset-0 z-[70]" onClick={onClose}>
+    <div
+      className={`fixed inset-0 z-[70] ${closing ? 'pointer-events-none' : ''}`}
+      onClick={onClose}
+    >
       <div
-        className="absolute inset-x-0 bottom-0 bg-scrim animate-scrim-in"
+        className={`absolute inset-x-0 bottom-0 bg-scrim ${
+          closing ? 'scrim-out' : 'animate-scrim-in'
+        }`}
         style={{ top: topOffset }}
         aria-hidden="true"
       />
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="menu-panel absolute inset-x-0 top-0 mx-auto flex w-full max-w-[560px] origin-top flex-col overflow-hidden rounded-b-2xl border-x border-b border-line-strong bg-paper shadow-[0_28px_48px_-24px_var(--color-drawer-shadow)] sm:left-auto sm:mx-0 sm:w-[440px]"
+        className={`menu-panel absolute inset-x-0 top-0 mx-auto flex w-full max-w-[560px] origin-top flex-col overflow-hidden rounded-b-2xl border-x border-b border-line-strong bg-paper shadow-[0_28px_48px_-24px_var(--color-drawer-shadow)] sm:left-auto sm:mx-0 sm:w-[440px] ${
+          closing ? 'menu-panel-out' : ''
+        }`}
         style={{
           top: topOffset,
           maxHeight: `calc(100dvh - ${topOffset}px - 8px)`,

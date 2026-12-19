@@ -54,6 +54,9 @@ const CUSTOM_ITEMS_KEY = 'cook-from-what-you-have:custom-items';
 const COOKED_LOG_KEY = 'tomo:cooked-log';
 const COOKED_IDS_KEY = 'tomo:cooked-ids';
 const IDEAS_KEY = 'tomo:daily-ideas';
+const TAB_KEY = 'tomo:mobile-tab';
+const CHAT_OPEN_KEY = 'tomo:chat-open';
+const ACTIVE_RECIPE_KEY = 'tomo:active-recipe';
 const ACCENTS = ['#ffe7da', '#eaf3ec', '#f2f4ef'];
 const MAX_CUSTOM = 80;
 const STARTER_STAPLES = [
@@ -141,6 +144,27 @@ function loadPantry(customList) {
     );
   } catch {
     return new Set();
+  }
+}
+
+function readSession(key, fallback) {
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    return raw === null ? fallback : JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function writeSession(key, value) {
+  try {
+    if (value === null || value === undefined) {
+      window.sessionStorage.removeItem(key);
+    } else {
+      window.sessionStorage.setItem(key, JSON.stringify(value));
+    }
+  } catch {
+    // Session storage can be blocked. The app still works for this visit.
   }
 }
 
@@ -245,13 +269,23 @@ export default function App() {
   const [deletingRecipe, setDeletingRecipe] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
   const [updating, setUpdating] = useState(false);
+  const [updateStep, setUpdateStep] = useState('');
+  const [updateError, setUpdateError] = useState('');
   const [onboardingModelStep, setOnboardingModelStep] = useState(false);
-  const [activeId, setActiveId] = useState(null);
-  const [mobileTab, setMobileTab] = useState('kitchen');
-  const [chatOpen, setChatOpen] = useState(false);
+  const [activeId, setActiveId] = useState(() => {
+    const saved = readSession(ACTIVE_RECIPE_KEY, null);
+    return typeof saved === 'string' && saved ? saved : null;
+  });
+  const [mobileTab, setMobileTab] = useState(() =>
+    readSession(TAB_KEY, 'kitchen') === 'recipes' ? 'recipes' : 'kitchen'
+  );
+  const [chatOpen, setChatOpen] = useState(
+    () => readSession(CHAT_OPEN_KEY, false) === true
+  );
   const [chatSheet, setChatSheet] = useState(null);
   const [offlineOpen, setOfflineOpen] = useState(false);
   const [systemOpen, setSystemOpen] = useState(false);
+  const [systemClosing, setSystemClosing] = useState(false);
   const [randomizerOpen, setRandomizerOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [learned, setLearned] = useState([]);
@@ -276,8 +310,11 @@ export default function App() {
   const messagesRef = useRef(messages);
   const busyRef = useRef(false);
   const abortRef = useRef(null);
-  const lastTabRef = useRef('kitchen');
-  const historyPushedRef = useRef(false);
+  const lastTabRef = useRef(mobileTab === 'recipes' ? 'recipes' : 'kitchen');
+  const historyPushedRef = useRef(
+    Boolean(window.history.state && window.history.state.tomoOverlay)
+  );
+  const systemCloseTimerRef = useRef(null);
   const overlayRef = useRef({});
   const closeTopLayerRef = useRef(null);
   const chatInputRef = useRef(null);
@@ -303,6 +340,27 @@ export default function App() {
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
+
+  // Keep the current phone tab, open chat and open recipe across reloads.
+  useEffect(() => {
+    writeSession(TAB_KEY, mobileTab);
+  }, [mobileTab]);
+
+  useEffect(() => {
+    writeSession(CHAT_OPEN_KEY, chatOpen);
+  }, [chatOpen]);
+
+  useEffect(() => {
+    writeSession(ACTIVE_RECIPE_KEY, activeId);
+  }, [activeId]);
+
+  useEffect(() => {
+    if (hydrated && activeId && !learned.some((recipe) => recipe.id === activeId)) {
+      setActiveId(null);
+    }
+  }, [hydrated, learned, activeId]);
+
+  useEffect(() => () => window.clearTimeout(systemCloseTimerRef.current), []);
 
   const commitLearned = (nextList) => {
     const clean = (Array.isArray(nextList) ? nextList : [])
@@ -1065,16 +1123,32 @@ export default function App() {
 
   const replayOnboarding = () => {
     setSystemOpen(false);
+    setSystemClosing(false);
     setChatOpen(false);
     updatePrefs({ onboardingVersion: 0 });
   };
 
   const handleApplyUpdate = async () => {
     if (updating) return { ok: false };
+    setUpdateError('');
     setUpdating(true);
-    const result = await applyAppUpdate(() => {});
-    if (!result?.ok) setUpdating(false);
+    setUpdateStep('');
+    const result = await applyAppUpdate((text) => setUpdateStep(text));
+    if (!result?.ok) {
+      setUpdating(false);
+      setUpdateError('The update could not finish. Check your connection and try again.');
+    }
     return result;
+  };
+
+  const closeSystemMenu = () => {
+    if (systemClosing || !systemOpen) return;
+    setSystemClosing(true);
+    window.clearTimeout(systemCloseTimerRef.current);
+    systemCloseTimerRef.current = window.setTimeout(() => {
+      setSystemOpen(false);
+      setSystemClosing(false);
+    }, 180);
   };
 
   // Close the top-most layer for Escape and the Android system Back button.
@@ -1107,7 +1181,7 @@ export default function App() {
       closeChat();
       return;
     }
-    if (systemOpen) setSystemOpen(false);
+    if (systemOpen) closeSystemMenu();
     else if (offlineOpen) setOfflineOpen(false);
   };
   closeTopLayerRef.current = closeTopLayer;
@@ -1287,7 +1361,7 @@ export default function App() {
             onModelStep={requestModelStep}
           />
         </Suspense>
-        {updating && <UpdatingScreen />}
+        {updating && <UpdatingScreen status={updateStep} />}
       </>
     );
   }
@@ -1313,7 +1387,12 @@ export default function App() {
             role="status"
           >
             <div className="mx-auto flex max-w-md flex-col gap-2 rounded-xl bg-ink px-4 py-3 text-cream shadow-drawer sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-              <p className="text-sm font-semibold">A new version of Tomo is ready.</p>
+                      <p
+                className={`text-sm font-semibold ${updateError ? 'text-cream-soft' : ''}`}
+                role={updateError ? 'alert' : undefined}
+              >
+                {updateError || 'A new version of Tomo is ready.'}
+              </p>
               <div className="flex flex-none items-center gap-2">
                 <button
                   type="button"
@@ -1361,7 +1440,8 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setHeaderHidden(false);
-                  setSystemOpen((open) => !open);
+                  if (systemOpen) closeSystemMenu();
+                  else setSystemOpen(true);
                 }}
                 aria-label={systemOpen ? 'Close menu' : 'Open menu'}
                 aria-haspopup="dialog"
@@ -1646,9 +1726,11 @@ export default function App() {
         <SystemSettings
           prefs={prefs}
           onSave={handleSaveSettings}
-          onClose={() => setSystemOpen(false)}
+          closing={systemClosing}
+          onClose={closeSystemMenu}
           onOpenOffline={() => {
             setSystemOpen(false);
+            setSystemClosing(false);
             setOfflineOpen(true);
           }}
           onReplayOnboarding={replayOnboarding}
@@ -1669,12 +1751,12 @@ export default function App() {
       )}
       </Suspense>
 
-      {updating && <UpdatingScreen />}
+      {updating && <UpdatingScreen status={updateStep} />}
     </div>
   );
 }
 
-function UpdatingScreen() {
+function UpdatingScreen({ status }) {
   return (
     <div
       className="fixed inset-0 z-[120] grid place-items-center bg-paper px-6"
@@ -1689,7 +1771,7 @@ function UpdatingScreen() {
         </p>
         <p className="mt-2 flex items-center gap-2 text-body text-ink-soft">
           <span className="ui-spinner text-tomato" aria-hidden="true" />
-          Clearing old files and restarting the app…
+          {status || 'Clearing old files and restarting the app…'}
         </p>
         <p className="mt-1 text-sm text-ink-mute text-pretty">
           Keep this tab open. Tomo starts back up by itself in a few seconds.
@@ -1701,13 +1783,50 @@ function UpdatingScreen() {
 
 function KitchenFallback() {
   return (
-    <div className="ui-panel min-h-[320px]" role="status" aria-label="Loading kitchen">
-      <div className="h-4 w-24 animate-skeleton rounded-sm bg-line" />
-      <div className="mt-2 h-3 w-40 animate-skeleton rounded-sm bg-line" />
-      <div className="mt-5 grid grid-cols-2 gap-2">
-        {[0, 1, 2, 3, 4, 5].map((index) => (
-          <div key={index} className="h-10 animate-skeleton rounded-md bg-line" />
+    <div className="flex min-h-0 flex-col" role="status" aria-label="Loading kitchen">
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="h-8 w-40 animate-skeleton rounded-sm bg-line" />
+        <div className="h-4 w-16 animate-skeleton rounded-sm bg-line" />
+      </div>
+      <div className="mt-2 h-4 w-56 max-w-full animate-skeleton rounded-sm bg-line" />
+      <div className="mt-3 flex h-12 items-center gap-2 rounded-lg border border-line-strong bg-panel px-3 sm:h-11">
+        <div className="size-4 flex-none animate-skeleton rounded-sm bg-line" />
+        <div className="h-3.5 w-44 max-w-full animate-skeleton rounded-sm bg-line" />
+      </div>
+      <div className="mt-3 flex h-12 items-center justify-between gap-2 rounded-lg border border-line-strong bg-panel px-3 sm:h-11">
+        <div className="h-3.5 w-28 animate-skeleton rounded-sm bg-line" />
+        <div className="size-4 flex-none animate-skeleton rounded-sm bg-line" />
+      </div>
+      <div className="mt-3 h-12 w-full animate-skeleton rounded-lg bg-line" />
+      <div className="mt-3">
+        {[0, 1, 2].map((section) => (
+          <div key={section} className="border-t border-line">
+            <div className="flex min-h-12 items-center justify-between gap-2 py-2">
+              <div className="h-3.5 w-24 animate-skeleton rounded-sm bg-line" />
+              <div className="flex items-center gap-2">
+                <div className="h-3 w-8 animate-skeleton rounded-sm bg-line" />
+                <div className="size-4 animate-skeleton rounded-sm bg-line" />
+              </div>
+            </div>
+            {section === 0 && (
+              <div className="flex flex-wrap gap-2 pb-3">
+                {[0, 1, 2, 3, 4, 5, 6].map((chip) => (
+                  <div
+                    key={chip}
+                    className={`animate-skeleton rounded-md bg-line ${
+                      chip % 3 === 0 ? 'h-12 w-24 sm:h-10' : 'h-12 w-20 sm:h-10'
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         ))}
+      </div>
+      <div className="mt-4 space-y-2 border-t border-line pt-3">
+        <div className="h-12 w-full animate-skeleton rounded-lg bg-line" />
+        <div className="h-12 w-full animate-skeleton rounded-lg bg-panel" />
+        <div className="h-3.5 w-52 max-w-full animate-skeleton rounded-sm bg-line" />
       </div>
     </div>
   );
@@ -1715,14 +1834,77 @@ function KitchenFallback() {
 
 function RecipesFallback() {
   return (
-    <div className="ui-panel min-h-[320px]" role="status" aria-label="Loading recipes">
-      <div className="h-4 w-32 animate-skeleton rounded-sm bg-line" />
-      <div className="mt-3 h-3 w-56 animate-skeleton rounded-sm bg-line" />
-      <div className="mt-5 space-y-3">
-        {[0, 1, 2].map((index) => (
-          <div key={index} className="h-20 rounded-lg border border-line bg-line/40" />
-        ))}
+    <div role="status" aria-label="Loading recipes">
+      <section className="mb-5">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <div className="h-6 w-36 animate-skeleton rounded-sm bg-line" />
+            <div className="mt-2 h-3.5 w-48 max-w-full animate-skeleton rounded-sm bg-line" />
+          </div>
+          <div className="h-4 w-20 animate-skeleton rounded-sm bg-line" />
+        </div>
+        <div className="mt-3 flex gap-3 overflow-hidden">
+          {[0, 1, 2].map((index) => (
+            <div
+              key={index}
+              className="flex h-[196px] w-[74vw] min-w-[230px] max-w-[270px] flex-none flex-col rounded-xl border border-line-strong bg-paper p-3.5"
+            >
+              <div className="h-6 w-4/5 animate-skeleton rounded-sm bg-line" />
+              <div className="mt-2 h-3.5 w-full animate-skeleton rounded-sm bg-line" />
+              <div className="mt-1.5 h-3.5 w-2/3 animate-skeleton rounded-sm bg-line" />
+              <div className="mt-3 h-3 w-28 animate-skeleton rounded-sm bg-line" />
+              <div className="mt-2 h-3 w-36 max-w-full animate-skeleton rounded-sm bg-line" />
+              <div className="mt-auto h-12 w-full animate-skeleton rounded-lg bg-line sm:h-11" />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="mb-5 rounded-xl border border-line-strong bg-panel p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="h-7 w-64 max-w-full animate-skeleton rounded-sm bg-line" />
+            <div className="mt-2 h-4 w-72 max-w-full animate-skeleton rounded-sm bg-line" />
+          </div>
+          <div className="flex gap-2">
+            <div className="h-12 w-36 flex-none animate-skeleton rounded-lg bg-line sm:h-11" />
+            <div className="h-12 w-28 flex-none animate-skeleton rounded-lg bg-line sm:h-11" />
+          </div>
+        </div>
       </div>
+
+      <div className="flex flex-col gap-4 pb-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-5">
+        <div className="h-8 w-32 animate-skeleton rounded-sm bg-line" />
+        <div className="flex w-full flex-col gap-3 sm:w-auto sm:items-end">
+          <div className="flex flex-wrap gap-2">
+            <div className="h-12 flex-1 animate-skeleton rounded-lg bg-line sm:h-11 sm:w-36 sm:flex-none" />
+            <div className="h-12 flex-1 animate-skeleton rounded-lg bg-line sm:h-11 sm:w-32 sm:flex-none" />
+          </div>
+          <div className="grid w-full grid-cols-3 gap-[3px] rounded-lg border border-line-strong bg-panel p-[3px] sm:w-[330px]">
+            {[0, 1, 2].map((tab) => (
+              <div key={tab} className="h-12 animate-skeleton rounded-md bg-line sm:h-10" />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <ol className="list-none border-t-2 border-ink p-0">
+        {[0, 1, 2, 3].map((row) => (
+          <li key={row} className="flex items-center gap-3 border-b border-line py-4">
+            <div className="w-14 flex-none">
+              <div className="h-9 w-full animate-skeleton rounded-sm bg-line" />
+              <div className="mt-1.5 h-2 w-full animate-skeleton rounded-xs bg-line" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="h-6 w-3/4 max-w-[280px] animate-skeleton rounded-sm bg-line" />
+              <div className="mt-2 h-3.5 w-1/2 max-w-[200px] animate-skeleton rounded-sm bg-line" />
+            </div>
+            <div className="hidden w-20 flex-none sm:block">
+              <div className="h-3.5 w-full animate-skeleton rounded-sm bg-line" />
+            </div>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

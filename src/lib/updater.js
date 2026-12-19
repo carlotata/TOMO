@@ -56,10 +56,9 @@ export async function applyAppUpdate(onStatus) {
       window.setTimeout(() => window.location.reload(), 400);
       return { ok: true };
     } catch (err) {
-      onStatus?.(
-        `Could not sync the update (${err?.message || 'network error'}). Try again when online.`
-      );
-      return { ok: false, error: err?.message || 'sync_failed' };
+      const message = `Could not sync the update (${err?.message || 'network error'}). Try again when online.`;
+      onStatus?.(message);
+      return { ok: false, error: message };
     }
   }
 

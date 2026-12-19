@@ -109,8 +109,10 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   save recipes, meal reminders, Android APK, offline check, app updates, About
   Tomo and Terms. Changes are held as a draft and applied only with **Save
   changes**. On phones the header hides while scrolling down and slides back
-  when scrolling up. "Update now" shows an updating screen while the app
-  restarts.
+  when scrolling up. The Menu drops with a clip-path reveal and wipes back up
+  on close. The phone tab, open chat and open recipe survive a page reload via
+  session storage. "Update now" shows an updating screen while the app
+  restarts, and shows a short error if the update cannot finish.
 - **Onboarding:** a four-step one-time guide, versioned so returning cooks
   see the new flow once. Step 1: optional name and tappable ingredient
   pictures that seed the kitchen. Step 2: country select. Step 3: kitchen
@@ -121,11 +123,13 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   guide".
 - **Kitchen panel:** a pinned "In my kitchen" block lists only the ingredients the
   cook ticked (tap to remove), above the full picker.
-- **Routes:** `/` shows the landing page on the first visit and opens the
-  workspace after the cook enters the app once (`tomo:entered-app`); `/app` is
+- **Routes:** `/` shows the landing page on the first web visit and opens the
+  workspace after the cook enters the app once (`tomo:entered-app`); the
+  installed Android app always opens the workspace at `/`; `/app` is
   always the workspace; `/landing` is always the landing page
   with a kitchen demo that switches between Accordion chips and Image tiles, a
-  style roll, a full-page mobile menu, the two Ask Nib modes, country section
+  style roll, a full-page mobile menu with enter and exit motion, a phone
+  header that slides on scroll, the two Ask Nib modes, country section
   and Android-first install steps; `/terms` is Terms and Services with
   an adaptive back button ("Back to landing" when coming from the landing page,
   "Back to the app" when coming from the app).
