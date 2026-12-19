@@ -37,7 +37,7 @@ fix the cause of any failure. Do not add a test framework unless asked.
 
 1. **No bundled recipe set and no RAG.** The old 40-recipe file and the local
    retrieval helper are removed. `src/lib/ingredients.js` is the kitchen data:
-   51 ingredients in 9 groups, including Everyday basics (salt, sugar) and
+   77 ingredients in 9 groups, including Everyday basics (salt, sugar) and
    staples such as black pepper, vinegar, cooking oil, soy sauce, garlic and
    onion. Ingredient pictures live in `public/ingredients/` and are built by
    `scripts/make-ingredient-images.mjs` (Twemoji CC-BY 4.0 plus Tomo-drawn
@@ -123,7 +123,9 @@ fix the cause of any failure. Do not add a test framework unless asked.
   `onboardingVersion: 0`).
 - Kitchen (`src/components/KitchenPanel.jsx`): two styles from
   `prefs.kitchenStyle`: `accordion` (grouped folding lists) and `images`
-  (picture tiles from `public/ingredients/`). Custom items, add-everyday-basics
+  (picture tiles from `public/ingredients/`). A pinned "In my kitchen" block
+  lists only the items the cook ticked. Selected chips use a basil tint and
+  inset ring (no solid green check chip). Custom items, add-everyday-basics
   shortcut, search, custom SelectMenu group filter, Randomize button and Ask
   Nib button.
 - Randomizer (`src/components/Randomizer.jsx`): the cook lists ingredients
@@ -139,7 +141,8 @@ fix the cause of any failure. Do not add a test framework unless asked.
   saved from Nib answers). Ready uncooked recipes show a peach **Pending**
   badge; finished rows show a basil Cooked stamp. Each row shows a My recipe /
   AI recipe tag. Long-press (520ms, cancelled by 10px movement) opens
-  `QuickActions` (Open, I cooked this, Edit, Delete). Match rules: with anything
+  `QuickActions` (Open, I cooked this, Edit, Delete). Empty states have no
+  duplicate action buttons; the header holds Add recipe and Randomize. Match rules: with anything
   ticked, sort by fewest missing, then most in-kitchen, then original order;
   with nothing ticked keep the original order.
 - Workspace (`src/App.jsx`): phone bottom nav (Kitchen / Recipes / Ask Nib),
@@ -175,8 +178,9 @@ fix the cause of any failure. Do not add a test framework unless asked.
 - On-device model (`src/lib/localModel.js`): WebLLM with two tiers.
   `prefs.modelTier` is `'lite'` (default): `SmolLM2-360M-Instruct-q4f16_1-MLC`,
   about 380 MB. `'full'`: `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, about 1.6 GB.
-  WebGPU is required; local generation uses temperature 0.8, topP 0.95 and 650
-  tokens. WebGPU is checked only when Offline mode is active or the onboarding
+  WebGPU is required; local generation uses temperature 0.8, topP 0.95,
+  frequency penalty 0.25, presence penalty 0.2 and 1200 tokens, with a short
+  `localSystemPrompt()` so the steps and the hidden LEARN recipe line fit. WebGPU is checked only when Offline mode is active or the onboarding
   model step opens (`useLocalModel(tier, enabled)`). Nothing downloads until
   the user confirms in onboarding, Menu or Chat settings; download works on
   web and Android and has a Cancel button
@@ -186,10 +190,10 @@ fix the cause of any failure. Do not add a test framework unless asked.
   precached by the service worker.
 - PWA: `public/manifest.webmanifest`; `sw.template.js` is filled with the
   app shell (static import closure of the entry and workspace `App` chunks),
-  fonts and `/ingredients/sprite.svg` by the `tomo-sw` Vite plugin during
+  fonts and every `/ingredients/*.svg` picture by the `tomo-sw` Vite plugin during
   build and emitted as `dist/sw.js`, with `dist/version.json` (`build`,
   `buildTime`, `apkUrl`, full asset `files`). Precache includes `/`,
-  `/index.html`, icons, manifest, Nib portrait, sprite and shell assets. Lazy
+  `/index.html`, icons, manifest, Nib portrait, ingredient pictures and shell assets. Lazy
   route and panel chunks (Landing, Terms, Onboarding, KitchenPanel, RecipeList,
   overlays) and WebLLM are not precached; the fetch handler caches lazy chunks
   on first use. The worker deletes only old `tomo-*` caches; `webllm/*` stays.
@@ -224,7 +228,7 @@ fix the cause of any failure. Do not add a test framework unless asked.
 
 ## Data and integrations
 
-- Ingredient groups and ids: `src/lib/ingredients.js` (51 in 9 groups).
+- Ingredient groups and ids: `src/lib/ingredients.js` (77 in 9 groups). `ingredientImage(id)` returns the per-ingredient file `/ingredients/<slug>.svg` so it works in `<img>` on every route and in the offline cache.
 - Country list: `src/lib/countries.js`.
 - Recipe schema: `id`, `title`, `description`, `emoji`, `accent`, `category`,
   `time`, `serves`, `level`, `ingredients`, `steps`. The UI uses an accent

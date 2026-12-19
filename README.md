@@ -24,7 +24,7 @@ country. There is no bundled recipe catalogue and no local keyword search.
 
 | | |
 | --- | --- |
-| **Kitchen** | 51 ingredients in 9 groups, including Everyday basics (salt, sugar) and staples such as black pepper, vinegar, cooking oil, soy sauce, garlic and onion (bawang at sibuyas). Accordion or image tiles. Plus your own items. Saved on this device. |
+| **Kitchen** | 77 ingredients in 9 groups, including Everyday basics (salt, sugar) and staples such as black pepper, vinegar, cooking oil, soy sauce, garlic and onion (bawang at sibuyas). Accordion or image tiles. Plus your own items. Saved on this device. |
 | **Randomizer** | List everything you have (or reuse your ticked kitchen). Tomo picks a random cooking style and Nib writes one detailed meal in that style. You can also pick one of your saved recipes (your own or AI-saved) at random. |
 | **Ask Nib** | Two modes only. **Online mode**: Tomo Cloud. **Offline mode**: the downloaded Tomo Model on the device. Answers give servings, amounts, timed steps and what to look out for, and end with a hidden recipe line. Each mode needs its source (internet or model); when it cannot answer, Nib says why and how to fix it. No RAG fallback. |
 | **Country** | Set in onboarding or Menu. Nib adjusts meals, seasonings and cooking style to home cooking from your country. |
@@ -40,7 +40,7 @@ country. There is no bundled recipe catalogue and no local keyword search.
 
 ```mermaid
 flowchart LR
-    A["1. Tick your kitchen<br/>51 ingredients + your own"] --> B["2. Roll a meal<br/>random style + your list"]
+    A["1. Tick your kitchen<br/>77 ingredients + your own"] --> B["2. Roll a meal<br/>random style + your list"]
     B --> C["3. Nib writes a meal<br/>country + kitchen aware"]
     A --> D["3. Ask Nib<br/>chat about anything"]
     C --> E["4. Save recipes<br/>score against kitchen"]

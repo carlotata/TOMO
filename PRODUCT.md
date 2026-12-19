@@ -48,7 +48,7 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
 
 - Brand name: **TOMO — Today's Original Meal Options**. Mascot and chat host:
   **Nib**, a pixel kitchen sprite.
-- 51 ingredients in 9 groups, defined in `src/lib/ingredients.js`. Groups
+- 77 ingredients in 9 groups, defined in `src/lib/ingredients.js`. Groups
   include Everyday basics (salt, sugar) and the kitchen includes black pepper,
   vinegar, cooking oil, soy sauce, olive oil, sesame oil, garlic and onion
   (bawang at sibuyas). `public/ingredients/` holds one picture per ingredient
@@ -85,7 +85,8 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   downloaded on-device model through WebLLM, chosen by `prefs.modelTier`:
   **Lite** (default, SmolLM2 360M, about 380 MB, faster and lighter) or **Full**
   (Qwen2.5 1.5B, about 1.6 GB, smarter); needs WebGPU; temperature 0.8, topP
-  0.95, up to 650 tokens; nothing downloads until the cook confirms, and a
+  0.95, penalties 0.25 / 0.2, up to 1,200 tokens, with a short local system
+  prompt; nothing downloads until the cook confirms, and a
   download can be cancelled. Answers give servings, amounts, timed steps and
   what to look out for, and end with a hidden `LEARN:` recipe line. The prompt
   carries the kitchen list, country, recent chat and optional randomizer style.
@@ -118,16 +119,19 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   and meal-reminder toggles. There is no "no AI" option. Skip is always
   available, Android Back moves one step back, and Menu has "Replay setup
   guide".
+- **Kitchen panel:** a pinned "In my kitchen" block lists only the ingredients the
+  cook ticked (tap to remove), above the full picker.
 - **Routes:** `/` and `/app` are the workspace; `/landing` is the landing page
-  with a kitchen image-chip demo, style roll, the two Ask Nib modes, country
-  section and Android-first install steps; `/terms` is Terms and Services with
+  with a kitchen demo that switches between Accordion chips and Image tiles, a
+  style roll, a full-page mobile menu, the two Ask Nib modes, country section
+  and Android-first install steps; `/terms` is Terms and Services with
   an adaptive back button ("Back to landing" when coming from the landing page,
   "Back to the app" when coming from the app).
 - No account, no sign-in, no server sync and no cloud backup. The app does not
   use Supabase. Kitchen, recipes, settings and chat stay on the device.
 - PWA and Android: installable manifest and a cache-first service worker.
   Precache includes the app shell (entry JS/CSS, fonts, icons and the
-  ingredient sprite). Lazy route and panel chunks are cached on first use,
+  every ingredient picture). Lazy route and panel chunks are cached on first use,
   and the WebLLM chunk and model weights are not precached and never deleted
   by an app update. The app checks `/version.json` for updates and, in
   the Android app, syncs the new web bundle through the updater plugin.

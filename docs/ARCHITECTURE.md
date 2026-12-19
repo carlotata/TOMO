@@ -94,10 +94,11 @@ back through a pushState guard. Menu has "Replay setup guide", which sets
 
 ## 3. Kitchen and ingredients
 
-- Data: `src/lib/ingredients.js` has 51 ingredients in 9 groups (Vegetables,
+- Data: `src/lib/ingredients.js` has 77 ingredients in 9 groups (Vegetables,
   Fruit, Eggs & dairy, Meat & fish, Grains & bread, Tins & pantry, Herbs &
   spices, Sauces & oils, Everyday basics) plus `INGREDIENT_MAP` and
-  `ingredientImage(id)`.
+  `ingredientImage(id)`, which returns `/ingredients/<slug>.svg` (a standalone
+  file that works in `<img>` on every route and in the offline cache).
 - Pictures: `public/ingredients/<slug>.svg`. Slugs replace spaces with hyphens
   (`sweet-potato.svg`) because the Android OTA updater's safe-path regex does
   not allow spaces. `scripts/make-ingredient-images.mjs` downloads Twemoji
@@ -105,8 +106,10 @@ back through a pushState guard. Menu has "Replay setup guide", which sets
   bags and cups.
 - Kitchen styles (`prefs.kitchenStyle`):
   - `accordion`: folding group sections with text chips (`.ui-chip`).
-  - `images`: picture tiles in a 3-column grid with a check badge; custom items
-    use a monogram tile; each tile has a 92px minimum height.
+  - `images`: picture tiles in a 3-column grid, basil tint + inset ring when
+    picked; custom items use a monogram tile; each tile has a 92px minimum height.
+  - Both styles show a pinned "In my kitchen" block with only the cook's picked
+    items, each removable, above the full picker.
 - Search, group select, add custom item (up to 80), "Add everyday basics"
   (salt, black pepper, cooking oil, vinegar, soy sauce, onion, garlic, rice,
   egg, sugar), "Randomize a meal" and "Ask Nib" buttons.
@@ -219,7 +222,9 @@ and "Clear chat history".
   Onboarding and Menu show the size before download. Download is available on
   web and Android.
 - `generateLocal()` uses `temperature: 0.8`, `top_p: 0.95`,
-  `max_tokens: 650`.
+  `frequency_penalty: 0.25`, `presence_penalty: 0.2`, `max_tokens: 1200`, and
+  the shorter `localSystemPrompt({ country })` so a small model finishes the
+  steps and the hidden `LEARN:` line (no recipe card before).
 - `cancelDownload()` stops an in-flight download immediately: it clears the
   download state and sets a cancel flag, so WebLLM throws on the next progress
   update or its result is discarded. Partial cache files are ignored until a
@@ -288,8 +293,8 @@ does not touch them. Any hosted change needs the user's OK first; see
   static import closure of the entry and workspace `App` chunks (shell JS and
   CSS), font files, `${BUILD_ID}`, the precache list and the full asset list,
   and emits `dist/sw.js` and `dist/version.json`. The precache includes `/`,
-  `/index.html`, the manifest, icons, Nib portrait, the ingredient sprite and
-  the shell assets. Lazy route and panel chunks and the WebLLM library are not
+  `/index.html`, the manifest, icons, Nib portrait, all `/ingredients/*.svg`
+  pictures and the shell assets. Lazy route and panel chunks and the WebLLM library are not
   precached; the fetch handler caches lazy chunks on first use. `version.json`
   still lists every built asset for updates.
 - On activate, the worker deletes only older `tomo-*` caches, so downloaded
