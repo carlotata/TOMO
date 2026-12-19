@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -213,6 +213,27 @@ function chatDevProxy(env) {
   };
 }
 
+// The local APK copy in public/tomo.apk is only for local testing. Vite copies
+// the whole public folder, and `cap sync` copies dist/ into the next APK, so
+// without this guard each build would pack a 167 MB copy of itself inside the
+// app. Remove that file after Vite writes the output.
+function dropLocalApk() {
+  let outDir = 'dist';
+  return {
+    name: 'tomo-drop-local-apk',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const apk = resolve(outDir, 'tomo.apk');
+      if (!existsSync(apk)) return;
+      rmSync(apk);
+      console.log('tomo-drop-local-apk: removed public/tomo.apk from the build output');
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
@@ -220,7 +241,7 @@ export default defineConfig(({ mode }) => {
       __APP_BUILD__: JSON.stringify(BUILD_ID),
       __APP_BUILD_TIME__: JSON.stringify(BUILD_TIME),
     },
-    plugins: [react(), tailwindcss(), tomoServiceWorker(), chatDevProxy(env)],
+    plugins: [react(), tailwindcss(), tomoServiceWorker(), dropLocalApk(), chatDevProxy(env)],
     build: {
       rollupOptions: {
         output: {

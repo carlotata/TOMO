@@ -153,7 +153,8 @@ ANDROID_HOME="$LOCALAPPDATA/Android/Sdk" \
 ```
 
 Copy `android/app/build/outputs/apk/debug/app-debug.apk` to `public/tomo.apk`
-(gitignored). The landing page and the in-app Menu link to the
+(gitignored). The build removes that file from `dist/` again, so the next APK
+and the web deploy do not carry a copy of the APK. The landing page and the in-app Menu link to the
 GitHub Releases APK. The APK is debug-signed. Online mode works in the APK by
 calling `https://tomokitchen.vercel.app/api/chat`; the server allows the
 Capacitor origins through CORS.

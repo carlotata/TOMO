@@ -266,7 +266,9 @@ fix the cause of any failure. Do not add a test framework unless asked.
   `JAVA_HOME="$HOME/.jdks/jbr-21.0.11"`
   `ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"` `./gradlew assembleDebug --no-daemon`
   in `android/`. Copy `android/app/build/outputs/apk/debug/app-debug.apk` to
-  `public/tomo.apk` (gitignored). The landing page links to the GitHub Releases
+  `public/tomo.apk` (gitignored). The `tomo-drop-local-apk` Vite plugin
+  deletes `dist/tomo.apk` after every build, so the next APK and the web deploy
+  do not carry a copy of the APK. The landing page links to the GitHub Releases
   APK at the direct tag URL `https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk`
   with a release-page fallback link; `/tomo.apk` on Vercel redirects to the
   `latest` release URL. Keep the manifest (`allowBackup="false"`, `adjustResize`), light theme
