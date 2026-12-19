@@ -7,6 +7,7 @@ import {
   buildPrompt,
   extractLearned,
   forStorage,
+  localSystemPrompt,
   parseIdeas,
   splitAnswer,
   systemPrompt,
@@ -743,7 +744,10 @@ export default function App() {
 
     try {
       const request = {
-        system: systemPrompt({ country: prefsNow.country }),
+        system:
+          provider === 'local'
+            ? localSystemPrompt({ country: prefsNow.country })
+            : systemPrompt({ country: prefsNow.country }),
         user: prompt,
         onToken,
         signal: controller.signal,

@@ -382,7 +382,12 @@ export async function generateLocal({ model, system, user, onToken, signal }) {
     stream: true,
     temperature: 0.8,
     top_p: 0.95,
-    max_tokens: 650,
+    frequency_penalty: 0.25,
+    presence_penalty: 0.2,
+    // Enough room for the detailed steps plus the hidden LEARN recipe line.
+    // 650 tokens often cut the answer off before LEARN, so no recipe card
+    // appeared in Offline mode.
+    max_tokens: 1200,
   });
   for await (const chunk of chunks) {
     if (signal?.aborted) {

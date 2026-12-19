@@ -37,6 +37,28 @@ export function systemPrompt({ country = '' } = {}) {
 
 export const SYSTEM_PROMPT = systemPrompt();
 
+// Short, direct system prompt for the on-device Tomo Model. Small models lose
+// the recipe shape and the hidden LEARN line when the prompt is long, so this
+// keeps the rules in a few lines and repeats the LEARN format at the end.
+export function localSystemPrompt({ country = '' } = {}) {
+  const place = country
+    ? `The cook is in ${country}. Use home cooking from ${country} when it fits.`
+    : 'Use the cook\'s kitchen and a fitting cooking style.';
+  return (
+    'You are Nib, a warm cooking helper in Tomo. ' +
+    `${place} ` +
+    'Always answer with a complete recipe, never just a list of ideas. ' +
+    'Start with the dish name, then "Serves: N". ' +
+    'Give 3 to 6 numbered steps. Every step names an amount and a time (for example 1 tbsp oil, cook 3 minutes). ' +
+    'Add one short "Look out for:" line. Keep the visible answer under 150 words. No markdown, no asterisks. ' +
+    'Use the ingredients from the kitchen list first. ' +
+    'After the steps, on a new line, you MUST write one hidden recipe line in exactly this JSON shape: ' +
+    `${LEARN_FORMAT} ` +
+    'Fill title, time, serves, level, category, ingredients and steps with the same dish. ' +
+    'The LEARN line is required every time you give a recipe and is hidden from the cook. Never mention LEARN or JSON in the visible answer.'
+  );
+}
+
 function defaultNameOf(id) {
   return INGREDIENT_MAP[id]?.name || id;
 }
@@ -94,8 +116,11 @@ export function buildPrompt({
 // reaches the chat bubble, even while the answer is streaming.
 function stripLearn(raw) {
   const text = String(raw || '').replace(/\r/g, '');
-  const index = text.search(/\bLEARN\s*:/i);
-  return index >= 0 ? text.slice(0, index) : text;
+  // Small models sometimes drop the colon after LEARN or open the JSON
+  // without a colon. Require either a colon or an opening brace so the word
+  // "learn" in normal text is never cut.
+  const match = text.match(/\bLEARN\b\s*(?::|\{)/i);
+  return match && match.index !== undefined ? text.slice(0, match.index) : text;
 }
 
 // Turns raw model text into clean display paragraphs. LEARN lines are hidden.
@@ -145,7 +170,7 @@ function readJsonObject(text, pos) {
 export function extractLearned(raw) {
   const text = String(raw || '').replace(/\r/g, '');
   const found = [];
-  const marker = /LEARN\s*:/gi;
+  const marker = /LEARN\s*:?/gi;
   let match;
   while ((match = marker.exec(text)) && found.length < 2) {
     let pos = match.index + match[0].length;
