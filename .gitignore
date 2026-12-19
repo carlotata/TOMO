@@ -8,3 +8,5 @@ dist/
 .impeccable/
 .DS_Store
 public/tomo.apk
+
+perf-reports/
