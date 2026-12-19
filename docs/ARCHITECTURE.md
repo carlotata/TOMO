@@ -20,7 +20,13 @@ behaviour.
 - In production, `src/main.jsx` registers `/sw.js` after page load and only
   when `import.meta.env.PROD`.
 
-## 2. Workspace state (`src/App.jsx`)
+## 2. Workspace state (`src/App.jsx` and `src/lib/use*.js`)
+
+The workspace keeps its state in small hooks that `src/App.jsx` calls:
+`usePrefs()` for settings, `usePantry()` for the kitchen and custom items,
+`useCookedLog()` for cooked times, `useDailyIdeas()` for Today's ideas and
+`useNibChat()` for the Ask Nib chat. `App.jsx` keeps the layout, routing,
+overlays, saved recipes and the update flow.
 
 Main state:
 
@@ -171,7 +177,7 @@ There is no local retrieval helper and no bundled recipe set. Removed files:
   nameOf })` adds the country, kitchen names, optional randomizer style, up to
   8 recent messages and the cook's message.
 
-### 5.2 Answer pipeline in `App.jsx`
+### 5.2 Answer pipeline in `src/lib/useNibChat.js`
 
 For each user message:
 

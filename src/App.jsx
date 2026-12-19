@@ -1,23 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { INGREDIENT_MAP } from './lib/ingredients.js';
-import { normalizeLearnedList } from './lib/learn.js';
-import {
-  IDEAS_SYSTEM,
-  buildIdeasPrompt,
-  buildPrompt,
-  extractLearned,
-  forStorage,
-  localSystemPrompt,
-  parseIdeas,
-  splitAnswer,
-  systemPrompt,
-} from './lib/ai.js';
-import { generateOnline } from './lib/gemini.js';
-import { checkWebGpu, generateLocal, modelCached, pickModel } from './lib/localModel.js';
 import { applyAppUpdate, checkForUpdate } from './lib/updater.js';
 import {
-  clearMessages,
-  DEFAULT_PREFS,
   deleteLearnedRecipe,
   getSetting,
   loadLearnedRecipes,
@@ -26,10 +10,13 @@ import {
   normalizePrefs,
   ONBOARDING_VERSION,
   saveLearnedRecipe,
-  saveMessage,
-  setSetting,
 } from './lib/db.js';
+import { useCookedLog } from './lib/useCookedLog.js';
+import { useDailyIdeas } from './lib/useDailyIdeas.js';
 import { useLocalModel } from './lib/useLocalModel.js';
+import { useNibChat } from './lib/useNibChat.js';
+import { usePantry } from './lib/usePantry.js';
+import { usePrefs } from './lib/usePrefs.js';
 import { useOnlineStatus } from './lib/useOnlineStatus.js';
 import { scheduleMealReminders } from './lib/reminders.js';
 import { resumeCookTimer } from './lib/cookTimer.js';
@@ -49,28 +36,10 @@ const ConfirmDialog = lazy(() => import('./components/ConfirmDialog.jsx'));
 const QuickActions = lazy(() => import('./components/QuickActions.jsx'));
 import { IconArrow, IconChat, IconKitchen, IconList, IconMenu } from './lib/icons.jsx';
 
-const STORAGE_KEY = 'cook-from-what-you-have:pantry';
-const CUSTOM_ITEMS_KEY = 'cook-from-what-you-have:custom-items';
-const COOKED_LOG_KEY = 'tomo:cooked-log';
-const COOKED_IDS_KEY = 'tomo:cooked-ids';
-const IDEAS_KEY = 'tomo:daily-ideas';
 const TAB_KEY = 'tomo:mobile-tab';
 const CHAT_OPEN_KEY = 'tomo:chat-open';
 const ACTIVE_RECIPE_KEY = 'tomo:active-recipe';
 const ACCENTS = ['#ffe7da', '#eaf3ec', '#f2f4ef'];
-const MAX_CUSTOM = 80;
-const STARTER_STAPLES = [
-  'salt',
-  'black pepper',
-  'cooking oil',
-  'vinegar',
-  'soy sauce',
-  'onion',
-  'garlic',
-  'rice',
-  'egg',
-  'sugar',
-];
 
 const RANDOM_STYLES = [
   'stir-fry',
@@ -111,42 +80,6 @@ const STARTERS_EMPTY = [
   'What can I swap for cream?',
 ];
 
-function loadCustomItems() {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(CUSTOM_ITEMS_KEY) || '[]');
-    if (!Array.isArray(saved)) return [];
-    const seen = new Set();
-    const out = [];
-    for (const item of saved) {
-      if (!item || typeof item.id !== 'string' || typeof item.name !== 'string') continue;
-      const id = item.id.trim().toLowerCase().slice(0, 40);
-      const name = item.name.trim().slice(0, 40);
-      if (!id || !name || INGREDIENT_MAP[id] || seen.has(id)) continue;
-      seen.add(id);
-      out.push({ id, name });
-      if (out.length >= MAX_CUSTOM) break;
-    }
-    return out;
-  } catch {
-    return [];
-  }
-}
-
-function loadPantry(customList) {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '[]');
-    if (!Array.isArray(saved)) return new Set();
-    const customIds = new Set((customList || []).map((item) => item.id));
-    return new Set(
-      saved.filter(
-        (id) => typeof id === 'string' && (INGREDIENT_MAP[id] || customIds.has(id))
-      )
-    );
-  } catch {
-    return new Set();
-  }
-}
-
 function readSession(key, fallback) {
   try {
     const raw = window.sessionStorage.getItem(key);
@@ -165,50 +98,6 @@ function writeSession(key, value) {
     }
   } catch {
     // Session storage can be blocked. The app still works for this visit.
-  }
-}
-
-function loadCookedLog() {
-  const log = {};
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(COOKED_LOG_KEY) || '{}');
-    if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
-      for (const [id, value] of Object.entries(saved)) {
-        if (typeof id !== 'string') continue;
-        const time = new Date(value).getTime();
-        if (!Number.isNaN(time)) log[id] = new Date(time).toISOString();
-      }
-    }
-  } catch {
-    // Ignore broken saved data.
-  }
-  // Old versions stored only ids. Give them today's timestamp once.
-  try {
-    const legacy = JSON.parse(window.localStorage.getItem(COOKED_IDS_KEY) || '[]');
-    if (Array.isArray(legacy)) {
-      const now = new Date().toISOString();
-      legacy.forEach((id) => {
-        if (typeof id === 'string' && !log[id]) log[id] = now;
-      });
-    }
-  } catch {
-    // Ignore missing legacy data.
-  }
-  return log;
-}
-
-function todayKey() {
-  const now = new Date();
-  return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
-}
-
-function loadDailyIdeas() {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(IDEAS_KEY) || 'null');
-    if (!saved || saved.date !== todayKey() || !Array.isArray(saved.list)) return [];
-    return parseIdeas(JSON.stringify(saved.list));
-  } catch {
-    return [];
   }
 }
 
@@ -238,33 +127,24 @@ function decorateRecipe(recipe) {
   };
 }
 
-function cleanStoredMessages(list) {
-  if (!Array.isArray(list)) return [];
-  return list
-    .filter(
-      (message) =>
-        message &&
-        typeof message.id === 'string' &&
-        (message.role === 'user' || message.role === 'assistant')
-    )
-    .map((message) => ({
-      ...message,
-      streaming: false,
-      paragraphs: Array.isArray(message.paragraphs) ? message.paragraphs : [],
-      generated: Array.isArray(message.generated) ? message.generated : [],
-    }));
-}
-
 export default function App() {
   const [booting, setBooting] = useState(true);
   const [hydrated, setHydrated] = useState(false);
-  const [customItems, setCustomItems] = useState(loadCustomItems);
-  const [have, setHave] = useState(() => loadPantry(customItems));
-  const [cookedLog, setCookedLog] = useState(loadCookedLog);
+  const {
+    have,
+    haveRef,
+    customItems,
+    customItemsRef,
+    toggle,
+    clearAll,
+    addCustomItem,
+    removeCustomItem,
+    pickStarterStaples,
+    addItems,
+  } = usePantry();
+  const { cookedLog, cookedIds, markRecipeCooked, dropCooked } = useCookedLog();
+  const { prefs, prefsRef, applyPrefs, updatePrefs } = usePrefs();
   const [quickRecipeId, setQuickRecipeId] = useState(null);
-  const [ideas, setIdeas] = useState(loadDailyIdeas);
-  const [ideasLoading, setIdeasLoading] = useState(false);
-  const [ideasError, setIdeasError] = useState('');
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const [deletingRecipe, setDeletingRecipe] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
@@ -287,32 +167,47 @@ export default function App() {
   const [systemOpen, setSystemOpen] = useState(false);
   const [systemClosing, setSystemClosing] = useState(false);
   const [randomizerOpen, setRandomizerOpen] = useState(false);
-  const [messages, setMessages] = useState([]);
   const [learned, setLearned] = useState([]);
   const [recipeDraft, setRecipeDraft] = useState(null);
-  const [input, setInput] = useState('');
-  const [generating, setGenerating] = useState(null);
-  const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [headerHidden, setHeaderHidden] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(0);
+
+  const nameOf = (id, customList = customItems) =>
+    (customList || []).find((item) => item.id === id)?.name ||
+    INGREDIENT_MAP[id]?.name ||
+    id;
+
+  const online = useOnlineStatus();
+  const {
+    messages,
+    loadChat,
+    input,
+    setInput,
+    generating,
+    ask,
+    stop,
+    clearChat,
+  } = useNibChat({ prefsRef, haveRef, customItemsRef, online, nameOf });
 
   const onboardingOpen =
     hydrated && (prefs.onboardingVersion !== ONBOARDING_VERSION || !prefs.onboarded);
 
-  const online = useOnlineStatus();
   // Check WebGPU only in Offline mode or once the onboarding model step opens.
   const modelApi = useLocalModel(
     prefs.modelTier,
     prefs.chatEngine === 'offline' || onboardingModelStep
   );
 
+  const { ideas, ideasLoading, ideasError, fetchIdeas } = useDailyIdeas({
+    enabled: hydrated && !onboardingOpen,
+    prefsRef,
+    haveRef,
+    customItemsRef,
+    online,
+    nameOf,
+  });
+
   const learnedRef = useRef([]);
-  const customItemsRef = useRef(customItems);
-  const haveRef = useRef(have);
-  const prefsRef = useRef(prefs);
-  const messagesRef = useRef(messages);
-  const busyRef = useRef(false);
-  const abortRef = useRef(null);
   const lastTabRef = useRef(mobileTab === 'recipes' ? 'recipes' : 'kitchen');
   const historyPushedRef = useRef(
     Boolean(window.history.state && window.history.state.tomoOverlay)
@@ -325,24 +220,6 @@ export default function App() {
   const chatScrollRef = useRef(null);
   const headerRef = useRef(null);
   const resultsRef = useRef(null);
-  const ideasBusyRef = useRef(false);
-  const ideasTriedRef = useRef(false);
-
-  useEffect(() => {
-    customItemsRef.current = customItems;
-  }, [customItems]);
-
-  useEffect(() => {
-    haveRef.current = have;
-  }, [have]);
-
-  useEffect(() => {
-    prefsRef.current = prefs;
-  }, [prefs]);
-
-  useEffect(() => {
-    messagesRef.current = messages;
-  }, [messages]);
 
   // Keep the current phone tab, open chat and open recipe across reloads.
   useEffect(() => {
@@ -373,14 +250,6 @@ export default function App() {
     setLearned(clean);
   };
 
-  const updatePrefs = (patch) => {
-    const base = prefsRef.current;
-    const next = typeof patch === 'function' ? patch(base) : { ...base, ...patch };
-    prefsRef.current = next;
-    setPrefs(next);
-    setSetting('prefs', next);
-  };
-
   // Boot splash: a short floor so the mascot frame is readable. Fonts do not
   // block the splash; the metric fallbacks keep the swap calm.
   useEffect(() => {
@@ -405,11 +274,10 @@ export default function App() {
         loadLearnedRecipes(),
       ]);
       if (!alive) return;
-      setMessages(cleanStoredMessages(storedMessages));
+      loadChat(storedMessages);
       commitLearned(storedLearned);
       const nextPrefs = normalizePrefs(storedPrefs);
-      prefsRef.current = nextPrefs;
-      setPrefs(nextPrefs);
+      applyPrefs(nextPrefs);
       scheduleMealReminders(Boolean(nextPrefs.mealReminders));
       setHydrated(true);
     })();
@@ -417,32 +285,6 @@ export default function App() {
       alive = false;
     };
   }, []);
-
-  // Local-first saves for the pantry, custom items and cooked meals.
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...have]));
-    } catch {
-      // Storage can be blocked. The pantry still works for this visit.
-    }
-  }, [have]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(customItems));
-    } catch {
-      // Ignore storage failures.
-    }
-  }, [customItems]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(COOKED_LOG_KEY, JSON.stringify(cookedLog));
-      window.localStorage.removeItem(COOKED_IDS_KEY);
-    } catch {
-      // Ignore storage failures.
-    }
-  }, [cookedLog]);
 
   // Resume a cooking timer that was running when the app closed.
   useEffect(() => {
@@ -497,7 +339,6 @@ export default function App() {
     [allRecipes, quickRecipeId]
   );
 
-  const cookedIds = useMemo(() => new Set(Object.keys(cookedLog)), [cookedLog]);
   const hasAnything = have.size > 0;
   const scored = useMemo(
     () =>
@@ -537,11 +378,6 @@ export default function App() {
   );
   const savedIds = useMemo(() => new Set(learned.map((recipe) => recipe.id)), [learned]);
 
-  const nameOf = (id, customList = customItems) =>
-    (customList || []).find((item) => item.id === id)?.name ||
-    INGREDIENT_MAP[id]?.name ||
-    id;
-
   useEffect(() => {
     if (!onboardingOpen) setOnboardingModelStep(false);
   }, [onboardingOpen]);
@@ -561,64 +397,6 @@ export default function App() {
       randomizerOpen
   );
   const anyOverlay = anyDismissible || onboardingOpen;
-
-  const toggle = (id) => {
-    setHave((previous) => {
-      const next = new Set(previous);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const clearAll = () => {
-    setHave(new Set());
-  };
-
-  const addCustomItem = (rawName) => {
-    const clean = String(rawName || '')
-      .replace(/[\u0000-\u001f\u007f]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 40);
-    if (!clean) return;
-    const id = clean.toLowerCase();
-    if (!INGREDIENT_MAP[id] && !customItemsRef.current.some((item) => item.id === id)) {
-      const name = clean.charAt(0).toUpperCase() + clean.slice(1);
-      setCustomItems((previous) => {
-        const next = [{ id, name }, ...previous].slice(0, MAX_CUSTOM);
-        customItemsRef.current = next;
-        return next;
-      });
-    }
-    setHave((previous) => {
-      const next = new Set(previous);
-      next.add(id);
-      return next;
-    });
-  };
-
-  const removeCustomItem = (id) => {
-    setCustomItems((previous) => {
-      const next = previous.filter((item) => item.id !== id);
-      customItemsRef.current = next;
-      return next;
-    });
-    setHave((previous) => {
-      if (!previous.has(id)) return previous;
-      const next = new Set(previous);
-      next.delete(id);
-      return next;
-    });
-  };
-
-  const pickStarterStaples = () => {
-    setHave((previous) => {
-      const next = new Set(previous);
-      STARTER_STAPLES.forEach((id) => next.add(id));
-      return next;
-    });
-  };
 
   const goRecipes = () => {
     lastTabRef.current = 'recipes';
@@ -678,189 +456,6 @@ export default function App() {
     setChatSheet(null);
   };
 
-  const finishAnswer = async (message) => {
-    setMessages((previous) =>
-      previous.map((item) =>
-        item.id === message.id ? { ...message, streaming: false } : item
-      )
-    );
-    await saveMessage(forStorage(message));
-  };
-
-  const appendSystemNote = async (text) => {
-    const answer = {
-      id: newId(),
-      role: 'assistant',
-      threadId: 'main',
-      paragraphs: [text],
-      source: 'system',
-      notice: '',
-      generated: [],
-      createdAt: new Date().toISOString(),
-      synced: false,
-    };
-    setMessages((previous) => [...previous, answer]);
-    await saveMessage(forStorage(answer));
-  };
-
-  // Ask Nib chats directly with Tomo Cloud (Online mode) or the downloaded
-  // Tomo Model (Offline mode). The kitchen, country and recent chat give
-  // context. If the chosen mode cannot answer, Nib says so and how to fix it.
-  const ask = async (raw, options = {}) => {
-    const text = String(raw ?? input).trim().slice(0, 500);
-    if (!text || busyRef.current) return;
-    busyRef.current = true;
-
-    const haveNow = new Set(haveRef.current);
-    const customNow = customItemsRef.current;
-    const prefsNow = prefsRef.current;
-    const mode = prefsNow.chatEngine === 'offline' ? 'offline' : 'online';
-    const history = messagesRef.current;
-    const randomStyle = options.randomStyle || '';
-    const now = new Date().toISOString();
-    const userMessage = {
-      id: newId(),
-      role: 'user',
-      threadId: 'main',
-      text,
-      createdAt: now,
-      synced: false,
-    };
-    setMessages((previous) => [...previous, userMessage]);
-    saveMessage(userMessage);
-    setInput('');
-
-    let provider = null;
-    let model = null;
-    let blocked = '';
-
-    if (mode === 'online') {
-      if (online) provider = 'online';
-      else
-        blocked =
-          'You are offline. Nib needs the internet in Online mode. Switch to Offline mode in Chat settings, or connect and try again.';
-    } else {
-      const support = await checkWebGpu();
-      if (!support.ok) {
-        blocked =
-          'This browser cannot run the Tomo Model. Switch to Online mode in Chat settings.';
-      } else {
-        const candidate = pickModel(support, prefsNow.modelTier);
-        if (await modelCached(candidate)) {
-          provider = 'local';
-          model = candidate;
-        } else {
-          blocked =
-            'The Tomo Model is not downloaded yet. Download it in Menu or Chat settings, or switch to Online mode.';
-        }
-      }
-    }
-
-    if (!provider) {
-      await appendSystemNote(blocked);
-      busyRef.current = false;
-      return;
-    }
-
-    const parseGenerated = (rawText) => {
-      if (!prefsNow.learnRecipes) return [];
-      return normalizeLearnedList(extractLearned(rawText)).slice(0, 2);
-    };
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const id = newId();
-    const prompt = buildPrompt({
-      text,
-      have: haveNow,
-      customItems: customNow,
-      history,
-      country: prefsNow.country,
-      randomStyle,
-      nameOf,
-    });
-    const placeholder = {
-      id,
-      role: 'assistant',
-      threadId: 'main',
-      paragraphs: [],
-      source: provider,
-      notice: '',
-      createdAt: new Date().toISOString(),
-      synced: false,
-      streaming: true,
-    };
-    setMessages((previous) => [...previous, placeholder]);
-    setGenerating(id);
-
-    let rawText = '';
-    const onToken = (token) => {
-      rawText += token;
-      const parts = splitAnswer(rawText);
-      setMessages((previous) =>
-        previous.map((item) => (item.id === id ? { ...item, paragraphs: parts } : item))
-      );
-    };
-
-    try {
-      const request = {
-        system:
-          provider === 'local'
-            ? localSystemPrompt({ country: prefsNow.country })
-            : systemPrompt({ country: prefsNow.country }),
-        user: prompt,
-        onToken,
-        signal: controller.signal,
-      };
-      if (provider === 'online') await generateOnline(request);
-      else await generateLocal({ ...request, model });
-
-      const parts = splitAnswer(rawText);
-      if (parts.length > 0) {
-        await finishAnswer({
-          ...placeholder,
-          paragraphs: parts,
-          generated: parseGenerated(rawText),
-          streaming: false,
-        });
-        return;
-      }
-      setMessages((previous) => previous.filter((item) => item.id !== id));
-      if (controller.signal.aborted) return;
-      await appendSystemNote(
-        provider === 'online'
-          ? 'Tomo Cloud did not answer. Check your connection and try again.'
-          : 'The Tomo Model did not answer. Try again or switch to Online mode.'
-      );
-    } catch {
-      const parts = splitAnswer(rawText);
-      if (controller.signal.aborted && parts.length > 0) {
-        await finishAnswer({
-          ...placeholder,
-          paragraphs: parts,
-          generated: parseGenerated(rawText),
-          streaming: false,
-        });
-        return;
-      }
-      setMessages((previous) => previous.filter((item) => item.id !== id));
-      if (controller.signal.aborted) return;
-      await appendSystemNote(
-        provider === 'online'
-          ? 'Tomo Cloud could not answer just now. Check your connection and try again.'
-          : 'The Tomo Model could not answer. Try again or switch to Online mode.'
-      );
-    } finally {
-      setGenerating(null);
-      abortRef.current = null;
-      busyRef.current = false;
-    }
-  };
-
-  const stop = () => {
-    abortRef.current?.abort();
-  };
-
   const askWithKitchen = () => {
     openAsk();
     if (haveRef.current.size > 0) ask('What can I cook now?');
@@ -886,94 +481,12 @@ export default function App() {
     setActiveId(pool[0].id);
   };
 
-  // Today's ideas: five short meal suggestions from Nib, cached for the day.
-  const fetchIdeas = async () => {
-    if (ideasBusyRef.current) return;
-    ideasBusyRef.current = true;
-    setIdeasLoading(true);
-    setIdeasError('');
-    try {
-      const prefsNow = prefsRef.current;
-      const mode = prefsNow.chatEngine === 'offline' ? 'offline' : 'online';
-      let provider = null;
-      let model = null;
-      if (mode === 'online') {
-        if (online) provider = 'online';
-      } else {
-        const support = await checkWebGpu();
-        if (support.ok) {
-          const candidate = pickModel(support, prefsNow.modelTier);
-          if (await modelCached(candidate)) {
-            provider = 'local';
-            model = candidate;
-          }
-        }
-      }
-      if (!provider) {
-        setIdeasError(
-          mode === 'online'
-            ? 'Connect to the internet, then ask Nib for today\u2019s ideas.'
-            : 'The Tomo Model is not ready. Download it in Menu or switch to Online mode.'
-        );
-        return;
-      }
-      const user = buildIdeasPrompt({
-        have: new Set(haveRef.current),
-        customItems: customItemsRef.current,
-        country: prefsNow.country,
-        nameOf,
-        hour: new Date().getHours(),
-      });
-      let raw = '';
-      const onToken = (token) => {
-        raw += token;
-      };
-      const request = {
-        system: IDEAS_SYSTEM,
-        user,
-        onToken,
-        signal: new AbortController().signal,
-      };
-      if (provider === 'online') await generateOnline(request);
-      else await generateLocal({ ...request, model });
-      let list = parseIdeas(raw);
-      if (list.length === 0) list = parseIdeas(raw.replace(/^[^{[]*/, ''));
-      if (list.length === 0) {
-        setIdeasError('Nib could not write ideas just now. Try again.');
-        return;
-      }
-      setIdeas(list);
-      try {
-        window.localStorage.setItem(
-          IDEAS_KEY,
-          JSON.stringify({ date: todayKey(), list })
-        );
-      } catch {
-        // Cache is optional.
-      }
-    } catch {
-      setIdeasError('Nib could not write ideas just now. Try again.');
-    } finally {
-      ideasBusyRef.current = false;
-      setIdeasLoading(false);
-    }
-  };
-
   const useIdea = (idea) => {
     if (!idea) return;
     openAsk();
     ask(
       `Give me a full recipe for ${idea.title}.${idea.serves ? ` It serves ${idea.serves}.` : ''} Use what I have where possible. Include amounts, times and what to look out for.`
     );
-  };
-
-  const clearChat = async () => {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    busyRef.current = false;
-    setGenerating(null);
-    await clearMessages();
-    setMessages([]);
   };
 
   const saveRecipeToBook = async (recipe) => {
@@ -1047,14 +560,6 @@ export default function App() {
     setRecipeDraft(null);
   };
 
-  const markRecipeCooked = (id) => {
-    if (!id) return;
-    setCookedLog((previous) => {
-      if (previous[id]) return previous;
-      return { ...previous, [id]: new Date().toISOString() };
-    });
-  };
-
   const confirmDelete = async () => {
     if (!pendingDeleteId || deletingRecipe) return;
     setDeletingRecipe(true);
@@ -1063,12 +568,7 @@ export default function App() {
     if (recipe) {
       await deleteLearnedRecipe(id);
       commitLearned(learnedRef.current.filter((item) => item.id !== id));
-      setCookedLog((previous) => {
-        if (!previous[id]) return previous;
-        const next = { ...previous };
-        delete next[id];
-        return next;
-      });
+      dropCooked(id);
       if (activeId === id) setActiveId(null);
     }
     setPendingDeleteId(null);
@@ -1097,13 +597,7 @@ export default function App() {
       onboarded: true,
       onboardingVersion: ONBOARDING_VERSION,
     });
-    if (Array.isArray(starterHave) && starterHave.length > 0) {
-      setHave((previous) => {
-        const next = new Set(previous);
-        starterHave.forEach((id) => next.add(id));
-        return next;
-      });
-    }
+    addItems(starterHave);
     scheduleMealReminders(Boolean(mealReminders));
     if (chatEngine === 'online') modelApi.release();
     if (downloadNow) modelApi.download();
@@ -1354,18 +848,6 @@ export default function App() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, [anyOverlay]);
-
-  // Fetch today's ideas once after load when the cache is empty.
-  useEffect(() => {
-    if (!hydrated || onboardingOpen || ideasTriedRef.current || ideas.length > 0) {
-      return undefined;
-    }
-    const timer = window.setTimeout(() => {
-      ideasTriedRef.current = true;
-      fetchIdeas();
-    }, 700);
-    return () => window.clearTimeout(timer);
-  }, [hydrated, onboardingOpen, ideas.length]);
 
   if (booting || !hydrated) return <Splash />;
 

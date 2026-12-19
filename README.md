@@ -130,6 +130,7 @@ loads the page, so never put a secret key or database password in one.
 | `src/lib/localModel.js` | Optional on-device WebLLM Tomo Model (Lite / Full tiers, download and cancel). |
 | `src/lib/reminders.js`, `src/lib/cookTimer.js` | Meal reminders, native Android notifications and the shared recipe timer. |
 | `src/lib/db.js` | IndexedDB storage (Dexie) and prefs migration. |
+| `src/lib/usePrefs.js`, `usePantry.js`, `useCookedLog.js`, `useDailyIdeas.js`, `useNibChat.js` | Workspace state hooks: settings, kitchen, cooked log, Today's ideas and the Ask Nib chat. |
 | `src/lib/updater.js`, `sw.template.js` | Offline service worker (precaches the app shell only), update check and Android OTA sync. |
 | `src/lib/OfflineCheck.jsx` | Offline self-check and install steps. |
 | `src/index.css` | Locked design tokens, shared classes, self-hosted fonts and metric-matched fallback faces. |
