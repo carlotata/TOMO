@@ -126,8 +126,9 @@ back through a pushState guard. Menu has "Replay setup guide", which sets
   - `accordion`: folding group sections with text chips (`.ui-chip`).
   - `images`: picture tiles in a 3-column grid, basil tint + inset ring when
     picked; custom items use a monogram tile; each tile has a 92px minimum height.
-  - Both styles show a pinned "In my kitchen" block with only the cook's picked
-    items, each removable, above the full picker.
+  - Both styles show one picker. The header carries the picked count and
+    Clear all; picked chips and tiles carry the basil tint and are removed by
+    tapping again, so no second list of the same items is shown.
 - Search, group select, add custom item (up to 80), "Add everyday basics"
   (salt, black pepper, cooking oil, vinegar, soy sauce, onion, garlic, rice,
   egg, sugar), "Randomize a meal" and "Ask Nib" buttons.

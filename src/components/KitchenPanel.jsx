@@ -61,19 +61,6 @@ export default function KitchenPanel({
     () => Object.fromEntries(customItems.map((item) => [item.id, item])),
     [customItems]
   );
-  const nameOf = (id) => INGREDIENT_MAP[id]?.name || customMap[id]?.name || id;
-
-  // The cook's own kitchen first: only the items they ticked, in their order.
-  const myKitchen = useMemo(
-    () =>
-      [...have].map((id) => ({
-        id,
-        name: INGREDIENT_MAP[id]?.name || customMap[id]?.name || id,
-        custom: Boolean(customMap[id]),
-      })),
-    [have, customMap]
-  );
-
   useEffect(() => {
     if (categoryFilter === 'custom' && customItems.length === 0) {
       setCategoryFilter('all');
@@ -145,49 +132,20 @@ export default function KitchenPanel({
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="ui-heading">Your kitchen</h2>
         {hasAnything && (
-          <button type="button" onClick={onClearAll} className="ui-link whitespace-nowrap">
-            Clear all
-          </button>
+          <div className="flex items-baseline gap-3">
+            <span className="text-label font-semibold tabular text-ink-mute" role="status">
+              {have.size} {have.size === 1 ? 'item' : 'items'}
+            </span>
+            <button type="button" onClick={onClearAll} className="ui-link whitespace-nowrap">
+              Clear all
+            </button>
+          </div>
         )}
       </div>
 
-      {hasAnything && (
-        <section
-          aria-labelledby="my-kitchen-title"
-          className="mt-3 rounded-lg border border-basil/40 bg-basil-tint px-3 py-3"
-        >
-          <div className="flex items-baseline justify-between gap-2">
-            <h3
-              id="my-kitchen-title"
-              className="text-label font-bold uppercase tracking-[0.08em] text-ink"
-            >
-              In my kitchen
-            </h3>
-            <span className="text-label font-semibold tabular text-ink-mute" role="status">
-              {myKitchen.length} {myKitchen.length === 1 ? 'item' : 'items'}
-            </span>
-          </div>
-          <ul className="mt-2 flex list-none flex-wrap gap-1.5 p-0">
-            {myKitchen.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => onToggle(item.id)}
-                  aria-label={`Remove ${item.name} from my kitchen`}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-basil/50 bg-paper px-2 py-1 text-sm font-medium text-ink transition-colors hover:border-basil hover:bg-paper/60"
-                >
-                  {item.name}
-                  <IconClose width={12} height={12} className="text-ink-mute" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       <p className="mt-1.5 text-sm text-ink-mute text-pretty">
         {hasAnything
-          ? 'Add more from the list below, or remove one above.'
+          ? 'Tick or untick items below. Nib only sees what you ticked.'
           : 'Pick what you have at home. Only your picks go to Nib.'}
       </p>
 
@@ -439,7 +397,7 @@ export default function KitchenPanel({
         </button>
         <p className="pt-0.5 text-sm text-ink-mute text-pretty">
           {hasAnything
-            ? `${have.size} ${have.size === 1 ? 'item' : 'items'} in your kitchen for Nib.`
+            ? 'Nib cooks with the items you ticked.'
             : 'List what you have, then let Nib cook up an idea.'}
         </p>
       </div>
