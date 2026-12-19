@@ -12,6 +12,8 @@ runtime behaviour.
 - App: React 19 + Vite 6 + Tailwind CSS 4 (`@tailwindcss/vite`). Plain
   JavaScript/JSX, no TypeScript. ES modules.
 - No backend of our own except one Vercel serverless function: `api/chat.js`.
+- Platform: web (PWA) and Android (Capacitor APK). No accounts, no server
+  sync, no Supabase in the app.
 - Project folder: `3. Cook from what you have` (inside the user's workspace).
 - Git remote: `https://github.com/carlotata/TOMO.git`, branch `main`.
 
@@ -22,9 +24,10 @@ Run from the project folder.
 ```bash
 npm install
 npm run dev       # Vite dev server on 127.0.0.1:5173, /api/chat proxy included
-npm run build     # production build; also generates dist/sw.js
+npm run build     # production build; emits dist/sw.js and dist/version.json
 npm run preview   # preview build on 127.0.0.1:4173
-node scripts/make-icons.mjs  # regenerate PWA PNG icons and transparent public/nib.png
+node scripts/make-icons.mjs             # regenerate PWA PNG icons and public/nib.png
+node scripts/make-ingredient-images.mjs # re-download ingredient pictures
 ```
 
 There is no test suite or linter. For code changes, run `npm run build` and
@@ -32,156 +35,233 @@ fix the cause of any failure. Do not add a test framework unless asked.
 
 ## Non-negotiable rules
 
-1. **Keep recipe and ingredient data intact.** `src/data/recipes.js` has 40
-   recipes. `src/lib/ingredients.js` has 46 ingredients in 8 groups. Every
-   recipe ingredient id must exist in the ingredient map. Do not edit this
-   data unless the user asks for it.
+1. **No bundled recipe set and no RAG.** The old 40-recipe file and the local
+   retrieval helper are removed. `src/lib/ingredients.js` is the kitchen data:
+   51 ingredients in 9 groups, including Everyday basics (salt, sugar) and
+   staples such as black pepper, vinegar, cooking oil, soy sauce, garlic and
+   onion. Ingredient pictures live in `public/ingredients/` and are built by
+   `scripts/make-ingredient-images.mjs` (Twemoji CC-BY 4.0 plus Tomo-drawn
+   pictograms). Do not add a recipe data file or a keyword retrieval fallback
+   unless the user asks.
 2. **Design tokens are locked.** Colours and type tokens live in
    `src/index.css` `@theme` and in `DESIGN.md`. Do not add new hues. Use
-   existing tokens and Tailwind utilities. Follow the "Pantry Label Index"
-   style: flat tomato masthead, white ground, ink rules, squared controls,
-   no pill shapes, no emoji icons (use `src/lib/icons.jsx`).
-3. **Offline first.** The core loop (pantry, recipes, matching, plain Ask Nib
-   answers) must work with no network. Local storage is always the first copy.
-   The pantry is saved in `localStorage`; chat and settings are saved in
-   IndexedDB through Dexie (`src/lib/db.js`).
-4. **The plain answer is the source of truth.** `askNib()` in `src/lib/rag.js`
-   always computes recipe cards and the plain answer. Gemini and the on-device
-   model only reword a grounded prompt (`src/lib/ai.js`). Any AI error must
-   fall back to the plain answer. Do not let a model invent recipes or
-   ingredients.
-5. **Secrets stay out of the repo and the browser.** Never commit `.env`,
+   existing tokens and Tailwind or `.ui-*` classes. Follow the "Pantry Label
+   Index" style: flat tomato masthead, white ground, ink rules, squared
+   controls, no pill shapes, no emoji icons (use `src/lib/icons.jsx`).
+   Ingredient pictures are content images, not UI icons. Phone touch targets
+   are 48px.
+3. **Offline first.** The kitchen, custom items, own and saved recipes,
+   settings, cooked log, cooking timer, daily ideas and chat history stay on
+   the device and work with no network. `localStorage` holds the pantry, custom
+   items, cooked log, timer, daily ideas and model markers; IndexedDB through
+   Dexie (`src/lib/db.js`) holds chat, learned recipes and settings. Ask Nib
+   needs either a connection (Online mode) or the downloaded Tomo Model
+   (Offline mode).
+4. **Nib talks directly to the model.** `src/lib/ai.js` builds the system and
+   user prompt from the cook's kitchen, country, recent chat and optional
+   randomizer style. Tomo Cloud (online) and the Tomo Model (on-device) write
+   the answer. Do not add a local, templated or keyword answer fallback. If
+   the selected mode cannot answer (offline, no WebGPU, model missing, API
+   error), Nib says so and tells the cook how to fix it.
+5. **Exactly two Ask Nib modes.** `prefs.chatEngine` is `'online'` or
+   `'offline'`. Do not add a "no AI" mode or old `forceOffline` / `aiEnabled`
+   switches. Old stored prefs are migrated in `normalizePrefs()`.
+6. **Secrets stay out of the repo and the browser.** Never commit `.env`,
    `.env.local` or any real key. Do not print or paste secret values in logs or
    replies. The user may ask an agent to write a local key to `.env.local`;
    that is acceptable for the ignored local file, but write it without echoing
    it. Production secrets belong in Vercel env or another host secret store,
-   not in the repo. Only `VITE_*` values reach the browser, and those must be
-   safe public values such as the Supabase URL and publishable key.
-   `GEMINI_API_KEY` belongs on the server (Vercel env or local `.env.local`
+   not in the repo. The app reads no `VITE_*` variable; never put a secret in
+   one. `GEMINI_API_KEY` belongs on the server (Vercel env or local `.env.local`
    used by the Vite proxy).
-6. **Hosted Supabase changes need permission.** Before anything changes in the
-   hosted Supabase project, explain in plain words what will change and wait
-   for the user's OK. This includes `db pull --remote`, `db push --remote`,
-   config pushes, function deploys and SQL table/row changes. Preview with
-   `--dry-run` first where supported.
-7. **Do not ask for secrets in chat.** If a secret is needed, point the user
-   to the Supabase dashboard links or ask them to add it to `.env.local` or
-   Vercel themselves.
-8. **Accessibility and motion.** Keep keyboard controls, visible focus,
+7. **Hosted Supabase changes need permission.** The app no longer uses
+   Supabase, but old hosted tables may still exist. Before anything changes in
+   the hosted Supabase project, explain in plain words what will change and
+   wait for the user's OK. This includes `db pull --remote`, `db push --remote`,
+   config pushes and SQL table/row changes. Preview with `--dry-run` first
+   where supported.
+8. **Do not ask for secrets in chat.** If a secret is needed, point the user
+   to the Vercel dashboard or Google AI Studio and ask them to add it to
+   `.env.local` or Vercel themselves.
+9. **Accessibility and motion.** Keep keyboard controls, visible focus,
    `aria-label`s on icon-only buttons, dialogs with `role="dialog"` and
-   `aria-modal`, Escape to close, and reduced-motion support.
-9. **Do not touch local tool state.** `.impeccable/questions/` is ignored local
-   state. `node_modules/`, `dist/`, `.env*` (except `.env.example`) and
-   `supabase/.temp/` stay ignored.
-10. **Keep the docs in sync on every change.** When code, environment
-    variables, routes, API limits, SQL schema or deploy config change, update
-    the affected `.md` files in the same commit: `README.md`,
+   `aria-modal`, Escape and Back to close, `inert` on the covered shell, and
+   reduced-motion support. Use CSS motion only; do not add animation libraries.
+10. **Do not touch local tool state.** `.impeccable/questions/` is ignored local
+    state. `node_modules/`, `dist/`, `.env*` (except `.env.example`) and
+    `supabase/.temp/` stay ignored.
+11. **Keep the docs in sync on every change.** When code, environment
+    variables, routes, API limits, Android config or deploy config change,
+    update the affected `.md` files in the same commit: `README.md`,
     `docs/ARCHITECTURE.md`, `SECURITY.md`, `PRODUCT.md`, `DESIGN.md` and this
     file. Do not let the docs describe an old state.
 
 ## App behaviour to preserve
 
 - Routes: `/` and `/app` render `src/App.jsx` (the workspace); `/landing`
-  renders `src/Landing.jsx`. The switch is in `src/main.jsx`. `vercel.json`
-  rewrites `/app`, `/app/*` and `/landing` to `/index.html`.
-- Matching (`src/lib/match.js`): each recipe is scored by missing ingredients.
-  With anything ticked, sort by fewest missing, then most in-kitchen, then
-  original order. With nothing ticked, keep the original order.
+  renders `src/Landing.jsx`; `/terms` renders `src/Terms.jsx`. The switch is
+  in `src/main.jsx`. `vercel.json` rewrites `/app`, `/app/*`, `/landing` and
+  `/terms` to `/index.html`.
+- Onboarding (`src/Onboarding.jsx`): a four-step one-time flow, versioned by
+  `ONBOARDING_VERSION` in `src/lib/db.js` (currently 3). A cook sees it when
+  `prefs.onboardingVersion !== ONBOARDING_VERSION` or `!prefs.onboarded`, so
+  existing local profiles see the new guide once. Step 1: optional name and
+  tappable ingredient picture picks that seed the kitchen. Step 2: country
+  (guessed from the browser language) with a custom SelectMenu. Step 3:
+  kitchen style with two live sample cards (Accordion / Images). Step 4: only
+  "Online mode only" / "Download offline Tomo Model", model size (Lite / Full),
+  a device-check loader with progress, and the "Save recipes Nib writes" and
+  "Meal reminders" toggles. The offline card is disabled with a reason when
+  WebGPU or the model is unavailable. Skip is always visible. Android Back
+  moves one step back. Menu has "Replay setup guide" (sets
+  `onboardingVersion: 0`).
+- Kitchen (`src/components/KitchenPanel.jsx`): two styles from
+  `prefs.kitchenStyle`: `accordion` (grouped folding lists) and `images`
+  (picture tiles from `public/ingredients/`). Custom items, add-everyday-basics
+  shortcut, search, custom SelectMenu group filter, Randomize button and Ask
+  Nib button.
+- Randomizer (`src/components/Randomizer.jsx`): the cook lists ingredients
+  they have (or uses the ticked kitchen) and rolls a random cooking style, or
+  picks one saved recipe (own or AI-saved) at random and opens its drawer. The
+  roll opens Ask Nib with `randomStyle` so the model picks one detailed meal in
+  that style with amounts, times and a hidden LEARN line.
+- Recipes page (`src/components/RecipeList.jsx`): Today's ideas rail (five AI
+  meal ideas for the day, cached in `tomo:daily-ideas`, with Cook this), then
+  only saved recipes split into three tabs: **Cooked** (marked cooked, newest
+  first, with date and time from `cookedLog`), **My recipes**
+  (`source: 'own'`, added by the cook) and **AI recipes** (`source: 'tomo'`,
+  saved from Nib answers). Ready uncooked recipes show a peach **Pending**
+  badge; finished rows show a basil Cooked stamp. Each row shows a My recipe /
+  AI recipe tag. Long-press (520ms, cancelled by 10px movement) opens
+  `QuickActions` (Open, I cooked this, Edit, Delete). Match rules: with anything
+  ticked, sort by fewest missing, then most in-kitchen, then original order;
+  with nothing ticked keep the original order.
 - Workspace (`src/App.jsx`): phone bottom nav (Kitchen / Recipes / Ask Nib),
-  desktop two-pane layout, recipe drawer, chat drawer, boot splash, offline
-  check dialog.
-- Ask Nib flow: try Tomo Cloud when online and not forced offline, then the
-  on-device Tomo Model if enabled and its weights are cached, then the plain
-  RAG answer. Messages save to IndexedDB and optionally sync to Supabase.
-  Tomo may propose up to 2 new simple recipes in an answer using only kitchen
-  ingredients; those recipes are saved locally in IndexedDB (`learned`) and
-  join the cookbook.
+  desktop two-pane layout (360px kitchen column + results). Header has a
+  borderless hamburger icon (no box) and the desktop Ask Nib button. The
+  hamburger opens `SystemSettings` as a top drop-down attached under the
+  measured header height, not a bottom sheet. Header hides on scroll down and
+  slides back on scroll up. Settings use draft state and apply only on **Save
+  changes**. No bundled recipe set. Overlays use history Back and Escape; the
+  shell is `inert` while one is open.
+- Recipe drawer (`src/components/RecipeDrawer.jsx`): spec table, cooking timer
+  from `src/lib/cookTimer.js` (start, pause, resume, +1 min, reset; survives
+  reloads; native alarm on Android), have/need checklist, numbered method, and
+  the Cooked panel showing the saved date and time after logging.
+- Ask Nib flow: pick the provider from `prefs.chatEngine`. Online mode uses
+  Tomo Cloud when the browser is online; Offline mode uses the Tomo Model when
+  WebGPU is available and the model is cached. Prompt includes kitchen names,
+  country, recent messages and randomizer style. Recipe answers state servings
+  and detailed steps with times, amounts, heat, doneness and what to look out
+  for. Messages save to IndexedDB only. Nib may add up to 2 hidden `LEARN:`
+  recipes in an answer; `splitAnswer()` hides them from the first LEARN marker
+  onward while streaming, and `extractLearned()` brace-matches the JSON even if
+  it is inline or spans lines. They save locally in IndexedDB (`learned`) when
+  `prefs.learnRecipes` is on. A Stop button aborts the stream. Today's ideas
+  use `IDEAS_SYSTEM`, `buildIdeasPrompt()` and `parseIdeas()` (compact JSON
+  array, salvage of complete objects if truncated).
 - Default online model is `gemini-3.5-flash-lite` (override with
-  `GEMINI_MODEL`). `api/chat.js` streams plain text from Gemini and keeps the
-  API key on the server. `vite.config.js` runs the same handler as a dev proxy.
-- On-device model (`src/lib/localModel.js`): WebLLM with `SmolLM2-360M` on
-  phones and `Qwen2.5-1.5B` on larger screens. Needs WebGPU. Nothing downloads
-  until the user turns it on. The WebLLM chunk is lazy and not precached by the
-  service worker.
+  `GEMINI_MODEL`). `api/chat.js` streams plain text from Gemini with
+  temperature 0.8, topP 0.95 and 1400 output tokens (enough for detailed steps
+  plus LEARN). Native builds call `https://tomokitchen.vercel.app/api/chat`;
+  the server allows the Capacitor origins through CORS. `vite.config.js` runs
+  the same handler as a dev proxy.
+- On-device model (`src/lib/localModel.js`): WebLLM with two tiers.
+  `prefs.modelTier` is `'lite'` (default): `SmolLM2-360M-Instruct-q4f16_1-MLC`,
+  about 380 MB. `'full'`: `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, about 1.6 GB.
+  WebGPU is required; local generation uses temperature 0.8, topP 0.95 and 650
+  tokens. Nothing downloads until the user confirms in onboarding, Menu or Chat
+  settings; download works on web and Android and has a Cancel button
+  (`cancelDownload()`) and Delete model. Download state is tracked with a
+  completion marker plus `webllm/*` caches; delete unloads the engine and
+  refuses while a download is running. The WebLLM chunk is lazy and not
+  precached by the service worker.
 - PWA: `public/manifest.webmanifest`; `sw.template.js` is filled with built
-  assets by the `tomo-sw` Vite plugin during build and emitted as `dist/sw.js`.
-  `src/main.jsx` registers it only in production. Do not manually create
-  `public/sw.js`.
-- Direct Android APK (temporary distribution): Capacitor wraps the built
-  `dist/` with `capacitor.config.json` and the `android/` project. Build with
-  `npx cap sync android`, then `./gradlew assembleDebug` in `android/` using
-  JDK 21 (`~/.jdks/jbr-21.0.11`) and `ANDROID_HOME` at the local Android SDK.
-  Copy `android/app/build/outputs/apk/debug/app-debug.apk` to
-  `public/tomo.apk`. The APK is debug-signed and offline-first; the landing
-  page links to the GitHub Releases APK. Online Gemini through `/api/chat` does not work
-  inside the APK because the server checks same-origin.
+  assets (minus WebLLM chunks) and all `public/ingredients/*.svg` by the
+  `tomo-sw` Vite plugin during build and emitted as `dist/sw.js`, with
+  `dist/version.json` (`build`, `buildTime`, `apkUrl`, asset `files`).
+  Precache includes `/`, `/index.html`, `/landing`, `/terms`, icons, manifest,
+  Nib portrait, ingredient pictures and built assets. The worker deletes only
+  old `tomo-*` caches; `webllm/*` stays. `src/main.jsx` registers it only in
+  production. Do not manually create `public/sw.js`.
+- Icon asset names use hyphens, not spaces (`sweet-potato.svg`), because the
+  Android OTA updater's safe path regex rejects spaces.
+- Updates (`src/lib/updater.js`): compare `__APP_BUILD__` with `/version.json`
+  (live origin in the APK). Web updates the service worker and removes
+  `tomo-*` caches before reload. Android calls `TomoUpdater.syncUpdate` with
+  the fixed origin, then reloads.
+- Terms (`src/Terms.jsx`): the back button is adaptive. `/terms?from=landing`
+  or a landing referrer shows "Back to landing" and "Open Tomo"; coming from
+  the app shows "Back to the app" and "About Tomo".
+- Notifications and timers: `src/lib/reminders.js` handles three meal
+  reminders (8:00 AM, 12:30 PM, 6:30 PM) and recipe timer alerts. Web uses the
+  Notification API and a 20-second minute checker while the app is open
+  (`tomo:meal-reminder-fired` stops duplicate firing). Android uses the
+  `TomoRemindersPlugin` Capacitor plugin with `AlarmManager` and
+  `TomoReminderReceiver`; the manifest declares `POST_NOTIFICATIONS` and
+  `RECEIVE_BOOT_COMPLETED`. `src/lib/cookTimer.js` is the shared persisted
+  timer (`tomo:cook-timer`).
+- Direct Android APK: Capacitor wraps the built `dist/` with
+  `capacitor.config.json` and the `android/` project. Build with
+  `JAVA_HOME="$HOME/.jdks/jbr-21.0.11"`
+  `ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"` `./gradlew assembleDebug --no-daemon`
+  in `android/`. Copy `android/app/build/outputs/apk/debug/app-debug.apk` to
+  `public/tomo.apk` (gitignored). The landing page links to the GitHub Releases
+  APK. Keep the manifest (`allowBackup="false"`, `adjustResize`), light theme
+  (`styles.xml`) and `TomoUpdaterPlugin` hardening (fixed origin, URL prefix,
+  no redirects, size and file caps, safe paths, single sync).
 
 ## Data and integrations
 
-- Ingredient groups and ids: `src/lib/ingredients.js`.
+- Ingredient groups and ids: `src/lib/ingredients.js` (51 in 9 groups).
+- Country list: `src/lib/countries.js`.
 - Recipe schema: `id`, `title`, `description`, `emoji`, `accent`, `category`,
   `time`, `serves`, `level`, `ingredients`, `steps`. The UI uses an accent
   monogram, not the emoji.
 - IndexedDB database name: `tomo`, Dexie version 3. Stores: `messages`
-  (`id, createdAt, synced, threadId`), `threads` (`id, updatedAt`),
-  `learned` (`id, createdAt`) and `settings` (`key`). Settings keys:
-  `deviceId`, `prefs`, `clearedAt`. `prefs` shape:
-  `{ forceOffline, aiEnabled, chatEngine, chatStyle, profileName,
-  learnRecipes }`. Chat is a single local thread; the Clear chat history
-  button removes every saved message. Chat settings open in a sheet inside
-  the chat panel.
-- Supabase backup (`src/lib/sync.js`) activates only when
-  `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are both set. It lazily
-  imports `@supabase/supabase-js`. Tables:
-  - `tomo_messages`: chat rows keyed by `id`, separated by `device_id`, with
-    `thread_id`, `role`, `text`, `paragraphs`, `plain`, `suggestions`,
-    `source`, `learned`, `created_at`, `synced`.
-  - `tomo_state`: `device_id` primary key, `pantry`, `prefs`, `updated_at`.
-  - `tomo_threads`: chat thread rows keyed by `id`, separated by
-    `device_id` (optional backup; the app now keeps one local chat).
-  - There is **no sign-in yet**. Current SQL policies allow `anon` and
-    `authenticated` full access. Do not store private data until auth and
-    per-user policies exist.
-- SQL schema source: `supabase/schema.sql`. Supabase CLI is a dev dependency.
-  CLI 3.7 uses `supabase/config.jsonc` (not `config.toml`). The generated
-  `supabase/README.md` is CLI boilerplate.
+  (`id, createdAt, synced, threadId`), `threads` (`id, updatedAt`, legacy),
+  `learned` (`id, createdAt`) and `settings` (`key`). Settings key `prefs`
+  shape: `{ chatEngine, chatStyle, kitchenStyle, country, profileName,
+  learnRecipes, mealReminders, modelTier, onboarded, onboardingVersion }`.
+  `modelTier` is `'lite'` or `'full'`. Chat is a single local thread
+  (`threadId: 'main'`); Clear chat history removes every saved message. Chat
+  settings open in a sheet inside the chat panel.
+- `localStorage` keys: `cook-from-what-you-have:pantry`,
+  `cook-from-what-you-have:custom-items`, `tomo:cooked-log` (maps recipe id
+  to ISO cooked time; legacy `tomo:cooked-ids` is migrated once and removed),
+  `tomo:cook-timer`, `tomo:daily-ideas`, `tomo:meal-reminder-fired`, and
+  `tomo:model-ready:<modelId>` markers.
+- Supabase is not used by the app. `supabase/schema.sql` and
+  `supabase/migrations/` are legacy files from earlier backup and family work;
+  there is no `src/lib/sync.js` and no Supabase package. Do not reintroduce a
+  Supabase client without the user's request.
+- No account, no sign-in, no cloud backup. Do not add claims of sync or
+  accounts to the UI or docs.
 
-## Supabase rollout state
+## Supabase rollout state (legacy)
 
 - Hosted project: `zztqyfpqgcquzeiwbyde` (`https://zztqyfpqgcquzeiwbyde.supabase.co`).
-- Supabase login is done (CLI also installed globally) and the project is
-  linked with `npx supabase link --project-ref zztqyfpqgcquzeiwbyde`.
-- Local `.env.local` holds `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
-  `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite`. Never commit it.
-- Migrations applied to the hosted project:
-  `20261217204909_create_tomo_backup_tables.sql`,
-  `20261217205047_create_todos_check.sql` and
-  `20261217205706_drop_todos_check.sql`. Tables `tomo_messages` and `tomo_state`
-  exist for backup. The temporary `todos` table was created for the
-  connection check, read back, then dropped at the user's request.
-- Connection check passed: the `todos` row read with the publishable key,
-  anonymous insert was blocked, and both backup tables are reachable.
+- Earlier migrations created backup, thread, auth/family and recipe tables in
+  the hosted project. The current app does not touch them.
+- Local `.env.local` may still hold old Supabase values plus
+  `GEMINI_API_KEY` and `GEMINI_MODEL`. Never commit it and never echo values.
 - Before any hosted change, explain it in plain words and wait for the user's
   OK. Do not run `db pull --remote` without the user's OK.
-- Future hosted changes: create a migration with `npx supabase migration new
-  <name>`, write the SQL, preview with `db push --dry-run --remote`, then push
-  with `--yes --remote`. Do not edit old migrations.
-- Planned feature scope from the user: **database backup of chat and kitchen
-  only** (no Auth, Storage, Realtime or Edge Functions for now).
-- Security rules for the hosted database are in `SECURITY.md`. The current
-  volunteer RLS policies are public and are not safe for private data.
+- Do not store private data in the old tables while their policies remain
+  public. See `SECURITY.md`.
 
 ## Security checks after a change
 
 - Run `npm run build`.
 - Run `git grep -n -E 'AIza[0-9A-Za-z_-]{20,}|sb_secret_[A-Za-z0-9_-]{10,}|service_role'`
   on tracked files and `git log --all -p | grep` for secrets before pushing.
-- After a build, check `dist/` does not contain the Gemini key or a Supabase
-  secret key. The WebLLM library has its own internal `AIza...` token string;
-  that is not our key.
-- Do not remove the controls in `api/chat.js` (same-origin check, JSON only,
-  16 KB body cap, 15 requests per IP per minute, 30 s upstream timeout) or the
-  headers in `vercel.json` without replacing them.
+- After a build, check `dist/` does not contain the Gemini key, a Supabase key
+  or any local secret value. The WebLLM library has its own internal `AIza...`
+  token string; that is not our key.
+- Do not remove the controls in `api/chat.js` (same-origin check plus native
+  origin allowlist, JSON only, 16 KB body cap, 15 requests per IP per minute,
+  200 per IP per day, 30 s upstream timeout) or the headers in `vercel.json`
+  without replacing them. Keep the native CORS allowlist narrow.
 - Update `SECURITY.md` with any new control, risk or next step.
 
 ## Git workflow
@@ -189,7 +269,10 @@ fix the cause of any failure. Do not add a test framework unless asked.
 - Commit style: Conventional Commits with scope, one feature or fix per
   commit, so changes can be reverted one by one:
   `type(scope): short summary` (for example `feat(ai): ...`,
-  `fix(sync): ...`, `docs(agents): ...`).
+  `fix(android): ...`, `docs(agents): ...`).
+- **No AI attribution in commits.** Never add `Generated with Codebuff`,
+  `Co-Authored-By: Codebuff`, `codebuff-team` or any other agent trailer to
+  commit messages. The user asked for these to be removed from history.
 - Do not make bulk commits that mix unrelated changes. Do not push unless the
   user asks. When asked to push, push `main` to `origin`.
 - Keep `.env.local` ignored and verify no secret is staged before committing.

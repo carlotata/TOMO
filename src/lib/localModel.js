@@ -1,25 +1,48 @@
 // Optional on-device language model through WebLLM (WebGPU).
 // The library and the model weights load only when the cook turns this on.
-// Phones get SmolLM2-360M (about 210 MB); larger screens get Qwen2.5-1.5B
-// (about 870 MB). Nothing here runs if the browser has no WebGPU.
+// Two tiers keep the download honest: Lite is fast and about 380 MB, Full is
+// smarter and needs about 1.6 GB of memory. Nothing runs without WebGPU.
 
-import { isPhoneDevice } from './platform.js';
+import { isPhoneDevice, isNativeApp } from './platform.js';
 
-export const PHONE_MODEL = {
+export const LITE_MODEL = {
   id: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
   altId: 'SmolLM2-360M-Instruct-q4f32_1-MLC',
   fallbackId: 'SmolLM2-360M-Instruct-q4f32_1-MLC',
-  label: 'Tomo Model · small',
-  sizeText: 'about 210 MB',
+  tier: 'lite',
+  label: 'Tomo Model · Lite',
+  sizeText: 'about 380 MB',
 };
 
-export const DESKTOP_MODEL = {
+export const FULL_MODEL = {
   id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
   altId: 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC',
   fallbackId: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
-  label: 'Tomo Model · large',
-  sizeText: 'about 870 MB',
+  tier: 'full',
+  label: 'Tomo Model · Full',
+  sizeText: 'about 1.6 GB',
 };
+
+// Kept for older imports.
+export const PHONE_MODEL = LITE_MODEL;
+export const DESKTOP_MODEL = FULL_MODEL;
+
+export const MODEL_TIERS = [
+  {
+    id: 'lite',
+    label: 'Lite',
+    sizeText: LITE_MODEL.sizeText,
+    description:
+      'About 380 MB. Faster answers and lighter on storage. Best for most phones.',
+  },
+  {
+    id: 'full',
+    label: 'Full',
+    sizeText: FULL_MODEL.sizeText,
+    description:
+      'About 1.6 GB. Better recipes and longer answers. Needs a strong phone or computer.',
+  },
+];
 
 let supportPromise = null;
 
@@ -55,17 +78,20 @@ export function checkWebGpu() {
   return supportPromise;
 }
 
-export function pickModel(support) {
-  if (!isPhoneDevice()) {
-    // Qwen2.5 q4f16 needs shader-f16. Without it, use the q4f32 build.
-    if (support && support.f16 === false) {
-      return { ...DESKTOP_MODEL, id: DESKTOP_MODEL.altId };
-    }
-    return DESKTOP_MODEL;
+// Picks the model for the cook's chosen tier. Phones and the Android app
+// default to Lite; Full is always an explicit choice.
+export function pickModel(support, tier = 'lite') {
+  const wanted = tier === 'full' ? 'full' : 'lite';
+  const base = wanted === 'full' ? FULL_MODEL : LITE_MODEL;
+  // q4f16 needs shader-f16. Without it, use the q4f32 build of the same model.
+  if (support && support.f16 === false) {
+    return { ...base, id: base.altId };
   }
-  // SmolLM2 q4f16 needs shader-f16. Without it, use the q4f32 build.
-  if (support && support.f16 === false) return { ...PHONE_MODEL, id: PHONE_MODEL.altId };
-  return PHONE_MODEL;
+  return base;
+}
+
+export function defaultTier() {
+  return isPhoneDevice() || isNativeApp() ? 'lite' : 'lite';
 }
 
 function webllmCacheNames() {
@@ -123,11 +149,19 @@ export async function modelCached(model) {
   if (!ready) return false;
   try {
     const names = await webllmCacheNames();
-    const modelCaches = names.filter((name) => name === 'webllm/model' || name.startsWith('webllm/model'));
+    const modelCaches = names.filter(
+      (name) => name === 'webllm/model' || name.startsWith('webllm/model')
+    );
     for (const name of modelCaches) {
       const cache = await caches.open(name);
       const keys = await cache.keys();
-      if (ids.some((id) => keys.some((request) => request.url.toLowerCase().includes(String(id).toLowerCase())))) {
+      if (
+        ids.some((id) =>
+          keys.some((request) =>
+            request.url.toLowerCase().includes(String(id).toLowerCase())
+          )
+        )
+      ) {
         return true;
       }
     }
@@ -142,11 +176,13 @@ let engine = null;
 let engineId = null;
 let loading = null;
 let progressHandler = null;
+let cancelRequested = false;
 const listeners = new Set();
 
 let downloadState = {
   phase: 'idle', // 'idle' | 'downloading' | 'ready' | 'error'
   modelId: null,
+  tier: null,
   progress: 0,
   text: '',
   error: '',
@@ -171,6 +207,23 @@ export function onModelProgress(handler) {
   progressHandler = handler;
 }
 
+// Stops a download in progress. The button reacts at once, and the in-flight
+// WebLLM init throws from its progress callback or is discarded when it
+// resolves. Partial cache files are ignored until a complete download writes
+// the ready marker.
+export function cancelDownload() {
+  if (!loading) return;
+  cancelRequested = true;
+  setDownloadState({
+    phase: 'idle',
+    modelId: null,
+    tier: null,
+    progress: 0,
+    text: '',
+    error: '',
+  });
+}
+
 // Loads (and on first use, downloads) the model. Reports progress 0..1.
 // Tries the primary id first, then the q4f32 build, then the smaller model,
 // so a shader incompatibility on one build can still succeed on another.
@@ -178,15 +231,18 @@ export function ensureEngine(model) {
   if (engine && candidateIds(model).includes(engineId)) return Promise.resolve(engine);
   if (loading) return loading;
 
+  cancelRequested = false;
   const ids = candidateIds(model);
   loading = (async () => {
     let lastError = null;
     for (let i = 0; i < ids.length; i += 1) {
+      if (cancelRequested) break;
       const id = ids[i];
       engineId = id;
       setDownloadState({
         phase: 'downloading',
         modelId: id,
+        tier: model?.tier || null,
         progress: 0,
         text: 'Starting download…',
         error: '',
@@ -195,11 +251,15 @@ export function ensureEngine(model) {
         const webllm = await import('@mlc-ai/web-llm');
         const created = await webllm.CreateMLCEngine(id, {
           initProgressCallback: (report) => {
+            if (cancelRequested) {
+              throw new Error('Download cancelled');
+            }
             const progress = typeof report.progress === 'number' ? report.progress : 0;
             const text = report.text || '';
             setDownloadState({
               phase: 'downloading',
               modelId: id,
+              tier: model?.tier || null,
               progress,
               text,
               error: '',
@@ -207,11 +267,20 @@ export function ensureEngine(model) {
             progressHandler?.({ progress, text });
           },
         });
+        if (cancelRequested) {
+          try {
+            await created.unload?.();
+          } catch {
+            // Ignore unload failures after cancel.
+          }
+          break;
+        }
         engine = created;
         writeReadyMarker(id, true);
         setDownloadState({
           phase: 'ready',
           modelId: id,
+          tier: model?.tier || null,
           progress: 1,
           text: 'Ready on this device.',
           error: '',
@@ -219,17 +288,34 @@ export function ensureEngine(model) {
         return created;
       } catch (error) {
         lastError = error;
+        if (cancelRequested) break;
         console.error('ensureEngine failed for', id, error);
         engine = null;
         engineId = null;
       }
     }
 
+    engine = null;
     engineId = null;
+    if (cancelRequested) {
+      cancelRequested = false;
+      setDownloadState({
+        phase: 'idle',
+        modelId: null,
+        tier: model?.tier || null,
+        progress: 0,
+        text: '',
+        error: '',
+      });
+      const cancelled = new Error('Download cancelled');
+      cancelled.code = 'cancelled';
+      throw cancelled;
+    }
     const message = String(lastError?.message || lastError || 'Download failed.');
     setDownloadState({
       phase: 'error',
       modelId: model?.id ?? null,
+      tier: model?.tier || null,
       progress: 0,
       text: '',
       error: message,
@@ -249,7 +335,10 @@ export function ensureEngine(model) {
   );
 }
 
+// Frees GPU memory for a loaded engine. A download in progress keeps going;
+// it finishes so the cook does not lose progress.
 export function unloadEngine() {
+  if (loading) return;
   try {
     engine?.unload?.();
   } catch {
@@ -257,22 +346,28 @@ export function unloadEngine() {
   }
   engine = null;
   engineId = null;
-  loading = null;
-  if (downloadState.phase === 'downloading') {
-    setDownloadState({ phase: 'idle', modelId: null, progress: 0, text: '', error: '' });
-  }
 }
 
-// Removes the downloaded model files from this browser.
+// Removes the downloaded model files from this browser. Refuses while a
+// download is in progress so it cannot leave half-written files behind.
 export async function deleteLocalModel() {
+  if (loading || downloadState.phase === 'downloading') return false;
   unloadEngine();
   clearAllReadyMarkers();
-  setDownloadState({ phase: 'idle', modelId: null, progress: 0, text: '', error: '' });
+  setDownloadState({
+    phase: 'idle',
+    modelId: null,
+    tier: null,
+    progress: 0,
+    text: '',
+    error: '',
+  });
   try {
     const names = await webllmCacheNames();
     for (const name of names) await caches.delete(name);
+    return true;
   } catch {
-    // Cache storage unavailable.
+    return false;
   }
 }
 
@@ -285,8 +380,9 @@ export async function generateLocal({ model, system, user, onToken, signal }) {
       { role: 'user', content: user },
     ],
     stream: true,
-    temperature: 0.4,
-    max_tokens: 200,
+    temperature: 0.8,
+    top_p: 0.95,
+    max_tokens: 650,
   });
   for await (const chunk of chunks) {
     if (signal?.aborted) {

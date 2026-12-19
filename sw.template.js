@@ -1,13 +1,17 @@
 // Tomo offline service worker.
-// Precache on install: the app shell, the icons, the mascot and every built
-// JS, CSS and font file (the build fills in __BUILT_ASSETS__). Then serve
-// everything cache-first so the app and the Nib assistant work with no network
-// after the very first visit.
+// Precache on install: the app shell, the icons, the mascot, every route and
+// every built JS, CSS and font file except the lazy WebLLM library (the build
+// fills in __BUILT_ASSETS__). Then serve everything cache-first so the app,
+// the chat panel and the Nib assistant work with no network after the first
+// visit. The downloaded Tomo Model lives in webllm/* caches and is never
+// deleted by a Tomo app update.
 
 const CACHE = __CACHE_VERSION__;
 const PRECACHE = [
   '/',
   '/index.html',
+  '/landing',
+  '/terms',
   '/manifest.webmanifest',
   '/icon.svg',
   '/icon-maskable.svg',
@@ -25,10 +29,18 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE)
       .then(async (cache) => {
-        await cache.addAll(
-          PRECACHE.map((url) => new Request(url, { cache: 'reload' }))
+        // Add files one by one so one missing optional file does not cancel
+        // the whole install. Requests use cache: 'reload' to skip HTTP cache.
+        await Promise.all(
+          PRECACHE.map(async (url) => {
+            try {
+              await cache.add(new Request(url, { cache: 'reload' }));
+            } catch {
+              // Keep going. The fetch handler can cache it later.
+            }
+          })
         );
-        // Drop files from older builds so the cache lists only this version.
+        // Drop files from older Tomo builds so the cache lists only this version.
         const keep = new Set(
           PRECACHE.map((url) => new URL(url, self.location.origin).href)
         );
@@ -46,7 +58,9 @@ self.addEventListener('activate', (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))
+          keys
+            .filter((key) => key.startsWith('tomo-') && key !== CACHE)
+            .map((key) => caches.delete(key))
         )
       )
       .then(() => self.clients.claim())
@@ -64,7 +78,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Always bypass cache for version checks and API endpoints.
+  // Always go to the network for version checks and API calls.
   if (url.pathname === '/version.json' || url.pathname.startsWith('/api/')) {
     event.respondWith(fetch(request, { cache: 'no-store' }));
     return;

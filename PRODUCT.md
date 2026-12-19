@@ -4,108 +4,159 @@
 
 ## Platform
 
-web
+web and Android (Capacitor APK and installable PWA)
 
 ## Stack
 
-React 19 + Vite + Tailwind CSS 4 (utility-first styling, tokens in
-`src/index.css` `@theme`). Client-side only. PWA: web app manifest plus a
-service worker (`public/sw.js`) so the built app installs and runs offline.
-(inferred from the existing project and the rebuild request)
+React 19 + Vite 6 + Tailwind CSS 4 (utility-first styling, tokens and shared
+classes in `src/index.css`). Client-side only, with one optional Vercel
+serverless function (`api/chat.js`) for Online mode. PWA: web app manifest plus
+a service worker generated from `sw.template.js` at build so the built app
+installs and runs offline. Android: Capacitor wrapper over the built `dist/`.
 
 ## Users
 
 Home cooks standing in their kitchen, mostly on a phone in one hand, sometimes
 on a laptop on the counter. They have some food at home and need to decide what
-to cook tonight. (inferred from the project name and the recipe data)
+to cook tonight. Android phones are the first target.
 
 ## Product Purpose
 
-Let a cook tick the ingredients they already have, then show the 40 bundled
-simple recipes sorted by how few ingredients are missing. An on-device helper,
-Nib, answers questions about the recipes in plain language without a network
-connection. Success means the cook finds a meal they can make now, or sees that
-they are one item away.
+Let a cook pick the ingredients in their kitchen, list what they have for a
+random meal, and chat with Nib about what to cook. Nib picks a cooking style,
+writes a meal around the real ingredients, and adapts ideas, seasonings and
+cooking style to the cook's country. Recipes Nib gives can be saved to the
+cook's own list. Success means the cook gets a meal they can make now without
+being handed a static recipe catalogue.
 
 ## Positioning
 
-Pantry-first matching plus a fully offline recipe assistant: every recipe is
-scored against the real kitchen, the results name the exact missing items, and
-the chat retrieves and answers from the same local recipe set with no server.
+A kitchen-first AI cooking helper instead of a recipe library: Tomo knows what
+is in the kitchen, rolls a random cooking style when the cook wants a surprise,
+and tunes its answers to the cook's country. Nib talks directly to Tomo Cloud
+(Online mode) or the downloaded Tomo Model on the device (Offline mode). There
+is no bundled recipe set and no keyword retrieval layer.
 
 ## Operating Context
 
 Used at home, before cooking, in short sessions, often one-handed on a phone.
-The kitchen list is kept in the browser between visits. It must keep working
-with no internet once loaded or installed.
+The kitchen list, own recipes, saved recipes, settings and chat are kept on the
+device between visits. The app shell and local data work with no internet;
+Ask Nib needs either a connection or the downloaded Tomo Model.
 
 ## Capabilities and Constraints
 
 - Brand name: **TOMO — Today's Original Meal Options**. Mascot and chat host:
   **Nib**, a pixel kitchen sprite.
-- 40 recipes in `src/data/recipes.js`, each with id, title, description, emoji,
-  accent, category, time, serves, level, ingredients and steps.
-- 46 ingredients in 8 groups, defined in `src/lib/ingredients.js`.
-- Match logic: count missing ingredients, rank by fewest missing, then by
-  coverage; filter by All / Cook now / 1–2 missing.
-- Ingredient search in the kitchen panel; recipe sheet with ingredient
-  checklist (Have / Need) and numbered method.
-- Mobile layout: bottom tab bar (Kitchen / Recipes / Ask Nib); desktop keeps the
-  kitchen sidebar, the recipe index, and Ask Nib as a right-side panel.
-- Loading state: a boot splash with the Nib sprite while fonts load, and a
-  thinking bubble while the assistant composes an answer.
-- Ask Nib chat: hybrid answers. `src/lib/rag.js` always retrieves the recipe
-  cards (keyword scoring, intent filters, swaps, pantry-aware) and writes the
-  plain recipe answer. The wording can come from Gemini 3.5 Flash-Lite when online
-  through the server proxy `/api/chat` (key stays on the server), or from an optional on-device model through WebLLM when the cook turns it on (SmolLM2
-  360M on phones, about 210 MB; Qwen2.5 1.5B on larger screens, about 870 MB;
-  needs WebGPU and never downloads until the cook asks). Any error falls back to
-  the plain answer, which is always one tap away. The online proxy enforces a
-  per-IP rate limit, same-origin checks and a 16 KB request cap. Chat history
-  and settings are saved in IndexedDB (Dexie); "Stay offline only" skips
-  Gemini.
-- Routes: `/` is a landing page with a "Launch Tomo" link; `/app` is the
-  workspace (see `vercel.json` rewrites).
-- Optional cloud backup: when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
-  are set, unsynced messages and the kitchen state go to Supabase (schema in
-  `supabase/schema.sql`); local IndexedDB is always the first copy. Device ids
-  separate rows for guests.
-- Optional Google sign-in: users can sign in with Google or continue as a guest.
-  Signed-in users can create or join a family kitchen, share a pantry, chat
-  with family, and export the recipe book.
-- PWA: installable manifest and a cache-first service worker. Offline works in
-  the browser after the first load and in the installed app. Lazy chunks (the
-  on-device model library, the Supabase client) are not precached.
-- Offline check: "Offline check" button in the masthead opens a dialog that
-  tests, on the device, the installed-app mode, the saved files, and the local
-  recipe helper, then lists install steps for Android (Chrome) and iPhone and
-  iPad (Safari).
-- Pantry list saved in `localStorage`.
-- No backend, no accounts. The recipe data file is source content and must stay
-  intact.
+- 51 ingredients in 9 groups, defined in `src/lib/ingredients.js`. Groups
+  include Everyday basics (salt, sugar) and the kitchen includes black pepper,
+  vinegar, cooking oil, soy sauce, olive oil, sesame oil, garlic and onion
+  (bawang at sibuyas). `public/ingredients/` holds one picture per ingredient
+  for the image style (Twemoji CC-BY 4.0 plus simple Tomo-drawn pictograms).
+- Kitchen style setting: **Accordion** (grouped folding lists) or **Images**
+  (picture tile grid), shown with live sample cards in onboarding and Menu.
+  Saved as `prefs.kitchenStyle`. Ingredient group filter uses the custom
+  `SelectMenu` combobox, not the native select.
+- Cooks can add their own kitchen items (up to 80) and add, edit or delete
+  their own recipes in the local recipe editor. "Add everyday basics" ticks
+  the common staples in one tap.
+- **Randomizer:** a sheet where the cook lists everything they have (or reuses
+  the ticked kitchen). Tomo rolls a random cooking style (stir-fry, soup,
+  curry, traybake, rice bowl and more) and asks Nib for one meal in that style
+  with the ingredients listed. A second section picks one saved recipe (own or
+  AI-saved) at random and opens it directly in the recipe drawer.
+- **Country-aware cooking:** onboarding asks for the cook's country (guessed
+  from the browser language, optional) and Settings can change it. The country
+  goes into the Nib prompt so meals, seasonings and cooking style fit home
+  cooking from that place.
+- **Recipes page:** no bundled recipes. A **Today's ideas** horizontal snap
+  rail shows five short AI meal ideas for the kitchen and time of day, cached
+  per day in `tomo:daily-ideas`; "Cook this" asks Nib for the full recipe.
+  Below are three tabs: **Cooked** (finished meals, newest first, with the date
+  and time cooked, from `tomo:cooked-log`), **My recipes** (recipes the cook
+  wrote) and **AI recipes** (recipes Nib wrote and saved from chat). Ready
+  uncooked recipes show a peach **Pending** badge. Each saved recipe is scored
+  against the kitchen (missing count, tally, Have/Need checklist) and tagged My
+  recipe or AI recipe. Long-press a recipe row on a phone to open QuickActions
+  (Open, I cooked this, Edit, Delete).
+- **Ask Nib:** direct chat in exactly two modes. **Online mode**: Tomo Cloud
+  (Gemini 3.5 Flash-Lite through `/api/chat`; key stays on the server;
+  temperature 0.8, topP 0.95, up to 1,400 output tokens). **Offline mode**: the
+  downloaded on-device model through WebLLM, chosen by `prefs.modelTier`:
+  **Lite** (default, SmolLM2 360M, about 380 MB, faster and lighter) or **Full**
+  (Qwen2.5 1.5B, about 1.6 GB, smarter); needs WebGPU; temperature 0.8, topP
+  0.95, up to 650 tokens; nothing downloads until the cook confirms, and a
+  download can be cancelled. Answers give servings, amounts, timed steps and
+  what to look out for, and end with a hidden `LEARN:` recipe line. The prompt
+  carries the kitchen list, country, recent chat and optional randomizer style.
+  There is **no local RAG or templated answer fallback**: when the selected
+  mode cannot answer (offline, no WebGPU, model missing, API error), Nib writes
+  a short note that says why and how to fix it. Chat history and settings are
+  saved in IndexedDB (Dexie). The proxy enforces per-IP minute and daily
+  limits, same-origin checks (plus the native app origins), a 16 KB request
+  cap and a 30 s timeout.
+- **Cooking timer and reminders:** every recipe drawer has a cooking timer
+  (start, pause, resume, +1 min, reset) that survives closing the drawer and
+  reloading. Three meal reminders fire at 8:00 AM, 12:30 PM and 6:30 PM: on
+  the web while Tomo is open, and on Android through local alarms even when
+  Tomo is closed.
+- **Menu:** borderless hamburger in the top right of the header opens a top
+  drop-down attached under the header. It holds profile name, country, kitchen
+  style samples, answer mode, Tomo Model size with download/cancel/delete,
+  save recipes, meal reminders, Android APK, offline check, app updates, About
+  Tomo and Terms. Changes are held as a draft and applied only with **Save
+  changes**. The header hides while scrolling down and slides back when
+  scrolling up.
+- **Onboarding:** a four-step one-time guide, versioned so returning cooks
+  see the new flow once. Step 1: optional name and tappable ingredient
+  pictures that seed the kitchen. Step 2: country select. Step 3: kitchen
+  style with live Accordion / Images sample cards. Step 4: exactly two mode
+  cards, model size, a device-check loader with progress, and the save-recipe
+  and meal-reminder toggles. There is no "no AI" option. Skip is always
+  available, Android Back moves one step back, and Menu has "Replay setup
+  guide".
+- **Routes:** `/` and `/app` are the workspace; `/landing` is the landing page
+  with a kitchen image-chip demo, style roll, the two Ask Nib modes, country
+  section and Android-first install steps; `/terms` is Terms and Services with
+  an adaptive back button ("Back to landing" when coming from the landing page,
+  "Back to the app" when coming from the app).
+- No account, no sign-in, no server sync and no cloud backup. The app does not
+  use Supabase. Kitchen, recipes, settings and chat stay on the device.
+- PWA and Android: installable manifest and a cache-first service worker.
+  Precache includes the app shell, routes, built assets and all ingredient
+  pictures. The WebLLM chunk and model weights are not precached and never
+  deleted by an app update. The app checks `/version.json` for updates and, in
+  the Android app, syncs the new web bundle through the updater plugin.
+- Offline check dialog: tests installed-app mode, saved files, Tomo Model
+  availability and connection status, and lists install steps for Android
+  (Chrome) and iPhone/iPad (Safari).
+- Pantry list, custom items, cooked log with timestamps, cooking timer, daily
+  ideas and model markers are saved in `localStorage`; chat, saved recipes and
+  settings live in IndexedDB.
 
 ## Brand Commitments
 
 - Name: Tomo. Short, punchy, not literal; the meaning is the product, not the
   word.
 - Mascot: Nib, a tomato-red pixel sprite with a green sprout, shown in the
-  masthead, loading splash, empty/welcome chat state, and the chat avatar.
-- The recipe data file owns the title "Cook from what you have" as the tagline.
+  masthead, loading splash, welcome chat card, and the chat avatar.
+- The tagline is "Cook from what you have".
 
 ## Evidence on Hand
 
-- `src/data/recipes.js`: the 40 recipes.
-- `public/nib.png`: transparent RGBA export of the Nib pixel sprite, built from `scripts/make-icons.mjs` (see `public/nib-provenance.txt`).
+- `src/lib/ingredients.js` and `public/ingredients/`: the kitchen picture set.
+- `public/nib.png`: transparent RGBA export of the Nib pixel sprite, built from
+  `scripts/make-icons.mjs` (see `public/nib-provenance.txt`).
 - No photos or customer claims exist.
 
 ## Product Principles
 
 1. Answer "what can I cook now?" before anything else.
-2. Name what is missing, never hide it.
+2. Work from the real kitchen list and name what is still missing.
 3. A working kitchen tool first: fast to scan, easy to operate in one hand.
-4. Keep the seeded recipe and ingredient data unchanged.
-5. Nothing in the core loop needs a network: recipes, matching, and the
-   assistant all run on the device.
+4. Keep the conversation natural; do not hand the cook a fixed catalogue.
+5. Show the truth about mode and connection: never pretend an answer exists
+   when the chosen mode cannot reach a model.
 
 ## Accessibility & Inclusion
 

@@ -2,117 +2,82 @@
   <img src="public/nib.png" alt="Nib, the Tomo kitchen sprite" width="140" />
   <h1>Tomo</h1>
   <p><strong>Cook from what you have.</strong><br />
-  Tick your kitchen. See what is ready now. Ask Nib.</p>
+  Tick your kitchen. Roll a random meal. Ask Nib.</p>
   <p>
     <img alt="React 19" src="https://img.shields.io/badge/React-19-c3300f?style=flat-square" />
     <img alt="Vite 6" src="https://img.shields.io/badge/Vite-6-16211b?style=flat-square" />
     <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_CSS-4-1d6b46?style=flat-square" />
     <img alt="PWA offline" src="https://img.shields.io/badge/PWA-offline-c3300f?style=flat-square" />
-    <img alt="Supabase optional" src="https://img.shields.io/badge/Supabase-optional-1d6b46?style=flat-square" />
+    <img alt="Android APK" src="https://img.shields.io/badge/Android-APK-1d6b46?style=flat-square" />
     <img alt="Gemini 3.5 Flash-Lite" src="https://img.shields.io/badge/Gemini-3.5_Flash--Lite-16211b?style=flat-square" />
   </p>
 </div>
 
-Tomo is a pantry-first recipe matcher for home cooks. Tick the ingredients you
-already have. Tomo sorts 40 simple recipes by what is missing, names every
-missing item, and opens a clear Have/Need checklist and method. **Nib**, the
-tomato-red pixel sprite, helps from the chat panel — online, offline, or fully
-on the device.
-
-## Workspace
-
-<table>
-  <tr>
-    <th align="center">Phone (app layout)</th>
-    <th align="center">Desktop (web layout)</th>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/assets/workspace-phone.png" alt="Tomo workspace on a phone: recipe list with bottom tab bar" width="260" /></td>
-    <td align="center"><img src="docs/assets/workspace-desktop.png" alt="Tomo workspace on desktop: kitchen checklist beside ranked recipes" width="660" /></td>
-  </tr>
-</table>
+Tomo is a kitchen-first cooking helper for home cooks. Pick the ingredients you
+already have (accordion list or picture tiles), or list what you have for a
+random meal. Tomo rolls a cooking style and **Nib**, the tomato-red pixel
+sprite, writes one meal around your list. Nib chats with you directly in
+Online mode (Tomo Cloud) or Offline mode (downloaded Tomo Model), tuned to your
+country. There is no bundled recipe catalogue and no local keyword search.
 
 ## At a glance
 
 | | |
 | --- | --- |
-| **Kitchen** | 46 everyday ingredients in 8 groups. Saved in the browser. |
-| **Recipes** | 40 simple recipes with time, serves, level, ingredients and steps. |
-| **Ranking** | Fewest missing items first, then the most items already in your kitchen. |
-| **Filters** | All · Cook now · 1–2 missing. |
-| **Ask Nib** | Offline recipe search always works. Gemini or an on-device model can reword the answer. |
-| **Offline** | Installable PWA. Recipes, matching and plain answers need no network. |
-| **Backup** | Optional Supabase sync of chat messages and kitchen state. |
-| **Routes** | `/` and `/app` workspace · `/landing` landing page. |
+| **Kitchen** | 51 ingredients in 9 groups, including Everyday basics (salt, sugar) and staples such as black pepper, vinegar, cooking oil, soy sauce, garlic and onion (bawang at sibuyas). Accordion or image tiles. Plus your own items. Saved on this device. |
+| **Randomizer** | List everything you have (or reuse your ticked kitchen). Tomo picks a random cooking style and Nib writes one detailed meal in that style. You can also pick one of your saved recipes (your own or AI-saved) at random. |
+| **Ask Nib** | Two modes only. **Online mode**: Tomo Cloud. **Offline mode**: the downloaded Tomo Model on the device. Answers give servings, amounts, timed steps and what to look out for, and end with a hidden recipe line. Each mode needs its source (internet or model); when it cannot answer, Nib says why and how to fix it. No RAG fallback. |
+| **Country** | Set in onboarding or Menu. Nib adjusts meals, seasonings and cooking style to home cooking from your country. |
+| **Recipes** | No bundled recipes. Today's ideas rail (5 AI meal ideas cached for the day) plus three tabs: **Cooked** (finished meals with date and time), **My recipes** (yours) and **AI recipes** (saved from Nib). Ready meals show a peach Pending badge until cooked. Long-press a row for quick actions. Scored against your kitchen. |
+| **Tomo Model** | Two sizes: **Lite** (SmolLM2 360M, about 380 MB) and **Full** (Qwen2.5 1.5B, about 1.6 GB). Pick a size in onboarding or Menu. Download works on web and Android, with a Cancel button and Delete model. |
+| **Timers and reminders** | Each recipe has a cooking timer with pause, resume, +1 minute and reset, saved across reloads. Three meal reminders (8:00 AM, 12:30 PM, 6:30 PM) work on web while Tomo is open and on Android with local alarms even when Tomo is closed. |
+| **Menu** | Borderless hamburger in the header opens a drop-down attached under the header. Profile name, country, kitchen style samples, answer mode, model size, reminders, updates and APK download all save with **Save changes**. The header hides while scrolling down and slides back when scrolling up. |
+| **Offline** | Installable PWA and Android APK. Kitchen, saved recipes, cooked log, timers, settings and chat history work with no network. Chat needs Online mode or the downloaded model. |
+| **Data** | No account and no sign-in. Kitchen, recipes, cooked log, settings, timer and chat stay on the device. |
+| **Routes** | `/` and `/app` workspace · `/landing` landing page · `/terms` Terms and Services (adaptive back button). |
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A["1. Tick your kitchen<br/>46 ingredients"] --> B["2. Score each recipe<br/>find missing items"]
-    B --> C["3. Sort results<br/>fewest missing first"]
-    C --> D["4. Open a recipe<br/>Have / Need + method"]
-    D --> E["5. Ask Nib<br/>ideas, swaps, questions"]
+    A["1. Tick your kitchen<br/>51 ingredients + your own"] --> B["2. Roll a meal<br/>random style + your list"]
+    B --> C["3. Nib writes a meal<br/>country + kitchen aware"]
+    A --> D["3. Ask Nib<br/>chat about anything"]
+    C --> E["4. Save recipes<br/>score against kitchen"]
+    D --> E
 
     style A fill:#eaf3ec,stroke:#1d6b46,color:#16211b
     style B fill:#ffffff,stroke:#16211b,color:#16211b
-    style C fill:#ffffff,stroke:#16211b,color:#16211b
-    style D fill:#fff9f2,stroke:#c3300f,color:#16211b
-    style E fill:#eaf3ec,stroke:#1d6b46,color:#16211b
+    style C fill:#fff9f2,stroke:#c3300f,color:#16211b
+    style D fill:#eaf3ec,stroke:#1d6b46,color:#16211b
+    style E fill:#f2f4ef,stroke:#16211b,color:#16211b
 ```
 
 ### Ask Nib answers
 
-<table>
-  <tr>
-    <th align="center">Phone</th>
-    <th align="center">Desktop</th>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/assets/ask-nib-phone.png" alt="Ask Nib chat panel on a phone" width="260" /></td>
-    <td align="center"><img src="docs/assets/ask-nib-desktop.png" alt="Ask Nib chat drawer on desktop" width="660" /></td>
-  </tr>
-</table>
-
-The plain recipe answer is always built on the device. A language model only
-rewrites a short answer from those recipe cards. Tomo tries the online model,
-then the on-device model when it is turned on and cached, then the plain
-answer.
+Nib talks directly to the chosen model. The prompt carries the kitchen list,
+your country, recent chat and any randomizer style.
 
 ```mermaid
 flowchart TD
-    Q["Question"] --> RAG["Offline recipe search<br/>recipe cards + plain answer"]
-    RAG --> ONLINE{"Online and not<br/>offline-only?"}
-    ONLINE -- yes --> GEM["Gemini 3.5 Flash-Lite<br/>through /api/chat"]
-    ONLINE -- no --> LOCAL{"On-device model<br/>on and cached?"}
-    LOCAL -- yes --> LLM["WebLLM on this device"]
-    LOCAL -- no --> PLAIN["Plain recipe answer"]
-    GEM -. error .-> LOCAL
-    LOCAL -- error --> PLAIN
-    LLM -. error .-> PLAIN
-    GEM -. ok .-> DONE["Answer + recipe cards"]
-    LLM -. ok .-> DONE
-    PLAIN --> DONE
+    Q["Message or Randomizer roll"] --> MODE{"Mode?"}
+    MODE -- "Online mode" --> ON{"Online?"}
+    ON -- yes --> GEM["Tomo Cloud (Gemini)<br/>through /api/chat"]
+    ON -- no --> NOTE["Short note:<br/>connect or switch mode"]
+    MODE -- "Offline mode" --> SUP{"WebGPU and<br/>Tomo Model cached?"}
+    SUP -- yes --> LLM["Tomo Model (WebLLM)<br/>on this device"]
+    SUP -- no --> NOTE
+    GEM -- ok --> DONE["Answer<br/>optional saved recipe"]
+    GEM -. error .-> ERR["Short note:<br/>try again or switch mode"]
+    LLM -- ok --> DONE
+    LLM -. error .-> ERR
 
-    style RAG fill:#eaf3ec,stroke:#1d6b46,color:#16211b
     style GEM fill:#fff9f2,stroke:#c3300f,color:#16211b
     style LLM fill:#eaf3ec,stroke:#1d6b46,color:#16211b
-    style PLAIN fill:#f2f4ef,stroke:#16211b,color:#16211b
+    style NOTE fill:#f2f4ef,stroke:#16211b,color:#16211b
+    style ERR fill:#f2f4ef,stroke:#16211b,color:#16211b
     style DONE fill:#16211b,stroke:#16211b,color:#fff9f2
 ```
-
-## Landing page
-
-<table>
-  <tr>
-    <th align="center">Phone</th>
-    <th align="center">Desktop</th>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/assets/landing-phone.png" alt="Tomo landing page on a phone" width="260" /></td>
-    <td align="center"><img src="docs/assets/landing-desktop.png" alt="Tomo landing page on desktop" width="660" /></td>
-  </tr>
-</table>
 
 ## Quick start
 
@@ -121,75 +86,95 @@ npm install
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173>. The workspace is at `/` (also `/app`).
+Open <http://127.0.0.1:5173>. The workspace is at `/` (also `/app`). The
+landing page is at `/landing` and Terms is at `/terms`.
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Start the Vite dev server and `/api/chat` proxy. |
-| `npm run build` | Build for production and generate `dist/sw.js`. |
+| `npm run build` | Build for production and generate `dist/sw.js` and `dist/version.json`. |
 | `npm run preview` | Serve the production build on `127.0.0.1:4173`. |
 | `node scripts/make-icons.mjs` | Regenerate the PWA PNG icons from Nib. |
+| `node scripts/make-ingredient-images.mjs` | Refresh `public/ingredients/*.svg`. |
 
 There is no test runner or linter. `npm run build` is the main check.
 
 ## Environment
 
 Copy `.env.example` to `.env.local` and fill values yourself. Never commit
-`.env.local` or paste secrets into chat. A local `.env.local` already holds
-the public Supabase values and the server-only Gemini key. Treat that file
-as secret.
+`.env.local` or paste secrets into chat. A local `.env.local` holds the
+server-only Gemini key. Treat that file as secret.
 
 | Variable | Where | Notes |
 | --- | --- | --- |
-| `VITE_SUPABASE_URL` | browser | Supabase project URL. |
-| `VITE_SUPABASE_ANON_KEY` | browser | Supabase publishable key. Safe in browser only with RLS. |
 | `GEMINI_API_KEY` | server | Server-only. Set in `.env.local` or Vercel env. Never use `VITE_`. |
-| `GEMINI_MODEL` | server | Defaults to `gemini-3.5-flash-lite`. |
+| `GEMINI_MODEL` | server | Optional. Defaults to `gemini-3.5-flash-lite`. |
 
-`VITE_*` values are visible to anyone who loads the page. Never put a secret
-key or database password in a `VITE_*` variable.
+The app reads no `VITE_*` variable. `VITE_*` values are visible to anyone who
+loads the page, so never put a secret key or database password in one.
 
 ## Project map
 
 | Path | Role |
 | --- | --- |
-| `src/App.jsx` | Workspace: pantry, recipes, recipe sheet, chat flow, sync. |
-| `src/Landing.jsx` | Landing page at `/landing`. |
-| `src/lib/rag.js` | Offline recipe retrieval and plain answers. |
-| `src/lib/match.js` | Pantry scoring and ranking. |
-| `src/lib/gemini.js`, `api/chat.js` | Online Gemini path and server proxy. |
-| `src/lib/localModel.js` | Optional on-device WebLLM model. |
-| `src/lib/db.js`, `src/lib/sync.js` | IndexedDB storage and optional Supabase backup. |
+| `src/App.jsx` | Workspace: kitchen, saved recipes, randomizer, Ask Nib flow, settings, onboarding gate. |
+| `src/Landing.jsx`, `src/Terms.jsx` | Landing page at `/landing` and Terms at `/terms`. |
+| `src/Onboarding.jsx` | Four-step one-time guide: kitchen picks and name, country, kitchen style with samples, answer mode and model size with toggles. |
+| `src/components/` | Kitchen panel, randomizer, saved recipe list with Today's ideas, recipe drawer with timer, recipe editor, confirm dialog, QuickActions long-press sheet, SelectMenu, KitchenStylePicker. |
+| `src/lib/ChatPanel.jsx`, `ChatSettings.jsx`, `SystemSettings.jsx` | Ask Nib chat, mode and model settings, top drop-down Menu with draft Save. |
+| `src/lib/ai.js`, `src/lib/learn.js` | Prompt building, answer split and saved recipe parsing. |
+| `src/lib/match.js` | Pantry scoring helpers. |
+| `src/lib/ingredients.js`, `src/lib/countries.js` | Kitchen data and country list. |
+| `src/lib/gemini.js`, `api/chat.js` | Online path and server proxy. |
+| `src/lib/localModel.js` | Optional on-device WebLLM Tomo Model (Lite / Full tiers, download and cancel). |
+| `src/lib/reminders.js`, `src/lib/cookTimer.js` | Meal reminders, native Android notifications and the shared recipe timer. |
+| `src/lib/db.js` | IndexedDB storage (Dexie) and prefs migration. |
+| `src/lib/updater.js`, `sw.template.js` | Offline service worker, update check and Android OTA sync. |
 | `src/lib/OfflineCheck.jsx` | Offline self-check and install steps. |
-| `src/data/recipes.js`, `src/lib/ingredients.js` | The 40 recipes and 46 ingredients. |
-| `src/index.css` | Locked design tokens and self-hosted fonts. |
+| `src/index.css` | Locked design tokens, shared classes and self-hosted fonts. |
+| `public/ingredients/` | Ingredient pictures (Twemoji CC-BY 4.0 + Tomo pictograms). |
 | `public/` | Manifest, icons, Nib portrait. |
-| `supabase/` | Supabase config and SQL schema. |
-| `sw.template.js` | Offline service worker template. |
+| `android/` | Capacitor Android project. |
+| `supabase/` | Legacy SQL schema and migrations. The app does not use Supabase. |
+
+## Android APK
+
+The `android/` project wraps the built `dist/` with Capacitor. Build it with
+JDK 21 and the local Android SDK:
+
+```bash
+npx cap sync android
+cd android
+JAVA_HOME="$HOME/.jdks/jbr-21.0.11" \
+ANDROID_HOME="$LOCALAPPDATA/Android/Sdk" \
+./gradlew assembleDebug --no-daemon
+```
+
+Copy `android/app/build/outputs/apk/debug/app-debug.apk` to `public/tomo.apk`
+(gitignored). The landing page and the in-app Menu link to the
+GitHub Releases APK. The APK is debug-signed. Online mode works in the APK by
+calling `https://tomokitchen.vercel.app/api/chat`; the server allows the
+Capacitor origins through CORS.
 
 ## Supabase status
 
-- Hosted project ref: `zztqyfpqgcquzeiwbyde` (TOMO, Seoul).
-- Supabase login is done and the project is linked.
-- Applied migrations created `tomo_messages` and `tomo_state` for the backup
-  feature. The temporary `todos` connection-check table was created, read
-  back, then dropped after the check passed.
-- Supabase backup is ready to use.
-- Migrations live in `supabase/migrations/`; apply them after the user's OK
-  with `npx supabase db push --dry-run --remote` first, then `--yes`.
-- Public RLS policies are active for `tomo_messages` and `tomo_state`. Do not
-  store private data there until Auth is added. See `SECURITY.md`.
+The app no longer uses Supabase: there is no account, sign-in, family kitchen
+or sync code, and the Supabase packages are removed. Earlier work created
+hosted tables and migrations (`supabase/migrations/`, `supabase/schema.sql`).
+Those objects may still exist in the hosted project
+`zztqyfpqgcquzeiwbyde` but the app does not read or write them. Do not store
+private data there; the old policies are public. Any hosted change needs the
+user's OK first. See `SECURITY.md`.
 
 ## Security
 
-- Never commit `.env.local` or real keys. `VITE_*` values are public.
+- Never commit `.env.local` or real keys.
 - The Gemini key stays server-side in `api/chat.js`. The proxy accepts JSON
-  POST only, rejects cross-origin browser calls, caps the body at 16 KB, limits
-  each IP to 15 requests per minute per warm serverless instance, and times out
-  upstream calls.
+  POST only, rejects cross-origin browser calls except the Capacitor app
+  origins, caps the body at 16 KB, limits each IP to 15 requests per minute and
+  200 per day per warm serverless instance, caps output at 1,400 tokens, and
+  times out upstream calls.
 - `vercel.json` sends security headers on every response.
-- Supabase backup uses public RLS policies until Auth is added. Do not store
-  private data there yet.
 - Read `SECURITY.md` for the full list, known limits and next steps.
 
 ## Docs

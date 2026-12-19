@@ -123,12 +123,12 @@ components:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
     rounded: "{rounded.md}"
-    padding: "6px 10px"
+    padding: "8px 12px"
   chip-selected:
     backgroundColor: "{colors.basil}"
     textColor: "{colors.paper}"
     rounded: "{rounded.md}"
-    padding: "6px 10px"
+    padding: "8px 12px"
   tab:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink-soft}"
@@ -157,17 +157,17 @@ components:
     textColor: "{colors.ink}"
     rounded: "{rounded.lg}"
     padding: "0 10px"
-    height: "42px"
+    height: "48px"
   chat-bubble-user:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.cream}"
     rounded: "{rounded.xl}"
-    padding: "8px 12px"
+    padding: "10px 14px"
   chat-bubble-assistant:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
     rounded: "{rounded.xl}"
-    padding: "8px 12px"
+    padding: "10px 14px"
   bottom-nav-item:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink-mute}"
@@ -180,7 +180,7 @@ components:
 
 ## Component rules
 
-Shared classes in `src/index.css` (`ui-page`, `ui-panel`, `ui-heading`, `ui-title`, `ui-label`, `ui-btn-primary`, `ui-btn-secondary`, `ui-btn-cream`, `ui-btn-cream-outline`, `ui-icon-btn`, `ui-input`, `ui-avatar`, `ui-chip`, `ui-link`) set one padding, type and colour rule per element type. Use them before adding one-off utility strings. Page gutters are 16px on phones and 24px from `sm`; panels use 16px / 20px padding; section blocks use a 24px / 32px vertical gap.
+Shared classes in `src/index.css` (`ui-page`, `ui-panel`, `ui-heading`, `ui-title`, `ui-title-sm`, `ui-title-lg`, `ui-label`, `ui-body`, `ui-btn-primary`, `ui-btn-secondary`, `ui-btn-cream`, `ui-btn-cream-outline`, `ui-icon-btn`, `ui-input`, `ui-avatar`, `ui-chip`, `ui-link`, `ui-spinner`) set one padding, type and colour rule per element type. Use them before adding one-off utility strings. Phone controls have a 48px minimum touch target (`min-h-12` and 48px icon buttons and inputs) for Android; they tighten slightly from `sm` up (44px buttons and 40px chips). Page gutters are 16px on phones and 24px from `sm`; panels use 16px / 20px padding. Safe-area utilities (`pt-safe`, `pb-safe`, `px-safe`) keep content clear of notches and gesture bars.
 
 ## Overview
 
@@ -202,6 +202,7 @@ not add new hues; use existing tokens and their alpha tints.
 - One signature data mark: the ingredient tally beside a large fraction.
 - Nib, a pixel-sprite mascot, appears in the masthead, splash, chat avatar and welcome card.
 - Styling is Tailwind CSS 4 utilities with tokens declared in `@theme` in `src/index.css`.
+- Motion is pure CSS keyframes and transitions; `prefers-reduced-motion: reduce` turns it off.
 
 ## Colors
 
@@ -239,7 +240,7 @@ and tracking 0.02em so letter shapes are not clipped. Labels use tracking
 `text-balance`.
 
 ### Hierarchy
-- **Display** (800, 42px desktop / 34px phone, line-height 0.92, tracking 0.015em, uppercase): wordmark, drawer title.
+- **Display** (800, 42px desktop / 34px phone, line-height 0.92, tracking 0.015em, uppercase): wordmark, page titles, drawer title.
 - **Heading** (700, 30px desktop / 26px phone, line-height 0.95, uppercase): panel and results headings.
 - **Title** (700, 26px desktop / 24px phone, line-height 1, uppercase): recipe row titles.
 - **Figure** (800, 38px desktop / 30px phone, tabular): match fraction; method numerals at 30px.
@@ -255,61 +256,68 @@ Mobile-first Tailwind layout.
 
 - Base (phone, 360–430px): masthead, then one pane at a time (Kitchen or Recipes) with a fixed 56px bottom tab bar (Kitchen / Recipes / Ask Nib) and safe-area padding.
 - From 640px (sm): larger paddings, wider masthead type, row meta label visible.
-- From 1024px (lg): two-pane workspace, 332px sticky kitchen checklist plus fluid results with a 36px gap; bottom bar hidden; "Ask Nib" button in the masthead opens the chat drawer.
-- Recipe sheet is full-screen on phones and 560px on sm and up.
-- Chat panel is full-screen on phones and 430px on sm and up.
+- From 1024px (lg): two-pane workspace, 360px sticky kitchen checklist plus fluid results with a 32px gap; bottom bar hidden; "Ask Nib" button in the masthead opens the chat drawer.
+- Recipe drawer is full-screen on phones and 560px on sm and up.
+- Chat panel is full-screen on phones and 440px on sm and up.
+- The Menu (system settings) is a top drop-down: it hangs from the measured header height, full width on phones and 440px wide on sm and up, with a scrim below the header only. It morphs out of the masthead (`animate-menu-drop`, origin top), never a bottom sheet.
+- Offline check dialog: 560px max width, bottom sheet on phones.
 - Content column max-width 1240px with 16px phone / 24px larger side padding.
+- Light colour scheme only (`color-scheme: light`), app-styled status bar on Android.
 
 ## Elevation & Depth
 
-Flat surfaces divided by rules. Only the two drawers carry a shadow
-(`-24px 0 48px -24px rgb(8 16 12 / 0.45)`) so they read above the scrim
-(`rgb(12 22 17 / 0.55)`).
+Flat surfaces divided by rules. Only drawers and sheets carry a shadow
+(`-24px 0 48px -24px rgb(8 16 12 / 0.45)` or a soft sheet shadow) so they read
+above the scrim (`rgb(12 22 17 / 0.55)`).
 
 ## Shapes
 
 Corners from one radius scale (2, 4, 6, 8, 10, 14 px): 6px on chips, tabs,
-check boxes; 8px on search, buttons, tabs bar and dividers; 10px on recipe
-monograms and chat bubbles; 14px on the kitchen panel and mascot portrait;
-4px on the ready stamp and count badges; 2px on tally blocks. Pills are not used.
+check boxes, segmented controls; 8px on search, buttons, inputs and icon
+buttons; 10px on chat bubbles; 14px on recipe monograms and panels; 4px on the
+ready stamp and count badges; 2px on tally blocks. Pills are not used.
 
 ## Components
 
-- **Masthead:** sticky tomato field. Row one: Nib sprite in a cream tile, "Tomo" wordmark and the short tagline, with the offline check button (icon only on phones) and the desktop "Ask Nib" button. Row two: a three-column stats strip for In kitchen, Ready now and One or two short, in cream with display figures.
-- **Chat header:** Nib avatar, "Ask Nib" title and "Works offline" status, then three square icon buttons: Chat history, Answer settings and Close. Settings and history open in their own sheets, never inline in the message list.
-- **Chat history sheet:** a "New chat" button and saved local conversations (title, date, open marker). Each conversation stores its own messages in IndexedDB (`threads` store); cloud backup keeps `thread_id` per row.
-- **Chips (ingredient toggles):** 40px on phones, 36px from sm; 1px border, white ground; hover border ink; pressed is basil with paper text and a drawn check icon.
-- **Search field:** 42px tall, 1px border, white ground; focus shows an ink border and 1px ring; placeholder #56625a on white.
-- **Filter tabs:** segmented control on the sage panel; selected tab is ink ground with cream text; counts in tabular numerals.
-- **Recipe row:** ruled list row with accent monogram, uppercase title, description, meta line, missing items, and a right score column (fraction, tally blocks, "Cook now" stamp or "n items short" label). Ready rows carry a basil tint.
+- **Masthead:** sticky tomato field. Row one: Nib sprite in a cream tile, "Tomo" wordmark and the short tagline, with one borderless hamburger icon (no box or border, `aria-label="Open menu"`) and the desktop "Ask Nib" button. The header hides on scroll down and slides back on scroll up with a 300ms `cubic-bezier(0.23, 1, 0.32, 1)` transform. Row two: a three-column stats strip for In kitchen, Saved meals and Meals cooked, in cream with display figures, plus a skip link to recipes. Offline check and updates live in the Menu.
+- **Chat header:** Nib avatar, "Ask Nib" title and a live status line (Online mode · Tomo Cloud / Online mode · no connection / Offline mode · Tomo Model / Offline mode · model not downloaded), then two square icon buttons: Chat settings and Close. Settings open in a sheet inside the panel, never inline in the message list.
+- **Chat settings sheet:** segmented control for Answer mode (Online mode / Offline model), the Tomo Model row (model name, size, Download button, progress bar, Delete model), chat style (Bubbles or Plain), a current-mode line, and "Clear chat history" with a confirm dialog. Keep controls squared (rounded-md), not pills. Copy explains that each mode needs its source (internet or model) and there is no fallback answer.
+- **Kitchen panel:** heading with Clear all, search field, group select, custom item add, and the ingredient list in one of two styles from `prefs.kitchenStyle`: **Accordion** (folding group rows with text chips) or **Images** (3-column picture tiles from `public/ingredients/`, 92px minimum, basil tint and check badge when picked, monogram tile for custom items). Includes "Add everyday basics" when the kitchen is empty, a primary "Randomize a meal" button (shuffle icon) and a secondary "Ask Nib" button.
+- **Randomizer sheet:** 520px max width, bottom sheet on phones. Header with shuffle icon, "Randomize dinner" and the country line. Textarea "List everything you have", "Use my ticked kitchen" link, basics hint panel, and an "Or pick from your saved recipes" section with a "Pick a saved recipe (n)" button that opens one of the cook's saved recipes at random. Cancel and "Roll a meal with Nib" buttons. Rolling closes the sheet and opens Ask Nib with the rolled style.
+- **Menu (top drop-down):** header "Menu" with Close, scrollable body and a sticky footer with "Everything is saved." or error text plus a full-width **Save changes** button (disabled until a draft differs). Body: profile name, country (searchable `SelectMenu`), kitchen style sample cards (`KitchenStylePicker`), answer mode segmented control, Tomo Model size radio cards (Lite · about 380 MB, Full · about 1.6 GB) with download progress bar, Cancel download, retry and Delete model, save-recipes toggle, meal reminders toggle, "Try Tomo for Android" APK, Offline check, App updates, and About Tomo with Replay setup guide, About Tomo link and Terms link (`/terms?from=app`). Square switches, not pills.
+- **Chips (ingredient toggles):** 48px minimum on phones, 40px from sm; 1px border, white ground; pressed is basil with paper text and a drawn check icon (`aria-pressed`). Custom kitchen items use the same chip plus a small remove control.
+- **Search and inputs:** 48px tall on phones, 44px from sm, 1px border, white ground; focus shows an ink border and 1px ring; placeholder #56625a on white; 16px text on phones to stop iOS zoom.
+- **SelectMenu (`src/components/SelectMenu.jsx`):** custom accessible combobox/listbox used for country and ingredient group, with a drawn chevron, optional search field, checked option, ink active border, 48px rows and panel styling that matches the ruled index (no native select chrome).
+- **Recipes page tabs:** three-tab segmented control (Cooked / My recipes / AI recipes) with counts, squared corners, ink active state. Each tab has a tailored empty state. Recipe rows carry a My recipe or AI recipe tag, a peach **Pending** badge when ready and uncooked, and a basil **Cooked** stamp plus date/time in the Cooked tab. Long-press opens the QuickActions sheet (Open recipe, I cooked this!, Edit recipe, Delete recipe).
+- **Today's ideas rail:** heading with bulb icon and "New ideas" link, horizontal snap-scroll cards (76–270px wide, edge-to-edge bleed with padded snap), title, short why line, time/serves meta, ingredient line and "Cook this" button; skeleton while loading and a "Suggest meals" prompt when empty.
 - **Signature component, the tally:** one 10px block per recipe ingredient; filled basil when the ingredient is in the kitchen, hollow with a #8a978d outline otherwise. It is paired with the fraction and never appears without it.
-- **Recipe sheet:** accent top band (8px), accent-tinted head, spec table, Have/Need checklist with drawn boxes, numbered method. Closes on Close button, Escape, or scrim click; focus moves to the Close button.
-- **Ask Nib panel:** chat drawer with Nib avatar, "Kitchen helper · works offline" badge, AI settings button, welcome card (Nib portrait, intro, starter prompts), user and assistant bubbles, a source line under each answer (Plain recipe search, Gemini · online, On-device AI) with a Plain answer toggle, suggestion rows that open the recipe sheet, thinking bubble with animated Nib, input with send button (a square Stop button while a model streams). Closes on Close button, Escape, or scrim click.
-- **Answer settings (inside Ask Nib):** sage panel with a heading, an ink on/off switch for "Stay offline only", the on-device AI row (model name, size, download button, progress bar, Turn off / Delete model), a current-mode line, and "Clear chat history". Keep the switch square (rounded-md), not a pill.
-- **Landing page (`/`):** same tomato masthead with Nib tile and "Launch the app" cream button; display headline, short intro and ink "Launch Tomo" button; a ruled three-step index (tomato numerals 01–03, sage icon tiles); a sage panel with Android and iPhone install steps (basil numerals). No kicker text above the headline.
-- **Offline check dialog:** masthead "Offline check" button (outlined cream) opens a sheet with four status rows (installed app, saved for offline, Nib and recipes, connection), a verdict block (basil tint when ready, sage panel otherwise), a "Run check again" button, and install steps for Android (Chrome) and iPhone and iPad (Safari).
+- **Recipe drawer:** accent top band (8px), accent-tinted head, spec table, a ruled **Cooking timer** panel (display clock, Start, Pause/Resume, +1 min, Reset, running/paused/done status), Have/Need checklist with drawn boxes, numbered method, Edit/Delete for saved recipes, and a Cooked panel that shows the logged date and time after marking. Closes on Close button, Escape, or scrim click; focus moves to Close.
+- **Recipe editor and confirm dialog:** sheet forms with labelled inputs and a clear Save/Cancel pair; destructive actions ask first in a 420px confirm dialog.
+- **Ask Nib panel:** chat drawer (440px on sm and up) with Nib avatar, live status line, Chat settings button, welcome card (Nib portrait, optional greeting by name, intro, starter prompts), user and assistant bubbles (or plain style), a source line under each answer (Tomo Cloud · online, Tomo Model · on this device, Nib), a short notice when a mode cannot answer, generated recipe cards with "Add to Recipe Book", a thinking state with animated Nib, and an input with send button (square Stop button while a model streams). There is no plain-answer toggle and no recipe-search suggestion list. Closes on Close button, Escape, or scrim click.
+- **Onboarding:** full-screen four-step guide with a tomato header (Nib tile, "Step 1 of 4", four tally blocks, Skip button) and a fixed footer action bar above the safe area. Step 1 (Kitchen): Nib, display headline, optional name, and a 3-column grid of tappable ingredient picture tiles with check badges. Step 2 (Country): globe tile, searchable SelectMenu and a "What changes" ruled panel. Step 3 (Style): two live sample cards showing Accordion and Images kitchens (`KitchenStylePicker`). Step 4 (Mode): exactly two radio cards, "Online mode only" and "Download offline Tomo Model"; the offline card shows a disabled state and reason when WebGPU or the model is unavailable; a device-check loader runs while WebGPU and the model are checked; model size radio cards (Lite / Full) and two switches (save Nib recipes, meal reminders) follow. Content scrolls in the middle; the footer holds Back and Continue / Download and start cooking / Start cooking. Android Back moves one step back; 48px controls; safe areas respected.
+- **Landing page (`/landing`):** same tomato masthead with Nib tile, Terms link (`/terms?from=landing`) and "Open Tomo" cream button; display headline "Cook from what you have", short intro, "Launch Tomo" and "Download Android app" buttons; an interactive kitchen demo with ingredient picture chips and a "Roll a style" button that shows a random cooking style (no fake results); a ruled three-step index (tomato numerals 01–03, sage icon tiles); a two-mode Ask Nib section (Online mode only / Download offline Tomo Model, both with notes and limits); a country section; an Android-first install section (APK plus Chrome and Safari steps); footer with Open the app, Terms and Services and Report a problem.
+- **Terms page (`/terms`):** tomato header with Nib, a Back link and "Open the app"; plain ruled sections for use, no account and local data, Online mode and the AI provider, Offline Tomo Model, acceptable use, changes and contact, and food icon credit. The primary back button is adaptive: "Back to landing" with "Open Tomo" when `/terms?from=landing` or a landing referrer, otherwise "Back to the app" with "About Tomo".
+- **Offline check dialog:** opened from the Settings sheet. Four status rows (installed app, saved for offline, Tomo Model, connection), a verdict block (basil tint when ready, sage panel otherwise), a "Run check again" button, and install steps for Android (Chrome) and iPhone and iPad (Safari).
 - **Loading state:** full-screen boot splash with animated Nib sprite, wordmark, and six tally blocks filling in sequence while fonts load.
 - **Bottom navigation (phones):** three 56px buttons, active item in tomato, `aria-current="page"`.
+- **Update toast:** cream/ink bar with "Update now" and dismiss, shown when `/version.json` reports a newer build.
 - **Icons:** one inline SVG set (`src/lib/icons.jsx`), 20px grid, 1.8 stroke. The mascot is a pixel-grid SVG (`src/lib/Nib.jsx`) plus one transparent RGBA PNG export of the same grid (`public/nib.png`, built by `scripts/make-icons.mjs`).
 
 ## Motion
 
-- Drawer slide-in: 320ms `cubic-bezier(0.16, 1, 0.3, 1)` with scrim fade 200ms.
-- Ready stamp pop: 260ms `cubic-bezier(0.16, 1, 0.3, 1)`; chat message rise: 240ms.
+- Drawer slide-in: 320ms `cubic-bezier(0.16, 1, 0.3, 1)` with scrim fade 200ms; sheet rise for dialogs.
+- Menu drop-down: `animate-menu-drop` (opacity + -8px Y, 220ms, origin top) with header-height attachment; header hide/reveal uses a 300ms transform transition.
+- Ready stamp pop: 260ms `cubic-bezier(0.16, 1, 0.3, 1)`; chat message rise: 240ms; button press scale 0.98 on active.
 - Nib sprite: bob 1.8s, think 0.9s; eye blink every 4.2s; splash tally fill 1.2s staggered.
-- Colour transitions on controls: 140ms ease.
-- `prefers-reduced-motion: reduce` collapses all durations.
+- Colour transitions on controls: 140ms ease; touch-action manipulation on buttons and chips.
+- `prefers-reduced-motion: reduce` collapses all durations and animations.
 
 ## Accessibility
 
-Ink focus outline (2px, 2px offset) on every control; text contrast at or above
-WCAG AA on light, panel and tomato surfaces; live status line for kitchen
-changes; skip link to recipes; dialogs use `role="dialog"`, `aria-modal`,
-labelled headings and Escape close; icon-only buttons have aria-labels; inputs
-have labels.
+Ink focus outline on light surfaces (2px ring, 2px offset) and a cream focus ring on tomato surfaces; the focus ring on tomato uses `on-tomato`. Text contrast at or above WCAG AA on light, panel and tomato surfaces; live status line for kitchen changes; skip link to recipes; dialogs use `role="dialog"`, `aria-modal`, labelled headings and Escape close; the app shell is `inert` while an overlay is open; history Back closes overlays; icon-only buttons have aria-labels; inputs have labels; 48px phone touch targets; 16px mobile input text.
 
 ## Browser Surfaces
 
 Selection is tomato with cream text; input caret is tomato; thin scrollbars
 tinted from the neutral line colour; tabular numerals on counts, fractions and
-times.
+times. HTML declares `color-scheme: light`.

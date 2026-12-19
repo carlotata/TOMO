@@ -14,6 +14,8 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -25,7 +27,14 @@ public class TomoUpdaterPlugin extends Plugin {
     private static final String KEY_BUILD_TIME = "ota_build_time";
     private static final String ACTIVE_DIR = "ota_active";
     private static final String STAGING_DIR = "ota_staging";
-    private static final String DEFAULT_ORIGIN = "https://tomokitchen.vercel.app";
+    private static final String ORIGIN = "https://tomokitchen.vercel.app";
+    private static final int MAX_MANIFEST_BYTES = 512 * 1024;
+    private static final int MAX_FILE_BYTES = 12 * 1024 * 1024;
+    private static final int MAX_TOTAL_BYTES = 80 * 1024 * 1024;
+    private static final int MAX_FILES = 400;
+    private static final Pattern SAFE_REL_PATH =
+        Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._/-]*$");
+    private static final AtomicBoolean SYNCING = new AtomicBoolean(false);
 
     public static File resolveActiveOtaDir(Context context) {
         try {
@@ -80,22 +89,38 @@ public class TomoUpdaterPlugin extends Plugin {
         target.delete();
     }
 
-    private static byte[] downloadBytes(String urlStr) throws Exception {
+    // Downloads a fixed-origin URL with a hard byte limit. Redirects are
+    // refused so a response cannot point the app at another host.
+    private static byte[] downloadBytes(String urlStr, int maxBytes) throws Exception {
+        if (urlStr == null || !urlStr.startsWith(ORIGIN + "/")) {
+            throw new Exception("Blocked non-Tomo URL");
+        }
         HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(25000);
         conn.setUseCaches(false);
+        conn.setInstanceFollowRedirects(false);
         conn.setRequestProperty("Cache-Control", "no-cache");
+        conn.setRequestProperty("Accept-Encoding", "identity");
         try {
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) {
                 throw new Exception("HTTP " + code + " for " + urlStr);
             }
+            long declared = conn.getContentLengthLong();
+            if (declared > maxBytes) {
+                throw new Exception("File too large: " + urlStr);
+            }
             try (InputStream in = conn.getInputStream()) {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 byte[] buf = new byte[16384];
                 int n;
+                int total = 0;
                 while ((n = in.read(buf)) != -1) {
+                    total += n;
+                    if (total > maxBytes) {
+                        throw new Exception("File exceeds size cap: " + urlStr);
+                    }
                     out.write(buf, 0, n);
                 }
                 return out.toByteArray();
@@ -105,9 +130,30 @@ public class TomoUpdaterPlugin extends Plugin {
         }
     }
 
+    // Returns a safe relative path or throws. Rejects traversal, backslashes,
+    // percent-encoding, empty path segments and any path outside allowed chars.
+    private static String safeRelativePath(String relPath) throws Exception {
+        if (relPath == null) throw new Exception("Missing file path");
+        String clean = relPath.startsWith("/") ? relPath.substring(1) : relPath;
+        if (clean.isEmpty() || clean.length() > 240) {
+            throw new Exception("Invalid file path");
+        }
+        if (clean.contains("\\") || clean.contains("..") || clean.contains("%") || clean.contains("//")) {
+            throw new Exception("Invalid file path: " + relPath);
+        }
+        if (!SAFE_REL_PATH.matcher(clean).matches()) {
+            throw new Exception("Invalid file path: " + relPath);
+        }
+        return clean;
+    }
+
     @PluginMethod
     public void syncUpdate(PluginCall call) {
-        final String origin = call.getString("origin", DEFAULT_ORIGIN);
+        if (!SYNCING.compareAndSet(false, true)) {
+            call.reject("Update already running");
+            return;
+        }
+        // The origin is fixed in code. Any origin passed by the caller is ignored.
         new Thread(() -> {
             Context context = getContext();
             File staging = new File(context.getFilesDir(), STAGING_DIR);
@@ -117,26 +163,42 @@ public class TomoUpdaterPlugin extends Plugin {
                 if (!staging.mkdirs()) {
                     throw new Exception("Could not create staging directory");
                 }
+                final String stagingRoot = staging.getCanonicalPath() + File.separator;
 
-                byte[] manifestBytes = downloadBytes(origin + "/version.json?t=" + System.currentTimeMillis());
+                byte[] manifestBytes = downloadBytes(
+                    ORIGIN + "/version.json?t=" + System.currentTimeMillis(),
+                    MAX_MANIFEST_BYTES
+                );
                 String manifestText = new String(manifestBytes, StandardCharsets.UTF_8);
                 JSONObject manifest = new JSONObject(manifestText);
                 String build = manifest.optString("build", "");
-                long buildTime = manifest.optLong("buildTime", System.currentTimeMillis());
+                long buildTime = manifest.optLong("buildTime", 0L);
                 JSONArray files = manifest.optJSONArray("files");
 
-                if (build.isEmpty() || files == null || files.length() == 0) {
+                if (build.isEmpty() || build.length() > 80 || buildTime <= 0L ||
+                        files == null || files.length() == 0) {
                     throw new Exception("Invalid remote version manifest");
                 }
+                if (files.length() > MAX_FILES) {
+                    throw new Exception("Too many files in update");
+                }
 
+                long totalBytes = manifestBytes.length;
+                boolean hasIndex = false;
                 for (int i = 0; i < files.length(); i++) {
-                    String relPath = files.getString(i);
-                    if (relPath == null || relPath.isEmpty() || relPath.contains("..")) continue;
-                    String cleanRel = relPath.startsWith("/") ? relPath.substring(1) : relPath;
-                    if (cleanRel.isEmpty()) continue;
-
-                    byte[] data = downloadBytes(origin + "/" + cleanRel);
+                    String cleanRel = safeRelativePath(files.getString(i));
+                    byte[] data = downloadBytes(
+                        ORIGIN + "/" + cleanRel,
+                        MAX_FILE_BYTES
+                    );
+                    totalBytes += data.length;
+                    if (totalBytes > MAX_TOTAL_BYTES) {
+                        throw new Exception("Update exceeds total size cap");
+                    }
                     File dest = new File(staging, cleanRel);
+                    if (!dest.getCanonicalPath().startsWith(stagingRoot)) {
+                        throw new Exception("Invalid file path: " + cleanRel);
+                    }
                     File parent = dest.getParentFile();
                     if (parent != null && !parent.exists() && !parent.mkdirs()) {
                         throw new Exception("Could not create folder for " + cleanRel);
@@ -144,6 +206,7 @@ public class TomoUpdaterPlugin extends Plugin {
                     try (FileOutputStream fos = new FileOutputStream(dest)) {
                         fos.write(data);
                     }
+                    if ("index.html".equals(cleanRel)) hasIndex = true;
                 }
 
                 File versionDest = new File(staging, "version.json");
@@ -152,7 +215,7 @@ public class TomoUpdaterPlugin extends Plugin {
                 }
 
                 File indexCheck = new File(staging, "index.html");
-                if (!indexCheck.exists() || indexCheck.length() == 0) {
+                if (!hasIndex || !indexCheck.exists() || indexCheck.length() == 0) {
                     throw new Exception("Downloaded bundle missing index.html");
                 }
 
@@ -182,6 +245,8 @@ public class TomoUpdaterPlugin extends Plugin {
             } catch (Exception e) {
                 deleteRecursive(staging);
                 call.reject(e.getMessage() != null ? e.getMessage() : "Update sync failed");
+            } finally {
+                SYNCING.set(false);
             }
         }).start();
     }

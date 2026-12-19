@@ -8,21 +8,33 @@ import { newId } from './db.js';
 const SYNONYMS = {
   egg: 'egg',
   eggs: 'egg',
-  oil: 'olive oil',
-  'cooking oil': 'olive oil',
-  'vegetable oil': 'olive oil',
-  'sunflower oil': 'olive oil',
-  'canola oil': 'olive oil',
-  'any oil': 'olive oil',
-  salt: null,
+  oil: 'cooking oil',
+  'cooking oil': 'cooking oil',
+  'vegetable oil': 'cooking oil',
+  'sunflower oil': 'cooking oil',
+  'canola oil': 'cooking oil',
+  'any oil': 'cooking oil',
+  salt: 'salt',
   water: null,
-  pepper: null,
-  'black pepper': null,
+  pepper: 'black pepper',
+  'black pepper': 'black pepper',
+  vinegar: 'vinegar',
+  'white vinegar': 'vinegar',
+  'cane vinegar': 'vinegar',
+  sugar: 'sugar',
+  'white sugar': 'sugar',
+  'brown sugar': 'sugar',
+  bawang: 'garlic',
+  'bawang bawang': 'garlic',
+  sibuyas: 'onion',
+  'bawang sibuyas': 'onion',
+  'red onion': 'onion',
+  'white onion': 'onion',
+  'yellow onion': 'onion',
   'salt and pepper': null,
   'salt & pepper': null,
   'salt and oil': null,
   'salt & oil': null,
-  'olive oil': 'olive oil',
   tomatoes: 'tomato',
   'bell peppers': 'bell pepper',
   'sweet potatoes': 'sweet potato',
@@ -48,10 +60,12 @@ const SYNONYMS = {
   bouillon: 'stock',
   cilantro: 'coriander',
   soya: 'soy sauce',
-  'sesame': 'sesame oil',
+  sesame: 'sesame oil',
 };
 
-const ACCENTS = ['#ffe7da', '#eaf3ec', '#f2f4ef', '#fff1c9', '#e8eef5'];
+// Only tints already in the locked palette (see DESIGN.md).
+const ACCENTS = ['#ffe7da', '#eaf3ec', '#f2f4ef'];
+const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
 function lookupIngredient(raw) {
   const key = String(raw || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -60,7 +74,6 @@ function lookupIngredient(raw) {
     return SYNONYMS[key];
   }
   if (INGREDIENT_MAP[key]) return key;
-  // Try a simple singular form.
   if (key.length > 3 && key.endsWith('s')) {
     const singular = key.slice(0, -1);
     if (INGREDIENT_MAP[singular]) return singular;
@@ -78,10 +91,18 @@ function cleanText(value, max) {
     .slice(0, max);
 }
 
-// Turns one LEARN object into a recipe card shaped like src/data/recipes.js.
+function titleCase(text) {
+  return text
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+}
+
+// Turns one LEARN object into a recipe card stored in IndexedDB.
 export function normalizeLearnedRecipe(parsed, order = 0) {
   if (!parsed || typeof parsed.title !== 'string') return null;
-  const title = cleanText(parsed.title, 60);
+  const title = titleCase(cleanText(parsed.title, 60));
   if (!title) return null;
 
   const rawIngs = Array.isArray(parsed.ingredients)
@@ -91,6 +112,7 @@ export function normalizeLearnedRecipe(parsed, order = 0) {
   for (const item of rawIngs) {
     const id = lookupIngredient(item);
     if (id && !ingredients.includes(id)) ingredients.push(id);
+    if (ingredients.length >= 30) break;
   }
   if (ingredients.length === 0) return null;
 
@@ -98,43 +120,41 @@ export function normalizeLearnedRecipe(parsed, order = 0) {
     ? parsed.steps
     : String(parsed.steps || '').split(/\n|\.\s+/);
   const steps = rawSteps
-    .map((step) => cleanText(step, 220))
+    .map((step) => cleanText(step, 420))
     .filter(Boolean)
-    .slice(0, 8);
+    .slice(0, 12);
   if (steps.length === 0) return null;
 
   const timeNum = Number.parseInt(parsed.time, 10);
   const servesNum = Number.parseInt(parsed.serves, 10);
   const now = new Date().toISOString();
+  const levelKey = cleanText(parsed.level, 12).toLowerCase();
   return {
     id: `learned-${newId()}`,
-    title: title
-      .split(' ')
-      .filter(Boolean)
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-      .join(' '),
+    title,
     description:
-      cleanText(parsed.description, 140) ||
+      cleanText(parsed.description, 200) ||
       `A recipe Nib learned from your kitchen with ${ingredients.length} ingredients.`,
     emoji: '',
     accent: ACCENTS[order % ACCENTS.length],
     category: cleanText(parsed.category, 24) || 'Learned recipe',
     time: Number.isFinite(timeNum) && timeNum > 0 ? Math.min(timeNum, 240) : 15,
     serves: Number.isFinite(servesNum) && servesNum > 0 ? Math.min(servesNum, 12) : 2,
-    level: cleanText(parsed.level, 12) || 'Easy',
+    level: LEVELS[levelKey] || 'Easy',
     ingredients,
     steps,
     learned: true,
     learnedAt: now,
     createdAt: now,
+    source: 'tomo',
   };
 }
 
 export function normalizeLearnedList(list) {
   const out = [];
-  list.forEach((item, index) => {
+  (Array.isArray(list) ? list : []).forEach((item, index) => {
     const recipe = normalizeLearnedRecipe(item, index);
     if (recipe) out.push(recipe);
   });
-  return out;
+  return out.slice(0, 2);
 }

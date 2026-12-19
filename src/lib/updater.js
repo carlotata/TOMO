@@ -1,8 +1,7 @@
 // In-app update checker and OTA bundle sync for Web/PWA and Capacitor Android APK.
 // Compares the running __APP_BUILD__ against /version.json (or the live
-// Vercel origin when running inside the native APK). On Android APK, syncs
-// the updated web bundle directly inside the app via TomoUpdaterPlugin so the
-// user never has to download and reinstall an APK again and again.
+// origin when running inside the native APK). On Android, syncs the updated
+// web bundle via TomoUpdaterPlugin, then reloads the WebView.
 
 import { registerPlugin } from '@capacitor/core';
 import { isNativeApp } from './platform.js';
@@ -53,11 +52,12 @@ export async function applyAppUpdate(onStatus) {
     onStatus?.('Syncing update inside Tomo…');
     try {
       await TomoUpdater.syncUpdate({ origin: LIVE_ORIGIN });
-      onStatus?.('Update synced! Reloading…');
+      onStatus?.('Update synced. Reloading…');
+      window.setTimeout(() => window.location.reload(), 400);
       return { ok: true };
     } catch (err) {
       onStatus?.(
-        `Could not sync automatically (${err?.message || 'network error'}). Try again when online.`
+        `Could not sync the update (${err?.message || 'network error'}). Try again when online.`
       );
       return { ok: false, error: err?.message || 'sync_failed' };
     }
@@ -72,11 +72,12 @@ export async function applyAppUpdate(onStatus) {
         if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
       }
     }
+    // Remove only Tomo's own caches. The downloaded Tomo Model stays cached.
     if (typeof caches !== 'undefined') {
       const names = await caches.keys();
       await Promise.all(
         names
-          .filter((name) => !name.startsWith('webllm/'))
+          .filter((name) => name.startsWith('tomo-'))
           .map((name) => caches.delete(name))
       );
     }

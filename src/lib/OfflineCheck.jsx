@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { isNativeApp } from './platform.js';
-import { askNib } from './rag.js';
+import { useEffect, useRef, useState } from 'react';
+import { isNativeApp, isStandalone } from './platform.js';
+import { useFocusTrap } from './useFocusTrap.js';
+import { useOnlineStatus } from './useOnlineStatus.js';
 import Nib from './Nib.jsx';
 import { IconCheck, IconClose } from './icons.jsx';
 
@@ -20,24 +21,18 @@ const IOS_STEPS = [
   'Open Tomo from your home screen.',
 ];
 
-// On-device offline check. Reads the installed-app mode, the files saved by
-// Tomo's service worker, and the local recipe helper. Makes no network request.
-async function checkOffline(have) {
+// On-device offline check. Reads the installed-app mode and the files saved by
+// Tomo's service worker. Makes no network request.
+async function checkOffline() {
   const native = isNativeApp();
-  const standalone =
-    native ||
-    window.matchMedia?.('(display-mode: standalone)').matches === true ||
-    window.navigator.standalone === true;
+  const standalone = native || isStandalone();
 
   let workerActive = false;
   const files = [];
   try {
     const registration = await navigator.serviceWorker?.getRegistration();
     workerActive = registration?.active?.state === 'activated';
-    // Only the caches made by Tomo's service worker.
-    const names = (await caches.keys()).filter((name) =>
-      name.startsWith('tomo-')
-    );
+    const names = (await caches.keys()).filter((name) => name.startsWith('tomo-'));
     for (const name of names) {
       const cache = await caches.open(name);
       for (const request of await cache.keys()) {
@@ -53,74 +48,61 @@ async function checkOffline(have) {
   const hasScript = [...paths].some((path) => /^\/assets\/.*\.js$/.test(path));
   const hasStyle = [...paths].some((path) => /^\/assets\/.*\.css$/.test(path));
   const fonts = [...paths].filter((path) => /\.woff2?$/.test(path)).length;
-  const hasIcons = [
-    '/icon-192.png',
-    '/icon-512.png',
-    '/apple-touch-icon.png',
-  ].every((path) => paths.has(path));
+  const hasIcons = ['/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'].every(
+    (path) => paths.has(path)
+  );
   const savedOk =
-    native ||
-    (workerActive && hasShell && hasScript && hasStyle && fonts >= 2 && hasIcons);
+    native || (workerActive && hasShell && hasScript && hasStyle && fonts >= 2 && hasIcons);
   const saveDetail = native
-    ? 'Bundled inside the Android app on this device. Works offline immediately.'
+    ? 'Bundled inside the installed app on this device. Works offline immediately.'
     : savedOk
       ? `${paths.size} files saved on this device: app, script, styles, ${fonts} fonts and icons.`
       : import.meta.env.DEV
         ? 'This is the dev server. The built app and the installed app save files for offline use.'
         : 'Files are not ready yet. Keep Tomo open online for a moment, then run the check again.';
 
-  let ragOk = false;
-  let ragDetail = 'The recipe helper did not answer. Reload the app.';
-  try {
-    const answer = askNib('what can I cook with eggs and rice?', have);
-    ragOk = answer.paragraphs.length > 0;
-    if (ragOk) {
-      ragDetail = 'Nib answers from your recipes on this device.';
-    }
-  } catch {
-    // Keep the failure message above.
-  }
-
-  return { standalone, savedOk, saveDetail, ragOk, ragDetail };
+  return { standalone, savedOk, saveDetail };
 }
 
-export default function OfflineDialog({ have, closeRef, onClose }) {
+export default function OfflineDialog({ modelApi, onClose }) {
+  const panelRef = useRef(null);
+  const closeRef = useRef(null);
+  useFocusTrap(panelRef, true, closeRef);
+  const online = useOnlineStatus();
+
   const [result, setResult] = useState(null);
   const [checking, setChecking] = useState(true);
-  const [online, setOnline] = useState(() => navigator.onLine);
 
   const run = () => {
     setChecking(true);
-    checkOffline(have).then((next) => {
+    checkOffline().then((next) => {
       setResult(next);
       setChecking(false);
     });
   };
 
   useEffect(() => {
-    run();
-  }, [have]);
-
-  useEffect(() => {
-    const goOnline = () => setOnline(true);
-    const goOffline = () => setOnline(false);
-    window.addEventListener('online', goOnline);
-    window.addEventListener('offline', goOffline);
+    let alive = true;
+    setChecking(true);
+    checkOffline().then((next) => {
+      if (!alive) return;
+      setResult(next);
+      setChecking(false);
+    });
     return () => {
-      window.removeEventListener('online', goOnline);
-      window.removeEventListener('offline', goOffline);
+      alive = false;
     };
   }, []);
 
-  const ready = !!result && result.standalone && result.savedOk && result.ragOk;
+  const ready = Boolean(result && result.standalone && result.savedOk);
   let verdict = 'Not ready offline yet';
   let verdictText =
     'Open Tomo online once in the built app. Let it finish loading, then run the check again.';
   if (ready) {
     verdict = 'Ready offline';
     verdictText =
-      'Tomo runs as an installed app with no internet. Turn on airplane mode, then run the check again to prove it.';
-  } else if (result && result.savedOk && result.ragOk) {
+      'Tomo runs as an installed app with no internet. For Nib chat with no internet, download the Tomo Model in Chat settings.';
+  } else if (result && result.savedOk) {
     verdict = 'Saved, not installed';
     verdictText =
       'The files are saved in this browser tab. Install Tomo to your home screen, open it from there, and run the check again.';
@@ -129,19 +111,31 @@ export default function OfflineDialog({ have, closeRef, onClose }) {
       'This is the dev server. Offline files are saved only in the built app and the installed app.';
   }
 
+  const modelCached = Boolean(modelApi?.cached);
+  const modelText =
+    modelApi?.support?.phase === 'unsupported'
+      ? 'Not supported in this browser'
+      : modelCached
+        ? 'Downloaded'
+        : modelApi?.downloadState?.phase === 'downloading'
+          ? 'Downloading'
+          : 'Not downloaded';
+
   return (
     <div
       className="fixed inset-0 z-[70] flex items-end justify-center bg-scrim animate-scrim-in sm:items-center sm:p-6"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl bg-paper animate-msg-in sm:max-h-[88dvh] sm:rounded-2xl"
+        ref={panelRef}
+        tabIndex={-1}
+        className="flex max-h-[92dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl bg-paper animate-sheet-in sm:max-h-[88dvh] sm:rounded-2xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="offline-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="flex items-center gap-3 border-b border-line bg-panel px-4 py-3 sm:px-5">
+        <header className="flex flex-none items-center gap-3 border-b border-line bg-panel px-4 py-3 sm:px-5">
           <span className="ui-avatar size-10">
             <Nib size={32} />
           </span>
@@ -168,9 +162,7 @@ export default function OfflineDialog({ have, closeRef, onClose }) {
             <>
               <div
                 className={`mt-3 rounded-lg border px-3 py-2.5 ${
-                  ready
-                    ? 'border-basil bg-basil-tint'
-                    : 'border-line-strong bg-panel'
+                  ready ? 'border-basil bg-basil-tint' : 'border-line-strong bg-panel'
                 }`}
                 role="status"
                 aria-live="polite"
@@ -182,9 +174,7 @@ export default function OfflineDialog({ have, closeRef, onClose }) {
                 >
                   {verdict}
                 </p>
-                <p className="mt-1 text-sm text-ink-soft text-pretty">
-                  {verdictText}
-                </p>
+                <p className="mt-1 text-sm text-ink-soft text-pretty">{verdictText}</p>
               </div>
 
               <ul className="mt-3 list-none border-t border-line p-0">
@@ -205,10 +195,14 @@ export default function OfflineDialog({ have, closeRef, onClose }) {
                   detail={result.saveDetail}
                 />
                 <CheckRow
-                  ok={result.ragOk}
-                  label="Nib and recipes"
-                  value={result.ragOk ? 'Ready' : 'Not ready'}
-                  detail={result.ragDetail}
+                  ok={modelCached}
+                  label="Tomo Model (offline AI)"
+                  value={modelText}
+                  detail={
+                    modelCached
+                      ? 'Offline mode can use the downloaded model with no internet.'
+                      : 'Needed for Ask Nib with no internet. Download it in Chat settings. Online mode needs a connection.'
+                  }
                 />
                 <CheckRow
                   ok={null}
@@ -217,7 +211,7 @@ export default function OfflineDialog({ have, closeRef, onClose }) {
                   detail={
                     online
                       ? 'Turn on airplane mode, then run the check again.'
-                      : 'No connection. This is the offline test.'
+                      : 'No connection. Online mode needs internet; Offline mode uses the downloaded Tomo Model.'
                   }
                 />
               </ul>
@@ -232,10 +226,7 @@ export default function OfflineDialog({ have, closeRef, onClose }) {
               </button>
             </>
           ) : (
-            <p
-              className="mt-3 text-sm font-semibold text-ink-mute"
-              role="status"
-            >
+            <p className="mt-3 text-sm font-semibold text-ink-mute" role="status">
               Checking this device…
             </p>
           )}
@@ -245,19 +236,17 @@ export default function OfflineDialog({ have, closeRef, onClose }) {
               Install on a phone
             </h3>
             <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-              Open Tomo online once. Then add it to your home screen.
+              Open Tomo online once, then add it to your home screen.
             </p>
             <div className="mt-4 grid gap-5 sm:grid-cols-2 sm:gap-6">
               <InstallSteps title="Android (Chrome)" steps={ANDROID_STEPS} />
               <InstallSteps title="iPhone and iPad (Safari)" steps={IOS_STEPS} />
             </div>
             <p className="mt-4 rounded-lg bg-panel px-3 py-2.5 text-sm text-ink-soft text-pretty">
-              <strong className="font-semibold text-ink">
-                To test offline:
-              </strong>{' '}
+              <strong className="font-semibold text-ink">To test offline:</strong>{' '}
               open Tomo from the home screen, turn on airplane mode, then run
-              this check again. The first row shows Installed, and Ask Nib
-              still answers.
+              this check again. The first row shows Installed. For chat with no
+              internet, download the Tomo Model first.
             </p>
           </section>
         </div>
@@ -316,10 +305,7 @@ function InstallSteps({ title, steps }) {
       <h4 className="ui-label">{title}</h4>
       <ol className="mt-1.5 list-none border-t border-line p-0">
         {steps.map((step, index) => (
-          <li
-            key={step}
-            className="flex items-start gap-2.5 border-b border-line py-2"
-          >
+          <li key={step} className="flex items-start gap-2.5 border-b border-line py-2">
             <span
               className="w-4 flex-none font-display text-status font-extrabold tabular leading-none text-basil"
               aria-hidden="true"

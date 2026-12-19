@@ -1,4 +1,6 @@
-// Ingredient dictionary. Every id here is used by recipes in src/data/recipes.js.
+// Ingredient dictionary for the kitchen checklist and the image style.
+// The `emoji` field is kept as a small fallback label; the UI uses the
+// pictures in public/ingredients/ instead.
 
 export const INGREDIENTS = [
   // Vegetables
@@ -54,14 +56,21 @@ export const INGREDIENTS = [
   { id: 'coriander', name: 'Coriander', group: 'spices', emoji: '🌿' },
   { id: 'basil', name: 'Basil', group: 'spices', emoji: '🌿' },
   { id: 'paprika', name: 'Paprika', group: 'spices', emoji: '🌶️' },
-  { id: 'curry powder', name: 'Curry powder', group: 'spices', emoji: ' ' },
+  { id: 'curry powder', name: 'Curry powder', group: 'spices', emoji: '🌶️' },
   { id: 'oregano', name: 'Oregano', group: 'spices', emoji: '🌿' },
+  { id: 'black pepper', name: 'Black pepper', group: 'spices', emoji: '🧂' },
 
   // Sauces & oils
   { id: 'soy sauce', name: 'Soy sauce', group: 'sauces', emoji: '🥫' },
   { id: 'olive oil', name: 'Olive oil', group: 'sauces', emoji: '🫒' },
   { id: 'sesame oil', name: 'Sesame oil', group: 'sauces', emoji: '🫒' },
-  { id: 'mustard', name: 'Mustard', group: 'sauces', emoji: '🌭' },
+  { id: 'cooking oil', name: 'Cooking oil', group: 'sauces', emoji: '🥫' },
+  { id: 'vinegar', name: 'Vinegar', group: 'sauces', emoji: '🥫' },
+  { id: 'mustard', name: 'Mustard', group: 'sauces', emoji: '🥫' },
+
+  // Everyday basics
+  { id: 'salt', name: 'Salt', group: 'basics', emoji: '🧂' },
+  { id: 'sugar', name: 'Sugar', group: 'basics', emoji: '🍬' },
 ];
 
 export const GROUPS = [
@@ -73,6 +82,7 @@ export const GROUPS = [
   { id: 'pantry', label: 'Tins & pantry' },
   { id: 'spices', label: 'Herbs & spices' },
   { id: 'sauces', label: 'Sauces & oils' },
+  { id: 'basics', label: 'Everyday basics' },
 ].map((group) => ({
   ...group,
   items: INGREDIENTS.filter((item) => item.group === group.id),
@@ -81,3 +91,8 @@ export const GROUPS = [
 export const INGREDIENT_MAP = Object.fromEntries(
   INGREDIENTS.map((item) => [item.id, item])
 );
+
+// Locally stored picture for an ingredient (see scripts/make-ingredient-images.mjs).
+export function ingredientImage(id) {
+  return `/ingredients/${String(id || '').trim().toLowerCase().replace(/\s+/g, '-')}.svg`;
+}

@@ -1,85 +1,88 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { GROUPS, INGREDIENTS, INGREDIENT_MAP } from './lib/ingredients.js';
-import { rankRecipes, scoreRecipes } from './lib/match.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { INGREDIENT_MAP } from './lib/ingredients.js';
 import { normalizeLearnedList } from './lib/learn.js';
-import { isNativeApp } from './lib/platform.js';
-import Onboarding from './Onboarding.jsx';
-import { askNib, setLearnedRecipes, findIngredients } from './lib/rag.js';
-import { formulateRecipePool } from './lib/generate.js';
-import { buildPrompt, extractLearned, forStorage, splitAnswer, SYSTEM_PROMPT } from './lib/ai.js';
-
 import {
-  checkWebGpu,
-  generateLocal,
-  modelCached,
-  pickModel,
-  subscribeModelState,
-} from './lib/localModel.js';
+  IDEAS_SYSTEM,
+  buildIdeasPrompt,
+  buildPrompt,
+  extractLearned,
+  forStorage,
+  parseIdeas,
+  splitAnswer,
+  systemPrompt,
+} from './lib/ai.js';
+import { generateOnline } from './lib/gemini.js';
+import { checkWebGpu, generateLocal, modelCached, pickModel } from './lib/localModel.js';
 import { applyAppUpdate, checkForUpdate } from './lib/updater.js';
 import {
   clearMessages,
   DEFAULT_PREFS,
-  ensureDeviceId,
+  deleteLearnedRecipe,
   getSetting,
-  getUnsyncedMessages,
   loadLearnedRecipes,
   loadMessages,
-  markSynced,
   newId,
+  normalizePrefs,
+  ONBOARDING_VERSION,
   saveLearnedRecipe,
-  deleteLearnedRecipe,
   saveMessage,
   setSetting,
 } from './lib/db.js';
-
-import SystemSettings from './lib/SystemSettings.jsx';
+import { useLocalModel } from './lib/useLocalModel.js';
+import { useOnlineStatus } from './lib/useOnlineStatus.js';
 import { scheduleMealReminders } from './lib/reminders.js';
-const ChatPanel = lazy(() => import('./lib/ChatPanel.jsx'));
-function ChatSkeleton() {
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-scrim animate-scrim-in">
-      <div className="flex h-full w-full flex-col bg-paper shadow-drawer animate-drawer-in sm:w-[430px]">
-        <div className="h-16 border-b border-line bg-panel" />
-        <div className="flex-1 space-y-3 px-4 py-4">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex gap-2.5">
-              <div className="size-8 animate-skeleton rounded-md bg-line" />
-              <div className="flex-1 space-y-2">
-                <div className="h-3 w-3/4 animate-skeleton rounded-sm bg-line" />
-                <div className="h-3 w-1/2 animate-skeleton rounded-sm bg-line" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
+import { resumeCookTimer } from './lib/cookTimer.js';
+import ChatPanel from './lib/ChatPanel.jsx';
+import SystemSettings from './lib/SystemSettings.jsx';
+import OfflineDialog from './lib/OfflineCheck.jsx';
 import Nib from './lib/Nib.jsx';
-import {
-  IconArrow,
-  IconChat,
-  IconCheck,
-  IconCheckCircle,
-  IconChevron,
-  IconClock,
-  IconMenu,
-  IconClose,
-  IconKitchen,
-  IconList,
-  IconSearch,
-} from './lib/icons.jsx';
+import Onboarding from './Onboarding.jsx';
+import KitchenPanel from './components/KitchenPanel.jsx';
+import Randomizer from './components/Randomizer.jsx';
+import RecipeList from './components/RecipeList.jsx';
+import RecipeDrawer from './components/RecipeDrawer.jsx';
+import RecipeEditor from './components/RecipeEditor.jsx';
+import ConfirmDialog from './components/ConfirmDialog.jsx';
+import QuickActions from './components/QuickActions.jsx';
+import { IconArrow, IconChat, IconKitchen, IconList, IconMenu } from './lib/icons.jsx';
 
 const STORAGE_KEY = 'cook-from-what-you-have:pantry';
 const CUSTOM_ITEMS_KEY = 'cook-from-what-you-have:custom-items';
-const COOKED_COUNT_KEY = 'cook-from-what-you-have:cooked-count';
-const PAGE_SIZE = 12;
+const COOKED_LOG_KEY = 'tomo:cooked-log';
+const COOKED_IDS_KEY = 'tomo:cooked-ids';
+const IDEAS_KEY = 'tomo:daily-ideas';
+const ACCENTS = ['#ffe7da', '#eaf3ec', '#f2f4ef'];
+const MAX_CUSTOM = 80;
+const STARTER_STAPLES = [
+  'salt',
+  'black pepper',
+  'cooking oil',
+  'vinegar',
+  'soy sauce',
+  'onion',
+  'garlic',
+  'rice',
+  'egg',
+  'sugar',
+];
 
-const TABS = [
-  { id: 'own', label: 'Own recipes' },
-  { id: 'ready', label: 'Cook now' },
-  { id: 'tomo', label: 'TOMO recipes' },
+const RANDOM_STYLES = [
+  'stir-fry',
+  'soup',
+  'curry',
+  'one-pot braise',
+  'traybake',
+  'rice bowl',
+  'noodle bowl',
+  'wrap or taco',
+  'omelette',
+  'fried rice',
+  'pasta',
+  'sandwich or toast',
+  'grill',
+  'salad',
+  'porridge',
+  'stew',
 ];
 
 const NAV = [
@@ -90,13 +93,13 @@ const NAV = [
 
 const STARTERS_PANTRY = [
   'What can I cook now?',
-  'Something quick and vegetarian',
+  'Something quick and filling',
   'Use up eggs and rice',
   'What can I swap for cream?',
 ];
 
 const STARTERS_EMPTY = [
-  'What can I cook with eggs and rice?',
+  'What should I cook tonight?',
   'Something quick and filling',
   'Best breakfast for dinner',
   'What can I swap for cream?',
@@ -106,126 +109,178 @@ function loadCustomItems() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(CUSTOM_ITEMS_KEY) || '[]');
     if (!Array.isArray(saved)) return [];
-    return saved
-      .filter((item) => item && typeof item.id === 'string' && typeof item.name === 'string')
-      .slice(0, 80);
+    const seen = new Set();
+    const out = [];
+    for (const item of saved) {
+      if (!item || typeof item.id !== 'string' || typeof item.name !== 'string') continue;
+      const id = item.id.trim().toLowerCase().slice(0, 40);
+      const name = item.name.trim().slice(0, 40);
+      if (!id || !name || INGREDIENT_MAP[id] || seen.has(id)) continue;
+      seen.add(id);
+      out.push({ id, name });
+      if (out.length >= MAX_CUSTOM) break;
+    }
+    return out;
   } catch {
     return [];
   }
 }
 
-function loadCookedCount() {
-  try {
-    const n = Number(window.localStorage.getItem(COOKED_COUNT_KEY) || 0);
-    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function loadPantry(customList = []) {
+function loadPantry(customList) {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '[]');
     if (!Array.isArray(saved)) return new Set();
-    const customIds = new Set(customList.map((item) => item.id));
-    return new Set(saved.filter((id) => INGREDIENT_MAP[id] || customIds.has(id)));
+    const customIds = new Set((customList || []).map((item) => item.id));
+    return new Set(
+      saved.filter(
+        (id) => typeof id === 'string' && (INGREDIENT_MAP[id] || customIds.has(id))
+      )
+    );
   } catch {
     return new Set();
   }
 }
 
-function ingredientName(id, customItems = []) {
-  const custom = (customItems || []).find((item) => item.id === id);
-  return custom?.name || INGREDIENT_MAP[id]?.name || id;
+function loadCookedLog() {
+  const log = {};
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(COOKED_LOG_KEY) || '{}');
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+      for (const [id, value] of Object.entries(saved)) {
+        if (typeof id !== 'string') continue;
+        const time = new Date(value).getTime();
+        if (!Number.isNaN(time)) log[id] = new Date(time).toISOString();
+      }
+    }
+  } catch {
+    // Ignore broken saved data.
+  }
+  // Old versions stored only ids. Give them today's timestamp once.
+  try {
+    const legacy = JSON.parse(window.localStorage.getItem(COOKED_IDS_KEY) || '[]');
+    if (Array.isArray(legacy)) {
+      const now = new Date().toISOString();
+      legacy.forEach((id) => {
+        if (typeof id === 'string' && !log[id]) log[id] = now;
+      });
+    }
+  } catch {
+    // Ignore missing legacy data.
+  }
+  return log;
+}
+
+function todayKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+}
+
+function loadDailyIdeas() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(IDEAS_KEY) || 'null');
+    if (!saved || saved.date !== todayKey() || !Array.isArray(saved.list)) return [];
+    return parseIdeas(JSON.stringify(saved.list));
+  } catch {
+    return [];
+  }
+}
+
+function decorateRecipe(recipe) {
+  if (
+    !recipe ||
+    typeof recipe !== 'object' ||
+    typeof recipe.id !== 'string' ||
+    !recipe.id ||
+    typeof recipe.title !== 'string' ||
+    !Array.isArray(recipe.ingredients) ||
+    !Array.isArray(recipe.steps)
+  ) {
+    return null;
+  }
+  const source =
+    recipe.source === 'tomo' || recipe.source === 'own'
+      ? recipe.source
+      : recipe.id.startsWith('learned-') || recipe.learnedAt
+        ? 'tomo'
+        : 'own';
+  return {
+    ...recipe,
+    source,
+    emoji: '',
+    accent: recipe.accent || ACCENTS[0],
+  };
+}
+
+function cleanStoredMessages(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter(
+      (message) =>
+        message &&
+        typeof message.id === 'string' &&
+        (message.role === 'user' || message.role === 'assistant')
+    )
+    .map((message) => ({
+      ...message,
+      streaming: false,
+      paragraphs: Array.isArray(message.paragraphs) ? message.paragraphs : [],
+      generated: Array.isArray(message.generated) ? message.generated : [],
+    }));
 }
 
 export default function App() {
   const [booting, setBooting] = useState(true);
+  const [hydrated, setHydrated] = useState(false);
   const [customItems, setCustomItems] = useState(loadCustomItems);
-  const [have, setHave] = useState(() => loadPantry(loadCustomItems()));
-  const [cookedCount, setCookedCount] = useState(loadCookedCount);
-  const [cookedIds, setCookedIds] = useState(() => {
-    try {
-      return new Set(JSON.parse(window.localStorage.getItem('tomo:cooked-ids') || '[]'));
-    } catch {
-      return new Set();
-    }
-  });
+  const [have, setHave] = useState(() => loadPantry(customItems));
+  const [cookedLog, setCookedLog] = useState(loadCookedLog);
+  const [quickRecipeId, setQuickRecipeId] = useState(null);
+  const [ideas, setIdeas] = useState(loadDailyIdeas);
+  const [ideasLoading, setIdeasLoading] = useState(false);
+  const [ideasError, setIdeasError] = useState('');
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const [deletingRecipe, setDeletingRecipe] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
-  const [query, setQuery] = useState('');
-  const [groupOpen, setGroupOpen] = useState({});
-  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
-  const [tab, setTab] = useState('own');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [cooking, setCooking] = useState(false);
-  const [cookingRecipe, setCookingRecipe] = useState(null);
-  const [cookingOpen, setCookingOpen] = useState(false);
-  const [page, setPage] = useState(1);
   const [activeId, setActiveId] = useState(null);
   const [mobileTab, setMobileTab] = useState('kitchen');
   const [chatOpen, setChatOpen] = useState(false);
+  const [chatSheet, setChatSheet] = useState(null);
   const [offlineOpen, setOfflineOpen] = useState(false);
   const [systemOpen, setSystemOpen] = useState(false);
+  const [randomizerOpen, setRandomizerOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [learned, setLearned] = useState([]);
-  const [recipeEditorOpen, setRecipeEditorOpen] = useState(false);
-  const [savingRecipe, setSavingRecipe] = useState(false);
-  const [signingIn, setSigningIn] = useState(false);
-  const [exportingRecipes, setExportingRecipes] = useState(false);
   const [recipeDraft, setRecipeDraft] = useState(null);
-  const [recipeFormError, setRecipeFormError] = useState('');
-  const recipeDraftErrors = useMemo(() => {
-    if (!recipeDraft) return [];
-    const errors = [];
-    if (!recipeDraft.title.trim()) errors.push('Title is required.');
-    if (!Number.isFinite(Number(recipeDraft.time)) || Number(recipeDraft.time) <= 0)
-      errors.push('Time must be a positive number.');
-    if (!Number.isFinite(Number(recipeDraft.serves)) || Number(recipeDraft.serves) <= 0)
-      errors.push('Serves must be a positive number.');
-    if (!recipeDraft.category.trim()) errors.push('Category is required.');
-    const ingredientNames = recipeDraft.ingredientsText
-      .split(',')
-      .map((part) => part.trim())
-      .filter(Boolean);
-    if (ingredientNames.length === 0) errors.push('Add at least one ingredient.');
-    const steps = recipeDraft.stepsText
-      .split('\n')
-      .map((step) => step.trim())
-      .filter(Boolean);
-    if (steps.length === 0) errors.push('Add at least one step.');
-    return errors;
-  }, [recipeDraft]);
-  const isNative = isNativeApp();
-  const threadId = 'main';
   const [input, setInput] = useState('');
-  const [thinking, setThinking] = useState(false);
   const [generating, setGenerating] = useState(null);
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
-  const [online, setOnline] = useState(() => navigator.onLine);
-  const [syncLabel, setSyncLabel] = useState('Saved on this device');
-  const authUser = null;
-  const [guestMode] = useState(true);
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
-  useEffect(() => {
-    if (!prefs.profileName) setOnboardingOpen(true);
-  }, [prefs.profileName]);
+  const [headerHidden, setHeaderHidden] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(0);
 
+  const online = useOnlineStatus();
+  const modelApi = useLocalModel(prefs.modelTier);
 
-  const closeRef = useRef(null);
-  const chatCloseRef = useRef(null);
-  const offlineCloseRef = useRef(null);
-  const chatInputRef = useRef(null);
-  const chatScrollRef = useRef(null);
-  const lastTabRef = useRef('kitchen');
-  const timerRef = useRef(null);
-  const abortRef = useRef(null);
+  const learnedRef = useRef([]);
+  const customItemsRef = useRef(customItems);
   const haveRef = useRef(have);
   const prefsRef = useRef(prefs);
+  const messagesRef = useRef(messages);
   const busyRef = useRef(false);
-  const syncingRef = useRef(false);
-  const threadIdRef = useRef('main');
+  const abortRef = useRef(null);
+  const lastTabRef = useRef('kitchen');
+  const historyPushedRef = useRef(false);
+  const overlayRef = useRef({});
+  const closeTopLayerRef = useRef(null);
+  const chatInputRef = useRef(null);
+  const chatCloseRef = useRef(null);
+  const chatScrollRef = useRef(null);
+  const headerRef = useRef(null);
+  const ideasBusyRef = useRef(false);
+  const ideasTriedRef = useRef(false);
+
+  useEffect(() => {
+    customItemsRef.current = customItems;
+  }, [customItems]);
 
   useEffect(() => {
     haveRef.current = have;
@@ -235,11 +290,31 @@ export default function App() {
     prefsRef.current = prefs;
   }, [prefs]);
 
-  // Boot loading state: wait for the self-hosted faces, with a short floor so
-  // the mascot frame is readable.
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  const commitLearned = (nextList) => {
+    const clean = (Array.isArray(nextList) ? nextList : [])
+      .map(decorateRecipe)
+      .filter(Boolean);
+    learnedRef.current = clean;
+    setLearned(clean);
+  };
+
+  const updatePrefs = (patch) => {
+    const base = prefsRef.current;
+    const next = typeof patch === 'function' ? patch(base) : { ...base, ...patch };
+    prefsRef.current = next;
+    setPrefs(next);
+    setSetting('prefs', next);
+  };
+
+  // Boot splash: wait for the self-hosted faces, with a short floor so the
+  // mascot frame is readable.
   useEffect(() => {
     let alive = true;
-    const floor = new Promise((resolve) => setTimeout(resolve, 480));
+    const floor = new Promise((resolve) => setTimeout(resolve, 380));
     const fonts = document.fonts?.ready ?? Promise.resolve();
     Promise.all([floor, fonts]).then(() => {
       if (alive) setBooting(false);
@@ -249,6 +324,31 @@ export default function App() {
     };
   }, []);
 
+  // Load the saved chat, learned recipes and settings. Nothing shows until
+  // this finishes, so returning cooks never see the first-run screen flash.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const [storedMessages, storedPrefs, storedLearned] = await Promise.all([
+        loadMessages('main'),
+        getSetting('prefs', null),
+        loadLearnedRecipes(),
+      ]);
+      if (!alive) return;
+      setMessages(cleanStoredMessages(storedMessages));
+      commitLearned(storedLearned);
+      const nextPrefs = normalizePrefs(storedPrefs);
+      prefsRef.current = nextPrefs;
+      setPrefs(nextPrefs);
+      scheduleMealReminders(Boolean(nextPrefs.mealReminders));
+      setHydrated(true);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Local-first saves for the pantry, custom items and cooked meals.
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...have]));
@@ -267,34 +367,35 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(COOKED_COUNT_KEY, String(cookedCount));
+      window.localStorage.setItem(COOKED_LOG_KEY, JSON.stringify(cookedLog));
+      window.localStorage.removeItem(COOKED_IDS_KEY);
     } catch {
       // Ignore storage failures.
     }
-  }, [cookedCount]);
+  }, [cookedLog]);
 
+  // Resume a cooking timer that was running when the app closed.
   useEffect(() => {
-    try {
-      window.localStorage.setItem('tomo:cooked-ids', JSON.stringify([...cookedIds]));
-    } catch {
-      // Ignore storage failures.
-    }
-  }, [cookedIds]);
-
-  useEffect(() => {
-    setCookedCount(cookedIds.size);
-  }, [cookedIds]);
-
-  // Keep prefs in sync if a background Tomo Model download finishes while settings are closed.
-  useEffect(() => {
-    return subscribeModelState((state) => {
-      if (state.phase === 'ready' && !prefsRef.current.aiEnabled) {
-        updatePrefs({ ...prefsRef.current, aiEnabled: true, chatEngine: 'local' });
-      }
-    });
+    resumeCookTimer();
   }, []);
 
-  // Check for live Web/APK updates on load and when reconnecting.
+  // Measure the header so the drop-down menu can hang right under it.
+  useEffect(() => {
+    const node = headerRef.current;
+    if (!node) return undefined;
+    const measure = () => setHeaderHeight(node.offsetHeight);
+    measure();
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    observer?.observe(node);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [hydrated, booting]);
+
+  // Check for app updates on load and when the connection returns.
   useEffect(() => {
     let alive = true;
     const run = async () => {
@@ -310,116 +411,83 @@ export default function App() {
     };
   }, []);
 
-  // Load saved chat and settings from IndexedDB. One local chat: no accounts,
-  // no chat history. Clearing removes every saved message.
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const [storedMessages, storedPrefs] = await Promise.all([
-        loadMessages('main'),
-        getSetting('prefs', DEFAULT_PREFS),
-      ]);
-      await ensureDeviceId();
-      if (!alive) return;
-      setMessages(storedMessages.map((item) => ({ ...item, streaming: false })));
-      const storedLearned = await loadLearnedRecipes();
-      setLearned(storedLearned);
-      setLearnedRecipes(storedLearned);
-      const nextPrefs = { ...DEFAULT_PREFS, ...storedPrefs };
-      prefsRef.current = nextPrefs;
-      setPrefs(nextPrefs);
-      scheduleMealReminders(Boolean(nextPrefs.mealReminders));
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
+  // Only recipes the cook added or Nib saved. There is no built-in recipe set.
+  const allRecipes = learned;
+  const active = useMemo(
+    () => allRecipes.find((recipe) => recipe.id === activeId) || null,
+    [allRecipes, activeId]
+  );
+  const pendingRecipe = useMemo(
+    () => allRecipes.find((recipe) => recipe.id === pendingDeleteId) || null,
+    [allRecipes, pendingDeleteId]
+  );
+  const quickRecipe = useMemo(
+    () => allRecipes.find((recipe) => recipe.id === quickRecipeId) || null,
+    [allRecipes, quickRecipeId]
+  );
 
-  useEffect(() => {
-    const goOnline = () => {
-      setOnline(true);
-    };
-    const goOffline = () => setOnline(false);
-    window.addEventListener('online', goOnline);
-    window.addEventListener('offline', goOffline);
-    return () => {
-      window.removeEventListener('online', goOnline);
-      window.removeEventListener('offline', goOffline);
-    };
-  }, []);
-
-
-
-  const allRecipes = useMemo(
+  const cookedIds = useMemo(() => new Set(Object.keys(cookedLog)), [cookedLog]);
+  const hasAnything = have.size > 0;
+  const scored = useMemo(
     () =>
-      learned
-        .filter((recipe) => {
-          if (!recipe.userId) return true;
-          return recipe.userId === (authUser?.id || null);
-        })
-        .map((recipe) => ({
+      allRecipes.map((recipe, order) => {
+        const missing = recipe.ingredients.filter((id) => !have.has(id));
+        return {
           ...recipe,
-          source:
-            recipe.source ||
-            (String(recipe.id || '').startsWith('generated-') ? 'tomo' : 'own'),
-        })),
-    [learned, authUser]
+          order,
+          missing,
+          haveCount: recipe.ingredients.length - missing.length,
+          total: recipe.ingredients.length,
+        };
+      }),
+    [allRecipes, have]
   );
-  const active = allRecipes.find((recipe) => recipe.id === activeId) || null;
-
-  useEffect(() => {
-    if (!active && !chatOpen && !offlineOpen && !systemOpen) return undefined;
-    const onKey = (event) => {
-      if (event.key !== 'Escape') return;
-      if (active) setActiveId(null);
-      else if (systemOpen) setSystemOpen(false);
-      else if (offlineOpen) setOfflineOpen(false);
-      else setChatOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [active, chatOpen, offlineOpen, systemOpen]);
-
-  useEffect(() => {
-    if (active) closeRef.current?.focus();
-  }, [active]);
-
-  useEffect(() => {
-    if (offlineOpen) offlineCloseRef.current?.focus();
-  }, [offlineOpen]);
-
-  useEffect(() => {
-    if (!chatOpen) return undefined;
-    const focusTimer = setTimeout(() => {
-      if (window.matchMedia('(min-width: 1024px)').matches) {
-        chatInputRef.current?.focus();
-      } else {
-        chatCloseRef.current?.focus();
-      }
-    }, 80);
-    return () => clearTimeout(focusTimer);
-  }, [chatOpen]);
-
-  useEffect(() => {
-    const node = chatScrollRef.current;
-    if (node) node.scrollTop = node.scrollHeight;
-  }, [messages, thinking, chatOpen]);
-
-  useEffect(
-    () => () => {
-      window.clearTimeout(timerRef.current);
-    },
-    []
+  const ranked = useMemo(() => {
+    if (!hasAnything) return [...scored].sort((a, b) => a.order - b.order);
+    return [...scored].sort(
+      (a, b) =>
+        a.missing.length - b.missing.length ||
+        b.haveCount - a.haveCount ||
+        a.order - b.order
+    );
+  }, [scored, hasAnything]);
+  const readyCount = useMemo(
+    () => (hasAnything ? ranked.filter((recipe) => recipe.missing.length === 0).length : 0),
+    [ranked, hasAnything]
   );
+  const topReady = useMemo(
+    () => (hasAnything ? ranked.find((recipe) => recipe.missing.length === 0) || null : null),
+    [ranked, hasAnything]
+  );
+  const closest = hasAnything ? ranked[0] || null : null;
+  const cookedCount = useMemo(
+    () => allRecipes.filter((recipe) => cookedIds.has(recipe.id)).length,
+    [allRecipes, cookedIds]
+  );
+  const savedIds = useMemo(() => new Set(learned.map((recipe) => recipe.id)), [learned]);
+
+  const nameOf = (id, customList = customItems) =>
+    (customList || []).find((item) => item.id === id)?.name ||
+    INGREDIENT_MAP[id]?.name ||
+    id;
+
+  const onboardingOpen =
+    hydrated && (prefs.onboardingVersion !== ONBOARDING_VERSION || !prefs.onboarded);
+  const anyDismissible = Boolean(
+          pendingDeleteId ||
+      recipeDraft ||
+      quickRecipeId ||
+      activeId ||
+      chatOpen ||
+      systemOpen ||
+      offlineOpen ||
+      randomizerOpen
+  );
+  const anyOverlay = anyDismissible || onboardingOpen;
 
   const toggle = (id) => {
-    setHave((prev) => {
-      const next = new Set(prev);
+    setHave((previous) => {
+      const next = new Set(previous);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
@@ -428,538 +496,773 @@ export default function App() {
 
   const clearAll = () => {
     setHave(new Set());
-    setTab('own');
-    setQuery('');
   };
 
-  const hasAnything = have.size > 0;
-
-  const scored = useMemo(() => scoreRecipes(allRecipes, have), [have, allRecipes]);
-  const ranked = useMemo(
-    () => rankRecipes(scored, hasAnything),
-    [scored, hasAnything]
-  );
-
-  const counts = useMemo(
-    () => ({
-      all: ranked.length,
-      ready: ranked.filter((recipe) => recipe.missing.length === 0).length,
-
-      own: ranked.filter((recipe) => recipe.source === 'own').length,
-      tomo: ranked.filter((recipe) => recipe.source === 'tomo').length,
-    }),
-    [ranked]
-  );
-
-  const visible = ranked.filter((recipe) => {
-    if (tab === 'ready') return recipe.missing.length === 0;
-    if (tab === 'tomo') return recipe.source === 'tomo';
-    if (tab === 'own') return recipe.source === 'own';
-    return true;
-  });
-
-  const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pagedVisible = visible.slice(
-    (safePage - 1) * PAGE_SIZE,
-    safePage * PAGE_SIZE
-  );
-
-  useEffect(() => {
-    setPage(1);
-  }, [tab, have, learned]);
-
   const addCustomItem = (rawName) => {
-    const clean = String(rawName || '').trim().replace(/\s+/g, ' ');
+    const clean = String(rawName || '')
+      .replace(/[\u0000-\u001f\u007f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 40);
     if (!clean) return;
     const id = clean.toLowerCase();
-    if (!INGREDIENT_MAP[id] && !customItems.some((item) => item.id === id)) {
-      const label = clean.charAt(0).toUpperCase() + clean.slice(1);
-      setCustomItems((prev) => [{ id, name: label }, ...prev]);
+    if (!INGREDIENT_MAP[id] && !customItemsRef.current.some((item) => item.id === id)) {
+      const name = clean.charAt(0).toUpperCase() + clean.slice(1);
+      setCustomItems((previous) => {
+        const next = [{ id, name }, ...previous].slice(0, MAX_CUSTOM);
+        customItemsRef.current = next;
+        return next;
+      });
     }
-    setHave((prev) => {
-      const next = new Set(prev);
+    setHave((previous) => {
+      const next = new Set(previous);
       next.add(id);
       return next;
     });
-    setQuery('');
   };
 
-  const pickStarterStaples = () => {
-    setHave((prev) => {
-      const next = new Set(prev);
-      ['egg', 'rice', 'onion', 'garlic', 'soy sauce', 'olive oil'].forEach((id) =>
-        next.add(id)
-      );
+  const removeCustomItem = (id) => {
+    setCustomItems((previous) => {
+      const next = previous.filter((item) => item.id !== id);
+      customItemsRef.current = next;
+      return next;
+    });
+    setHave((previous) => {
+      if (!previous.has(id)) return previous;
+      const next = new Set(previous);
+      next.delete(id);
       return next;
     });
   };
 
-  const groups = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const baseGroups =
-      customItems.length > 0
-        ? [{ id: 'custom', label: 'My items', items: customItems }, ...GROUPS]
-        : GROUPS;
-    return baseGroups
-      .map((group) => ({
-        ...group,
-        pickedCount: group.items.filter((item) => have.has(item.id)).length,
-        items: group.items.filter(
-          (item) =>
-            !q ||
-            item.name.toLowerCase().includes(q) ||
-            item.id.includes(q)
-        ),
-      }))
-      .filter((group) => group.items.length > 0);
-  }, [query, have, customItems]);
-
-  const trimmedQuery = query.trim();
-  const queryAlreadyExists =
-    trimmedQuery.length > 0 &&
-    (Boolean(INGREDIENT_MAP[trimmedQuery.toLowerCase()]) ||
-      customItems.some((item) => item.id === trimmedQuery.toLowerCase()));
-  const topReady = ranked.find((recipe) => recipe.missing.length === 0) || null;
-
-  const searching = query.trim().length > 0;
-
-  const isGroupOpen = (group, index) => {
-    if (searching) return true;
-    if (groupOpen[group.id] !== undefined) return groupOpen[group.id];
-    if (!hasAnything) return index === 0;
-    return group.pickedCount > 0;
+  const pickStarterStaples = () => {
+    setHave((previous) => {
+      const next = new Set(previous);
+      STARTER_STAPLES.forEach((id) => next.add(id));
+      return next;
+    });
   };
 
-  const toggleGroup = (id, open) => {
-    setGroupOpen((prev) => ({ ...prev, [id]: !open }));
+  const goRecipes = () => {
+    lastTabRef.current = 'recipes';
+    setMobileTab('recipes');
+    window.scrollTo(0, 0);
   };
 
-  const resultsSummary = !hasAnything
-    ? 'Tick what is in your kitchen. Recipes re-sort by fewest missing items.'
-    : counts.ready > 0
-      ? `You can cook ${counts.ready} ${counts.ready === 1 ? 'recipe' : 'recipes'} right now. The rest follow by fewest missing items.`
-      : 'Nothing is complete yet. The recipes closest to ready come first.';
+  const goKitchen = () => {
+    lastTabRef.current = 'kitchen';
+    setMobileTab('kitchen');
+    window.scrollTo(0, 0);
+  };
 
-  const handleChatClose = () => {
+  const skipToRecipes = (event) => {
+    event.preventDefault();
+    lastTabRef.current = 'recipes';
+    setMobileTab('recipes');
     setChatOpen(false);
+    setChatSheet(null);
+    window.requestAnimationFrame(() => {
+      const node = document.getElementById('results');
+      if (!node) return;
+      node.scrollIntoView({ block: 'start' });
+      node.focus({ preventScroll: true });
+    });
+  };
+
+  const closeChat = () => {
+    setChatOpen(false);
+    setChatSheet(null);
     setMobileTab(lastTabRef.current);
   };
 
   const handleNav = (id) => {
     if (id === 'ask') {
       setChatOpen(true);
+      setChatSheet(null);
       return;
     }
     lastTabRef.current = id;
     setChatOpen(false);
+    setChatSheet(null);
     setMobileTab(id);
     window.scrollTo(0, 0);
   };
 
-  // Cloud backup: push unsynced messages, pull new ones, save kitchen state.
-  // Without Supabase env values this does nothing.
-
-
-  const updatePrefs = (next) => {
-    prefsRef.current = next;
-    setPrefs(next);
-    setSetting('prefs', next);
+  const openAsk = () => {
+    setChatOpen(true);
+    setChatSheet(null);
   };
 
   const finishAnswer = async (message) => {
-    setMessages((prev) =>
-      prev.map((item) =>
+    setMessages((previous) =>
+      previous.map((item) =>
         item.id === message.id ? { ...message, streaming: false } : item
       )
     );
     await saveMessage(forStorage(message));
   };
 
-  // Hybrid answer: Gemini when online (proxy), on-device model when turned on
-  // and offline, and the plain recipe answer as the default and fallback.
-  const ask = async (raw) => {
-    const text = (raw ?? input).trim();
+  const appendSystemNote = async (text) => {
+    const answer = {
+      id: newId(),
+      role: 'assistant',
+      threadId: 'main',
+      paragraphs: [text],
+      source: 'system',
+      notice: '',
+      generated: [],
+      createdAt: new Date().toISOString(),
+      synced: false,
+    };
+    setMessages((previous) => [...previous, answer]);
+    await saveMessage(forStorage(answer));
+  };
+
+  // Ask Nib chats directly with Tomo Cloud (Online mode) or the downloaded
+  // Tomo Model (Offline mode). The kitchen, country and recent chat give
+  // context. If the chosen mode cannot answer, Nib says so and how to fix it.
+  const ask = async (raw, options = {}) => {
+    const text = String(raw ?? input).trim().slice(0, 500);
     if (!text || busyRef.current) return;
     busyRef.current = true;
-    const haveNow = haveRef.current;
-    const activeThread = threadIdRef.current;
+
+    const haveNow = new Set(haveRef.current);
+    const customNow = customItemsRef.current;
+    const prefsNow = prefsRef.current;
+    const mode = prefsNow.chatEngine === 'offline' ? 'offline' : 'online';
+    const history = messagesRef.current;
+    const randomStyle = options.randomStyle || '';
     const now = new Date().toISOString();
     const userMessage = {
       id: newId(),
       role: 'user',
-      threadId: activeThread,
+      threadId: 'main',
       text,
       createdAt: now,
       synced: false,
     };
-    setMessages((prev) => [...prev, userMessage]);
+    setMessages((previous) => [...previous, userMessage]);
     saveMessage(userMessage);
     setInput('');
 
-    const rag = askNib(text, haveNow);
-    const plain = rag.paragraphs;
-    const suggestions = rag.suggestions;
-    const ingredientIds = findIngredients(text);
-    const generatedRecipes =
-      ingredientIds.length > 0 ? formulateRecipePool(ingredientIds, 3) : [];
+    let provider = null;
+    let model = null;
+    let blocked = '';
 
-    const parseGenerated = (raw) => {
-      if (!prefsRef.current.learnRecipes) return [];
-      return normalizeLearnedList(extractLearned(raw));
-    };
-
-    const prefsNow = prefsRef.current;
-    const providers = [];
-    if (prefsNow.aiEnabled) providers.push('local');
-
-    for (const provider of providers) {
-      let model = null;
-      if (provider === 'local') {
-        const support = await checkWebGpu();
-        if (!support.ok) continue;
-        model = pickModel(support);
-        if (!(await modelCached(model))) continue;
-      }
-      const id = newId();
-      const prompt = buildPrompt(
-        text,
-        haveNow,
-        rag,
-        authUser ? 'signed-in' : guestMode ? 'guest' : 'signed-out'
-      );
-      const placeholder = {
-        id,
-        role: 'assistant',
-        threadId: activeThread,
-        paragraphs: [],
-        plain,
-        suggestions,
-        source: provider,
-        createdAt: new Date().toISOString(),
-        synced: false,
-        streaming: true,
-      };
-      setMessages((prev) => [...prev, placeholder]);
-      setGenerating(id);
-      const controller = new AbortController();
-      abortRef.current = controller;
-      let rawText = '';
-      const onToken = (token) => {
-        rawText += token;
-        const parts = splitAnswer(rawText);
-        setMessages((prev) =>
-          prev.map((item) =>
-            item.id === id ? { ...item, paragraphs: parts } : item
-          )
-        );
-      };
-      try {
-        const options = {
-          system: SYSTEM_PROMPT,
-          user: prompt,
-          onToken,
-          signal: controller.signal,
-        };
-        await generateLocal({ ...options, model });
-        const parts = splitAnswer(rawText);
-        if (parts.length > 0) {
-          const modelGenerated = parseGenerated(rawText);
-          const allGenerated = [...generatedRecipes, ...modelGenerated];
-          await finishAnswer({
-            ...placeholder,
-            paragraphs: parts,
-            generated: allGenerated,
-          });
-          setGenerating(null);
-          abortRef.current = null;
-          busyRef.current = false;
-          return;
+    if (mode === 'online') {
+      if (online) provider = 'online';
+      else
+        blocked =
+          'You are offline. Nib needs the internet in Online mode. Switch to Offline mode in Chat settings, or connect and try again.';
+    } else {
+      const support = await checkWebGpu();
+      if (!support.ok) {
+        blocked =
+          'This browser cannot run the Tomo Model. Switch to Online mode in Chat settings.';
+      } else {
+        const candidate = pickModel(support, prefsNow.modelTier);
+        if (await modelCached(candidate)) {
+          provider = 'local';
+          model = candidate;
+        } else {
+          blocked =
+            'The Tomo Model is not downloaded yet. Download it in Menu or Chat settings, or switch to Online mode.';
         }
-        setMessages((prev) => prev.filter((item) => item.id !== id));
-      } catch {
-        const parts = splitAnswer(rawText);
-        if (controller.signal.aborted && parts.length > 0) {
-          const modelGenerated = parseGenerated(rawText);
-          const allGenerated = [...generatedRecipes, ...modelGenerated];
-          await finishAnswer({
-            ...placeholder,
-            paragraphs: parts,
-            generated: allGenerated,
-          });
-          setGenerating(null);
-          abortRef.current = null;
-          busyRef.current = false;
-          return;
-        }
-        setMessages((prev) => prev.filter((item) => item.id !== id));
-        if (controller.signal.aborted) {
-          setGenerating(null);
-          abortRef.current = null;
-          break;
-        }
-      } finally {
-        setGenerating(null);
-        abortRef.current = null;
       }
     }
 
-    // Plain recipe answer: default when offline with no model, and fallback
-    // after any model error. Always show something so the user is never left
-    // without a reply.
-    setThinking(true);
-    window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(async () => {
-      const fallbackParagraphs =
-        plain.length > 0
-          ? plain
-          : [
-              'I could not reach the model just now, but here are the best matches from your kitchen.',
-            ];
-      const answer = {
-        id: newId(),
-        role: 'assistant',
-        threadId: activeThread,
-        paragraphs: fallbackParagraphs,
-        plain: fallbackParagraphs,
-        suggestions,
-        generated: generatedRecipes,
-        source: 'rag',
-        createdAt: new Date().toISOString(),
-        synced: false,
-      };
-      setThinking(false);
-      if (threadIdRef.current === activeThread) {
-        setMessages((prev) => [...prev, answer]);
-      }
-      await saveMessage(answer);
+    if (!provider) {
+      await appendSystemNote(blocked);
       busyRef.current = false;
-    }, 300);
+      return;
+    }
+
+    const parseGenerated = (rawText) => {
+      if (!prefsNow.learnRecipes) return [];
+      return normalizeLearnedList(extractLearned(rawText)).slice(0, 2);
+    };
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const id = newId();
+    const prompt = buildPrompt({
+      text,
+      have: haveNow,
+      customItems: customNow,
+      history,
+      country: prefsNow.country,
+      randomStyle,
+      nameOf,
+    });
+    const placeholder = {
+      id,
+      role: 'assistant',
+      threadId: 'main',
+      paragraphs: [],
+      source: provider,
+      notice: '',
+      createdAt: new Date().toISOString(),
+      synced: false,
+      streaming: true,
+    };
+    setMessages((previous) => [...previous, placeholder]);
+    setGenerating(id);
+
+    let rawText = '';
+    const onToken = (token) => {
+      rawText += token;
+      const parts = splitAnswer(rawText);
+      setMessages((previous) =>
+        previous.map((item) => (item.id === id ? { ...item, paragraphs: parts } : item))
+      );
+    };
+
+    try {
+      const request = {
+        system: systemPrompt({ country: prefsNow.country }),
+        user: prompt,
+        onToken,
+        signal: controller.signal,
+      };
+      if (provider === 'online') await generateOnline(request);
+      else await generateLocal({ ...request, model });
+
+      const parts = splitAnswer(rawText);
+      if (parts.length > 0) {
+        await finishAnswer({
+          ...placeholder,
+          paragraphs: parts,
+          generated: parseGenerated(rawText),
+          streaming: false,
+        });
+        return;
+      }
+      setMessages((previous) => previous.filter((item) => item.id !== id));
+      if (controller.signal.aborted) return;
+      await appendSystemNote(
+        provider === 'online'
+          ? 'Tomo Cloud did not answer. Check your connection and try again.'
+          : 'The Tomo Model did not answer. Try again or switch to Online mode.'
+      );
+    } catch {
+      const parts = splitAnswer(rawText);
+      if (controller.signal.aborted && parts.length > 0) {
+        await finishAnswer({
+          ...placeholder,
+          paragraphs: parts,
+          generated: parseGenerated(rawText),
+          streaming: false,
+        });
+        return;
+      }
+      setMessages((previous) => previous.filter((item) => item.id !== id));
+      if (controller.signal.aborted) return;
+      await appendSystemNote(
+        provider === 'online'
+          ? 'Tomo Cloud could not answer just now. Check your connection and try again.'
+          : 'The Tomo Model could not answer. Try again or switch to Online mode.'
+      );
+    } finally {
+      setGenerating(null);
+      abortRef.current = null;
+      busyRef.current = false;
+    }
   };
 
   const stop = () => {
     abortRef.current?.abort();
   };
 
-  const resetBusy = () => {
-    window.clearTimeout(timerRef.current);
-    abortRef.current?.abort();
-    setThinking(false);
-    setGenerating(null);
-    busyRef.current = false;
+  const askWithKitchen = () => {
+    openAsk();
+    if (haveRef.current.size > 0) ask('What can I cook now?');
   };
 
-  const exportRecipeBook = async () => {
-    setExportingRecipes(true);
+  const randomizeMeal = (rawList) => {
+    const typed = String(rawList || '').trim().slice(0, 600);
+    const names = [...haveRef.current].map((id) => nameOf(id, customItemsRef.current));
+    const list = typed || names.join(', ');
+    if (!list) return;
+    const styles = RANDOM_STYLES;
+    const style = styles[Math.floor(Math.random() * styles.length)];
+    const prompt = `Randomizer: pick one meal and cooking style for these ingredients I have: ${list}. Surprise me.`;
+    setRandomizerOpen(false);
+    openAsk();
+    ask(prompt, { randomStyle: style });
+  };
+
+  const randomizeSaved = () => {
+    const pool = [...(learnedRef.current || [])].sort(() => Math.random() - 0.5);
+    if (pool.length === 0) return;
+    setRandomizerOpen(false);
+    setActiveId(pool[0].id);
+  };
+
+  // Today's ideas: five short meal suggestions from Nib, cached for the day.
+  const fetchIdeas = async () => {
+    if (ideasBusyRef.current) return;
+    ideasBusyRef.current = true;
+    setIdeasLoading(true);
+    setIdeasError('');
     try {
-      const blob = new Blob([JSON.stringify(learned, null, 2)], {
-        type: 'application/json',
+      const prefsNow = prefsRef.current;
+      const mode = prefsNow.chatEngine === 'offline' ? 'offline' : 'online';
+      let provider = null;
+      let model = null;
+      if (mode === 'online') {
+        if (online) provider = 'online';
+      } else {
+        const support = await checkWebGpu();
+        if (support.ok) {
+          const candidate = pickModel(support, prefsNow.modelTier);
+          if (await modelCached(candidate)) {
+            provider = 'local';
+            model = candidate;
+          }
+        }
+      }
+      if (!provider) {
+        setIdeasError(
+          mode === 'online'
+            ? 'Connect to the internet, then ask Nib for today\u2019s ideas.'
+            : 'The Tomo Model is not ready. Download it in Menu or switch to Online mode.'
+        );
+        return;
+      }
+      const user = buildIdeasPrompt({
+        have: new Set(haveRef.current),
+        customItems: customItemsRef.current,
+        country: prefsNow.country,
+        nameOf,
+        hour: new Date().getHours(),
       });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'tomo-recipe-book.json';
-      link.click();
-      URL.revokeObjectURL(url);
+      let raw = '';
+      const onToken = (token) => {
+        raw += token;
+      };
+      const request = {
+        system: IDEAS_SYSTEM,
+        user,
+        onToken,
+        signal: new AbortController().signal,
+      };
+      if (provider === 'online') await generateOnline(request);
+      else await generateLocal({ ...request, model });
+      let list = parseIdeas(raw);
+      if (list.length === 0) list = parseIdeas(raw.replace(/^[^{[]*/, ''));
+      if (list.length === 0) {
+        setIdeasError('Nib could not write ideas just now. Try again.');
+        return;
+      }
+      setIdeas(list);
+      try {
+        window.localStorage.setItem(
+          IDEAS_KEY,
+          JSON.stringify({ date: todayKey(), list })
+        );
+      } catch {
+        // Cache is optional.
+      }
+    } catch {
+      setIdeasError('Nib could not write ideas just now. Try again.');
     } finally {
-      setExportingRecipes(false);
+      ideasBusyRef.current = false;
+      setIdeasLoading(false);
     }
+  };
+
+  const useIdea = (idea) => {
+    if (!idea) return;
+    openAsk();
+    ask(
+      `Give me a full recipe for ${idea.title}.${idea.serves ? ` It serves ${idea.serves}.` : ''} Use what I have where possible. Include amounts, times and what to look out for.`
+    );
+  };
+
+  const clearChat = async () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    busyRef.current = false;
+    setGenerating(null);
+    await clearMessages();
+    setMessages([]);
   };
 
   const saveRecipeToBook = async (recipe) => {
-    if (!recipe) return;
-    const toSave = { ...recipe, learned: true, source: 'tomo', userId: authUser?.id || null, updatedAt: new Date().toISOString() };
-    try {
-      await saveLearnedRecipe(toSave);
-      setLearned((prev) => {
-        if (prev.some((item) => item.id === toSave.id)) return prev;
-        const next = [toSave, ...prev];
-        setLearnedRecipes(next);
-        return next;
+    if (!recipe || !recipe.id) return;
+    if (learnedRef.current.some((item) => item.id === recipe.id)) return;
+    const toSave = {
+      ...recipe,
+      learned: true,
+      source: 'tomo',
+      accent: recipe.accent || ACCENTS[0],
+      emoji: '',
+      createdAt: recipe.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    await saveLearnedRecipe(toSave);
+    commitLearned([toSave, ...learnedRef.current]);
+  };
+
+  const openRecipeEditor = (recipe = null) => {
+    if (recipe) {
+      setRecipeDraft({
+        id: recipe.id,
+        title: recipe.title,
+        description: recipe.description || '',
+        time: recipe.time,
+        serves: recipe.serves,
+        level: recipe.level,
+        category: recipe.category,
+        ingredients: recipe.ingredients,
+        ingredientsText: recipe.ingredients
+          .map((id) => nameOf(id, customItemsRef.current))
+          .join(', '),
+        stepsText: recipe.steps.join('\n'),
+        accent: recipe.accent || ACCENTS[0],
+        source: recipe.source === 'tomo' ? 'tomo' : 'own',
+        createdAt: recipe.createdAt,
       });
-    } catch (error) {
-      console.error('saveRecipeToBook failed:', error);
+    } else {
+      setRecipeDraft({
+        id: `user-${newId()}`,
+        title: '',
+        description: '',
+        time: 20,
+        serves: 2,
+        level: 'Easy',
+        category: 'Quick bite',
+        ingredients: [],
+        ingredientsText: '',
+        stepsText: '',
+        accent: ACCENTS[learnedRef.current.length % ACCENTS.length],
+        source: 'own',
+        createdAt: new Date().toISOString(),
+      });
     }
   };
 
-  const isRecipeOwner = (recipe) => {
-    if (!recipe) return false;
-    if (!recipe.userId) return true;
-    return recipe.userId === authUser?.id;
+  const saveRecipeFromEditor = async (recipe) => {
+    const exists = learnedRef.current.some((item) => item.id === recipe.id);
+    const toSave = {
+      ...recipe,
+      learned: true,
+      emoji: '',
+      accent: recipe.accent || ACCENTS[0],
+      updatedAt: new Date().toISOString(),
+    };
+    await saveLearnedRecipe(toSave);
+    const next = exists
+      ? learnedRef.current.map((item) => (item.id === toSave.id ? toSave : item))
+      : [toSave, ...learnedRef.current];
+    commitLearned(next);
+    setRecipeDraft(null);
   };
 
   const markRecipeCooked = (id) => {
     if (!id) return;
-    setCookedIds((prev) => {
-      if (prev.has(id)) return prev;
-      const next = new Set(prev);
-      next.add(id);
-      return next;
+    setCookedLog((previous) => {
+      if (previous[id]) return previous;
+      return { ...previous, [id]: new Date().toISOString() };
     });
-  };
-
-  const performDelete = async (id) => {
-    const recipe = learned.find((item) => item.id === id);
-    if (recipe && !isRecipeOwner(recipe)) return;
-
-    if (!id) return;
-    await deleteLearnedRecipe(id);
-    if (authUser?.id) await deleteRemoteRecipe(authUser.id, id);
-    setLearned((prev) => {
-      const next = prev.filter((item) => item.id !== id);
-      setLearnedRecipes(next);
-      return next;
-    });
-    if (activeId === id) setActiveId(null);
   };
 
   const confirmDelete = async () => {
     if (!pendingDeleteId || deletingRecipe) return;
     setDeletingRecipe(true);
-    try {
-      await performDelete(pendingDeleteId);
-      setPendingDeleteId(null);
-    } finally {
-      setDeletingRecipe(false);
+    const id = pendingDeleteId;
+    const recipe = learnedRef.current.find((item) => item.id === id);
+    if (recipe) {
+      await deleteLearnedRecipe(id);
+      commitLearned(learnedRef.current.filter((item) => item.id !== id));
+      setCookedLog((previous) => {
+        if (!previous[id]) return previous;
+        const next = { ...previous };
+        delete next[id];
+        return next;
+      });
+      if (activeId === id) setActiveId(null);
+    }
+    setPendingDeleteId(null);
+    setDeletingRecipe(false);
+  };
+
+  const finishOnboarding = ({
+    profileName,
+    country,
+    chatEngine,
+    kitchenStyle,
+    modelTier,
+    learnRecipes,
+    mealReminders,
+    downloadNow,
+    starterHave,
+  }) => {
+    updatePrefs({
+      profileName,
+      country,
+      chatEngine,
+      kitchenStyle: kitchenStyle === 'images' ? 'images' : 'accordion',
+      modelTier: modelTier === 'full' ? 'full' : 'lite',
+      learnRecipes: learnRecipes !== false,
+      mealReminders: Boolean(mealReminders),
+      onboarded: true,
+      onboardingVersion: ONBOARDING_VERSION,
+    });
+    if (Array.isArray(starterHave) && starterHave.length > 0) {
+      setHave((previous) => {
+        const next = new Set(previous);
+        starterHave.forEach((id) => next.add(id));
+        return next;
+      });
+    }
+    scheduleMealReminders(Boolean(mealReminders));
+    if (chatEngine === 'online') modelApi.release();
+    if (downloadNow) modelApi.download();
+  };
+
+  // Settings save only applies when the cook taps Save changes.
+  const handleSaveSettings = async (next) => {
+    const previous = prefsRef.current;
+    updatePrefs(next);
+    if (next.chatEngine === 'online') modelApi.release();
+    if (Boolean(next.mealReminders) !== Boolean(previous.mealReminders)) {
+      scheduleMealReminders(Boolean(next.mealReminders));
     }
   };
 
-  const openRecipeEditor = (recipe = null) => {
-    // Guests can also create recipes; everything is saved on this device.
-    setRecipeFormError('');
-    setRecipeDraft(
-      recipe
-        ? {
-            ...recipe,
-            ingredientsText: (recipe.ingredients || [])
-              .map((id) => ingredientName(id, customItems))
-              .join(', '),
-            stepsText: (recipe.steps || []).join('\n'),
-          }
-        : {
-            id: `user-${newId()}`,
-            title: '',
-            time: 20,
-            serves: 2,
-            level: 'Easy',
-            category: 'Quick bite',
-            ingredientsText: '',
-            stepsText: '',
-            description: '',
-            learned: true,
-            createdAt: new Date().toISOString(),
-          }
-    );
-    setRecipeEditorOpen(true);
+  const skipOnboarding = () => {
+    updatePrefs({ onboarded: true, onboardingVersion: ONBOARDING_VERSION });
   };
 
-  const saveRecipeDraft = async () => {
-    if (!recipeDraft || savingRecipe) return;
-    setSavingRecipe(true);
-    try {
-    const nameToId = new Map();
-    for (const [id, item] of Object.entries(INGREDIENT_MAP || {})) {
-      nameToId.set(id.toLowerCase(), id);
-      if (item?.name) nameToId.set(String(item.name).toLowerCase(), id);
-    }
-    for (const item of customItems || []) {
-      nameToId.set(item.id.toLowerCase(), item.id);
-      nameToId.set(String(item.name || '').toLowerCase(), item.id);
-    }
-    const ingredientNames = recipeDraft.ingredientsText
-      .split(',')
-      .map((part) => part.trim().toLowerCase())
-      .filter(Boolean);
-    const unknownIngredients = ingredientNames.filter((name) => !nameToId.has(name));
-    const ingredientIds = ingredientNames.map((name) => nameToId.get(name) || name);
-    const steps = recipeDraft.stepsText
-      .split('\n')
-      .map((step) => step.trim())
-      .filter(Boolean);
-    const errors = [];
-    if (!recipeDraft.title.trim()) errors.push('Title is required.');
-    if (!Number.isFinite(Number(recipeDraft.time)) || Number(recipeDraft.time) <= 0)
-      errors.push('Time must be a positive number.');
-    if (!Number.isFinite(Number(recipeDraft.serves)) || Number(recipeDraft.serves) <= 0)
-      errors.push('Serves must be a positive number.');
-    if (!recipeDraft.category.trim()) errors.push('Category is required.');
-    if (ingredientIds.length === 0) errors.push('Add at least one ingredient.');
-    if (unknownIngredients.length > 0)
-      errors.push(`Unknown ingredients: ${unknownIngredients.join(', ')}. Use pantry item names.`);
-    if (steps.length === 0) errors.push('Add at least one step.');
-    if (errors.length > 0) {
-      setRecipeFormError(errors.join(' '));
+  const replayOnboarding = () => {
+    setSystemOpen(false);
+    setChatOpen(false);
+    updatePrefs({ onboardingVersion: 0 });
+  };
+
+  const handleApplyUpdate = async () => {
+    const result = await applyAppUpdate(() => {});
+    if (!result?.ok) setUpdateInfo((previous) => previous);
+  };
+
+  // Close the top-most layer for Escape and the Android system Back button.
+  const closeTopLayer = () => {
+    if (pendingDeleteId) {
+      if (!deletingRecipe) setPendingDeleteId(null);
       return;
     }
-    setRecipeFormError('');
-    const toSave = {
-      id: recipeDraft.id,
-      title: recipeDraft.title.trim(),
-      time: Number(recipeDraft.time) || 15,
-      serves: Number(recipeDraft.serves) || 2,
-      level: recipeDraft.level,
-      category: recipeDraft.category,
-      ingredients: ingredientIds,
-      steps,
-      description: recipeDraft.description.trim(),
-      learned: true,
-      source: 'own',
-      userId: authUser?.id || null,
-      createdAt: recipeDraft.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    await saveLearnedRecipe(toSave);
-    setLearned((prev) => {
-      const exists = prev.some((item) => item.id === toSave.id);
-      const next = exists
-        ? prev.map((item) => (item.id === toSave.id ? toSave : item))
-        : [toSave, ...prev];
-      setLearnedRecipes(next);
-      return next;
-    });
-    setRecipeEditorOpen(false);
-    setRecipeDraft(null);
-    } catch (error) {
-      setRecipeFormError(
-        error?.message || 'Could not save this recipe. Try again.'
-      );
-      console.error('saveRecipeDraft failed:', error);
-    } finally {
-      setSavingRecipe(false);
+    if (recipeDraft) {
+      setRecipeDraft(null);
+      return;
     }
+    if (quickRecipeId) {
+      setQuickRecipeId(null);
+      return;
+    }
+    if (activeId) {
+      setActiveId(null);
+      return;
+    }
+    if (randomizerOpen) {
+      setRandomizerOpen(false);
+      return;
+    }
+    if (chatOpen && chatSheet) {
+      setChatSheet(null);
+      return;
+    }
+    if (chatOpen) {
+      closeChat();
+      return;
+    }
+    if (systemOpen) setSystemOpen(false);
+    else if (offlineOpen) setOfflineOpen(false);
+  };
+  closeTopLayerRef.current = closeTopLayer;
+  overlayRef.current = {
+    pendingDeleteId,
+    recipeDraft,
+    quickRecipeId,
+    activeId,
+    chatOpen,
+    chatSheet,
+    systemOpen,
+    offlineOpen,
+    randomizerOpen,
   };
 
-  const clearChat = async () => {
-    resetBusy();
-    await clearMessages();
-    await setSetting('clearedAt', new Date().toISOString());
-    threadIdRef.current = 'main';
-    setMessages([]);
-  };
+  // Escape closes the top layer.
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return;
+      const current = overlayRef.current;
+      const hasLayer = Boolean(
+        current.pendingDeleteId ||
+          current.recipeDraft ||
+          current.quickRecipeId ||
+          current.activeId ||
+          current.chatOpen ||
+          current.systemOpen ||
+          current.offlineOpen ||
+          current.randomizerOpen
+      );
+      if (!hasLayer) return;
+      event.preventDefault();
+      closeTopLayerRef.current?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
-  if (booting) return <Splash />;
+  // One history entry while any dismissible layer is open, so Android Back
+  // closes the top layer instead of leaving the app.
+  useEffect(() => {
+    if (anyDismissible && !historyPushedRef.current) {
+      historyPushedRef.current = true;
+      try {
+        window.history.pushState(
+          { ...(window.history.state || {}), tomoOverlay: true },
+          ''
+        );
+      } catch {
+        historyPushedRef.current = false;
+      }
+    } else if (!anyDismissible && historyPushedRef.current) {
+      historyPushedRef.current = false;
+      if (window.history.state && window.history.state.tomoOverlay) {
+        try {
+          window.history.back();
+        } catch {
+          // History unavailable.
+        }
+      }
+    }
+  }, [anyDismissible]);
+
+  useEffect(() => {
+    const hasOpenLayer = () => {
+      const current = overlayRef.current;
+      return Boolean(
+        current.pendingDeleteId ||
+          current.recipeDraft ||
+          current.quickRecipeId ||
+          current.activeId ||
+          current.chatOpen ||
+          current.systemOpen ||
+          current.offlineOpen ||
+          current.randomizerOpen
+      );
+    };
+    const onPop = (event) => {
+      if (!hasOpenLayer()) return;
+      if (event.state && event.state.tomoOverlay) return;
+      closeTopLayerRef.current?.();
+      window.setTimeout(() => {
+        if (hasOpenLayer() && !(window.history.state && window.history.state.tomoOverlay)) {
+          try {
+            window.history.pushState(
+              { ...(window.history.state || {}), tomoOverlay: true },
+              ''
+            );
+            historyPushedRef.current = true;
+          } catch {
+            // History unavailable.
+          }
+        }
+      }, 0);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Lock page scroll while any layer is open.
+  useEffect(() => {
+    if (!anyOverlay) return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [anyOverlay]);
+
+  // Focus the chat input on desktop and the close button on phones.
+  useEffect(() => {
+    if (!chatOpen) return undefined;
+    const timer = window.setTimeout(() => {
+      if (window.matchMedia('(min-width: 1024px)').matches) {
+        chatInputRef.current?.focus();
+      } else {
+        chatCloseRef.current?.focus();
+      }
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [chatOpen]);
+
+  // Hide the header while scrolling down, bring it back on the way up.
+  useEffect(() => {
+    if (anyOverlay) {
+      setHeaderHidden(false);
+      return undefined;
+    }
+    let last = window.scrollY || 0;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        ticking = false;
+        const y = window.scrollY || 0;
+        const delta = y - last;
+        if (y <= 24) setHeaderHidden(false);
+        else if (delta > 8 && y > 72) setHeaderHidden(true);
+        else if (delta < -8) setHeaderHidden(false);
+        last = y;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [anyOverlay]);
+
+  // Fetch today's ideas once after load when the cache is empty.
+  useEffect(() => {
+    if (!hydrated || ideasTriedRef.current || ideas.length > 0) return undefined;
+    const timer = window.setTimeout(() => {
+      ideasTriedRef.current = true;
+      fetchIdeas();
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [hydrated, ideas.length]);
+
+  if (booting || !hydrated) return <Splash />;
+
+  const editingExisting = Boolean(
+    recipeDraft && learned.some((recipe) => recipe.id === recipeDraft.id)
+  );
 
   return (
-    <MotionConfig reducedMotion="user">
     <div className="min-h-dvh bg-paper text-ink">
-      <AnimatePresence>
+      <div inert={anyOverlay ? true : undefined}>
+        <a
+          href="#results"
+          onClick={skipToRecipes}
+          className="fixed left-3 top-3 z-[45] -translate-y-24 rounded-lg bg-ink px-3 py-2 text-sm font-semibold text-cream transition-transform focus:translate-y-0"
+        >
+          Skip to recipes
+        </a>
+
         {updateInfo?.available && (
-          <motion.div
-            initial={{ y: 24, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 24, opacity: 0 }}
-            className="fixed inset-x-0 bottom-0 z-[95] mb-16 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 lg:mb-0"
+          <div
+            className="fixed inset-x-0 bottom-0 z-40 mb-16 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 lg:mb-0 lg:pb-4"
             role="status"
           >
-            <div className="mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-ink px-4 py-3 text-cream shadow-drawer">
-              <span className="text-sm font-semibold">
-                A new version of Tomo is ready.
-              </span>
-              <div className="flex items-center gap-2">
+            <div className="mx-auto flex max-w-md flex-col gap-2 rounded-xl bg-ink px-4 py-3 text-cream shadow-drawer sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <p className="text-sm font-semibold">A new version of Tomo is ready.</p>
+              <div className="flex flex-none items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => applyAppUpdate(updateInfo.apkUrl)}
-                  className="rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition active:scale-95"
+                  onClick={handleApplyUpdate}
+                  className="min-h-11 rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
                 >
                   Update now
                 </button>
@@ -967,929 +1270,337 @@ export default function App() {
                   type="button"
                   onClick={() => setUpdateInfo(null)}
                   aria-label="Dismiss update notice"
-                  className="text-xs font-semibold text-cream-soft hover:text-cream"
+                  className="min-h-11 px-2 text-xs font-semibold text-cream-soft hover:text-cream"
                 >
                   Later
                 </button>
               </div>
             </div>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
-      <a
-        href="#results"
-        className="fixed left-3 top-3 z-[90] -translate-y-24 rounded-lg bg-ink px-3 py-2 text-sm font-semibold text-cream transition-transform focus:translate-y-0"
-      >
-        Skip to recipes
-      </a>
 
-      <header className="sticky top-0 z-20 bg-tomato text-cream pt-safe">
-        <div className="ui-page flex items-center justify-between gap-3 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="grid size-9 flex-none place-items-center rounded-lg bg-cream">
-              <Nib size={30} title="Nib, the Tomo kitchen sprite" />
-            </span>
-            <div className="min-w-0">
-              <h1 className="font-display text-title font-extrabold uppercase leading-none tracking-[0.02em] text-cream">
-                Tomo
-              </h1>
-              <p className="mt-0.5 truncate text-label font-semibold text-cream-soft">
-                Cook from what you have
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-none items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSystemOpen(true)}
-              aria-label="System settings"
-              className="ui-icon-btn border-cream/60 bg-transparent text-cream hover:border-cream hover:text-cream/80"
-            >
-              <IconMenu width={18} height={18} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setChatOpen(true)}
-              className="ui-btn-cream hidden lg:inline-flex"
-            >
-              <IconChat width={16} height={16} />
-              Ask Nib
-            </button>
-          </div>
-        </div>
-
-        <div className="border-t border-cream/20">
-          <div
-            className="ui-page grid grid-cols-3 divide-x divide-cream/20 py-2 text-center"
-            aria-live="polite"
-          >
-            <div className="flex flex-col gap-0.5 px-2">
-              <span className="font-display text-status font-extrabold tabular leading-none">
-                {have.size}
-              </span>
-              <span className="text-label font-bold uppercase tracking-[0.08em] text-cream-soft">
-                In kitchen
-              </span>
-            </div>
-            <div className="flex flex-col gap-0.5 px-2">
-              <span className="font-display text-status font-extrabold tabular leading-none">
-                {counts.ready}
-              </span>
-              <span className="text-label font-bold uppercase tracking-[0.08em] text-cream-soft">
-                Ready now
-              </span>
-            </div>
-            <div className="flex flex-col gap-0.5 px-2">
-              <span className="font-display text-status font-extrabold tabular leading-none">
-                {cookedCount}
-              </span>
-              <span className="text-label font-bold uppercase tracking-[0.08em] text-cream-soft">
-                Meals cooked
-              </span>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="ui-page grid gap-6 pb-28 pt-5 sm:pt-6 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pb-16 lg:pt-7">
-        {/* ---------------- Kitchen checklist ---------------- */}
-        <aside
-          className={`ui-panel flex-col lg:flex ${
-            mobileTab === 'kitchen' ? 'flex' : 'hidden'
+        <header
+          ref={headerRef}
+          className={`on-tomato sticky top-0 z-30 bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] will-change-transform ${
+            headerHidden ? '-translate-y-full' : 'translate-y-0'
           }`}
-          aria-label="Your kitchen"
         >
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="ui-heading">Your kitchen</h2>
-            {hasAnything && (
-              <button
-                type="button"
-                onClick={clearAll}
-                className="ui-link whitespace-nowrap"
-              >
-                Clear all
-              </button>
-            )}
-          </div>
-          <p className="mt-1.5 text-sm text-ink-mute text-pretty sm:text-meta">
-            {hasAnything
-              ? `${have.size} picked. Tap sprites to add or remove.`
-              : 'Tap the ingredients you have at home.'}
-          </p>
-
-          <label className="mt-4 flex h-11 items-center gap-2 rounded-lg border border-line-strong bg-paper px-3 text-ink-mute focus-within:border-ink focus-within:ring-1 focus-within:ring-ink">
-            <IconSearch className="flex-none" />
-            <span className="sr-only">Find an ingredient</span>
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Find an ingredient"
-              className="min-w-0 flex-1 bg-transparent p-0 text-body text-ink outline-none placeholder:text-ink-place"
-            />
-          </label>
-
-          {trimmedQuery && !queryAlreadyExists && (
-            <button
-              type="button"
-              onClick={() => addCustomItem(trimmedQuery)}
-              className="mt-2.5 flex w-full items-center justify-between gap-2 rounded-lg border border-dashed border-ink bg-panel px-3 py-2 text-left text-sm font-semibold text-ink transition-colors hover:bg-paper"
-            >
-              <span>+ Add “{trimmedQuery}” to my kitchen</span>
-              <span className="text-label uppercase tracking-[0.06em] text-ink-mute">
-                Custom
+          <div className="ui-page flex items-center justify-between gap-3 py-2.5 sm:py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-9">
+                <Nib size={32} title="Nib, the Tomo kitchen sprite" />
               </span>
-            </button>
-          )}
-
-          {/* Category filter dropdown */}
-          <div className="relative mt-3">
-            <button
-              type="button"
-              onClick={() => setCategoryMenuOpen((value) => !value)}
-              aria-expanded={categoryMenuOpen}
-              className="ui-btn-secondary flex w-full items-center justify-between gap-2"
-            >
-              <span className="truncate">
-                {categoryFilter === 'all'
-                  ? 'All ingredients'
-                  : categoryFilter === 'custom'
-                    ? 'My items'
-                    : GROUPS.find((group) => group.id === categoryFilter)?.label ||
-                      'Ingredients'}
-              </span>
-              <IconChevron
-                width={16}
-                height={16}
-                className={`transition-transform ${categoryMenuOpen ? 'rotate-180' : ''}`}
-              />
-            </button>
-            <AnimatePresence>
-              {categoryMenuOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: -6, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                  className="absolute z-30 mt-1 w-full overflow-hidden rounded-lg border border-line-strong bg-paper shadow-drawer"
-                >
-                  <div className="max-h-64 overflow-y-auto p-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCategoryFilter('all');
-                        setCategoryMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors ${
-                        categoryFilter === 'all'
-                          ? 'bg-ink text-cream'
-                          : 'text-ink hover:bg-panel'
-                      }`}
-                    >
-                      All ingredients
-                    </button>
-                    {GROUPS.map((group) => (
-                      <button
-                        key={group.id}
-                        type="button"
-                        onClick={() => {
-                          setCategoryFilter(group.id);
-                          setCategoryMenuOpen(false);
-                        }}
-                        className={`flex w-full items-center rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors ${
-                          categoryFilter === group.id
-                            ? 'bg-ink text-cream'
-                            : 'text-ink hover:bg-panel'
-                        }`}
-                      >
-                        {group.label}
-                      </button>
-                    ))}
-                    {customItems.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCategoryFilter('custom');
-                          setCategoryMenuOpen(false);
-                        }}
-                        className={`flex w-full items-center rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors ${
-                          categoryFilter === 'custom'
-                            ? 'bg-ink text-cream'
-                            : 'text-ink hover:bg-panel'
-                        }`}
-                      >
-                        My items
-                      </button>
-                    )}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Visual sprite grid */}
-          <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {(categoryFilter === 'all'
-              ? [...INGREDIENTS, ...customItems.map((c) => ({ ...c, emoji: '🧺' }))]
-              : categoryFilter === 'custom'
-                ? customItems.map((c) => ({ ...c, emoji: '🧺' }))
-                : INGREDIENTS.filter(
-                    (item) =>
-                      GROUPS.find((g) => g.id === categoryFilter)?.items.some(
-                        (i) => i.id === item.id
-                      )
-                  )
-            )
-              .filter(
-                (item) =>
-                  !query.trim() ||
-                  item.name.toLowerCase().includes(query.trim().toLowerCase()) ||
-                  item.id.includes(query.trim().toLowerCase())
-              )
-              .map((item) => {
-                const picked = have.has(item.id);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={picked}
-                    onClick={() => toggle(item.id)}
-                    className={`flex flex-col items-center gap-1 rounded-xl border-2 p-2 text-center transition-all ${
-                      picked
-                        ? 'border-basil bg-basil-tint scale-[1.02]'
-                        : 'border-line bg-paper hover:border-ink hover:bg-panel'
-                    }`}
-                  >
-                    <span className="text-2xl leading-none" aria-hidden="true">
-                      {item.emoji || '🍽️'}
-                    </span>
-                    <span className="text-[11px] font-semibold leading-tight text-ink">
-                      {item.name}
-                    </span>
-                  </button>
-                );
-              })}
-          </div>
-
-          {/* Cook button */}
-          <div className="mt-4 border-t border-line pt-3">
-            <button
-              type="button"
-              onClick={() => {
-                setCookingOpen(true);
-              }}
-              className="ui-btn-primary w-full disabled:opacity-40"
-            >
-              Cook with {have.size} {have.size === 1 ? 'item' : 'items'}
-            </button>
-          </div>
-        </aside>
-
-        {/* ---------------- Recipe index ---------------- */}
-        <section id="results" aria-label="Recipes">
-          <div className={mobileTab === 'recipes' ? 'block' : 'hidden lg:block'}>
-            <motion.div
-              layout
-              className="mb-5 rounded-xl border border-line-strong bg-panel p-4"
-            >
-              <p className="text-label font-bold uppercase tracking-[0.08em] text-tomato-deep">
-                Today&apos;s meal goal
-              </p>
-              {!hasAnything ? (
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
-                  <p className="max-w-[46ch] text-sm text-ink-soft text-pretty">
-                    1. Pick what&apos;s in your kitchen (or add your own items). 2. Cook what&apos;s ready or ask Nib. 3. Tap &ldquo;I cooked this!&rdquo; to track meals.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={pickStarterStaples}
-                    className="ui-btn-primary"
-                  >
-                    Try starter staples
-                  </button>
-                </div>
-              ) : topReady ? (
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-body font-bold text-ink">
-                      Ready to cook: {topReady.title}
-                    </p>
-                    <p className="text-sm text-ink-mute">
-                      {counts.ready} {counts.ready === 1 ? 'meal' : 'meals'} ready now from your {have.size} items.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setActiveId(topReady.id)}
-                      className="ui-btn-primary"
-                    >
-                      Cook this now
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setChatOpen(true)}
-                      className="ui-btn-secondary"
-                    >
-                      Ask Nib
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-body font-bold text-ink">
-                      You have {have.size} {have.size === 1 ? 'item' : 'items'} — let Nib invent a meal
-                    </p>
-                    <p className="text-sm text-ink-mute">
-                      No built-in recipe matches all items yet, or add 1–2 more staples.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setChatOpen(true);
-                      ask(`What can I cook using only ${[...have].map(ingredientName).join(', ')}?`);
-                    }}
-                    className="ui-btn-primary"
-                  >
-                    Invent a meal with Nib
-                  </button>
-                </div>
-              )}
-            </motion.div>
-
-            <div className="flex flex-col gap-4 pb-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-5">
               <div className="min-w-0">
-                <h2 className="ui-heading">
-                  {hasAnything ? 'Best matches' : 'All recipes'}
-                </h2>
-                <p className="mt-1.5 max-w-[50ch] text-sm text-ink-mute text-pretty">
-                  {resultsSummary}
+                <h1 className="font-display text-title font-extrabold uppercase leading-none tracking-[0.02em] text-cream">
+                  Tomo
+                </h1>
+                <p className="mt-0.5 truncate text-label font-semibold text-cream-soft">
+                  Cook from what you have
                 </p>
               </div>
+            </div>
+
+            <div className="flex flex-none items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => {
-                  openRecipeEditor();
+                  setHeaderHidden(false);
+                  setSystemOpen(true);
                 }}
-                className="ui-btn-primary"
+                aria-label="Open menu"
+                aria-haspopup="dialog"
+                aria-expanded={systemOpen}
+                className="ui-icon-btn text-cream hover:bg-cream hover:text-tomato-deep"
               >
-                {authUser ? 'New recipe' : '+ Add recipe'}
+                <IconMenu width={24} height={24} />
               </button>
-              <div
-                className="inline-flex w-full flex-wrap gap-0.5 rounded-lg border border-line-strong bg-panel p-[3px] sm:w-auto"
-                role="tablist"
-                aria-label="Filter recipes"
+              <button
+                type="button"
+                onClick={openAsk}
+                className="ui-btn-cream hidden lg:inline-flex"
               >
-                {TABS.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === t.id}
-                    aria-controls="recipe-results"
-                    onClick={() => setTab(t.id)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-2 text-sm font-semibold transition-colors sm:flex-none sm:px-3 aria-selected:bg-ink aria-selected:text-cream text-ink-soft hover:bg-ink/5 hover:text-tomato-deep"
-                  >
-                    {t.label}
-                    <span
-                      className={`rounded-sm px-1.5 py-px text-label font-bold tabular ${
-                        tab === t.id ? 'bg-cream/20' : 'bg-ink/10'
-                      }`}
-                    >
-                      {counts[t.id]}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div id="recipe-results" role="tabpanel">
-              {visible.length === 0 ? (
-                <div className="border-t-2 border-ink px-2.5 pb-9 pt-8">
-                  <h3 className="font-display text-lg font-bold uppercase tracking-[0.015em] text-ink">
-                    {tab === 'ready'
-                      ? 'No complete recipe yet'
-                      : 'Nothing in this group yet'}
-                  </h3>
-                  <p className="mt-2 max-w-[46ch] text-sm text-ink-mute text-pretty">
-                    {tab === 'tomo'
-                      ? 'No TOMO recipes yet. Ask Nib a question and it will learn new recipes for you.'
-                      : tab === 'ready'
-                        ? 'Add one or two ingredients in your kitchen, or open “1–2 missing” for close matches.'
-                        : 'Add a few more ingredients in your kitchen to see recipes here.'}
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <ol className="list-none border-t-2 border-ink p-0">
-                    {pagedVisible.map((recipe) => (
-                      <RecipeRow
-                        key={recipe.id}
-                        recipe={recipe}
-                        have={have}
-                        showMatch={hasAnything}
-                        tab={tab}
-                        cooked={cookedIds.has(recipe.id)}
-                        canEdit={isRecipeOwner(recipe)}
-                        onOpen={() => setActiveId(recipe.id)}
-                        onEdit={() => openRecipeEditor(recipe)}
-                        onDelete={() => setPendingDeleteId(recipe.id)}
-                      />
-                    ))}
-                  </ol>
-                  {totalPages > 1 && (
-                    <nav
-                      aria-label="Recipe pages"
-                      className="mt-5 flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <button
-                        type="button"
-                        disabled={safePage <= 1}
-                        onClick={() => {
-                          setPage((p) => Math.max(1, p - 1));
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="ui-btn-secondary disabled:opacity-40"
-                      >
-                        Previous
-                      </button>
-                      <span className="text-sm font-semibold tabular text-ink-soft">
-                        Page {safePage} of {totalPages} ({visible.length} recipes)
-                      </span>
-                      <button
-                        type="button"
-                        disabled={safePage >= totalPages}
-                        onClick={() => {
-                          setPage((p) => Math.min(totalPages, p + 1));
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="ui-btn-secondary disabled:opacity-40"
-                      >
-                        Next
-                      </button>
-                    </nav>
-                  )}
-                </>
-              )}
+                <IconChat width={16} height={16} />
+                Ask Nib
+              </button>
             </div>
           </div>
-        </section>
-      </main>
 
-      {/* ---------------- Mobile bottom navigation ---------------- */}
-      <nav
-        aria-label="Sections"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-line bg-paper pb-safe px-safe lg:hidden"
-      >
-        {NAV.map((item) => {
-          const activeTab =
-            item.id === 'ask' ? chatOpen : !chatOpen && mobileTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={activeTab ? 'page' : undefined}
-              onClick={() => handleNav(item.id)}
-              className={`flex min-h-14 flex-col items-center justify-center gap-1 px-2 py-1.5 text-label font-bold uppercase tracking-[0.08em] transition-colors ${
-                activeTab ? 'text-tomato' : 'text-ink-mute hover:text-ink'
-              }`}
-            >
-              <item.Icon width={20} height={20} />
-              {item.label}
-            </button>
-          );
-        })}
-      </nav>
+          <div className="border-t border-cream/20">
+            <div className="ui-page grid grid-cols-3 divide-x divide-cream/20 py-2 text-center">
+              <div className="flex flex-col gap-0.5 px-2">
+                <span className="font-display text-status font-extrabold tabular leading-none">
+                  {have.size}
+                </span>
+                <span className="text-label font-bold uppercase tracking-[0.08em] text-cream-soft">
+                  In kitchen
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5 px-2">
+                <span className="font-display text-status font-extrabold tabular leading-none">
+                  {allRecipes.length}
+                </span>
+                <span className="text-label font-bold uppercase tracking-[0.08em] text-cream-soft">
+                  Saved meals
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5 px-2">
+                <span className="font-display text-status font-extrabold tabular leading-none">
+                  {cookedCount}
+                </span>
+                <span className="text-label font-bold uppercase tracking-[0.08em] text-cream-soft">
+                  Meals cooked
+                </span>
+              </div>
+            </div>
+          </div>
+          <p className="sr-only" aria-live="polite">
+            {hasAnything
+              ? `${readyCount} ${readyCount === 1 ? 'meal is' : 'meals are'} ready now from ${have.size} kitchen ${have.size === 1 ? 'item' : 'items'}.`
+              : 'Your kitchen is empty.'}
+          </p>
+        </header>
 
-      {/* ---------------- Cooking animation ---------------- */}
-      <AnimatePresence>
-        {cooking && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] grid place-items-center bg-scrim"
-            role="status"
-            aria-live="polite"
+        <main className="ui-page grid grid-cols-1 gap-6 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-5 sm:pt-6 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pb-16 lg:pt-7">
+          <aside
+            className={`ui-panel min-w-0 flex-col lg:sticky lg:top-32 lg:flex lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto ${
+              mobileTab === 'kitchen' ? 'flex' : 'hidden'
+            }`}
+            aria-label="Your kitchen"
           >
-            <motion.div
-              initial={{ scale: 0.9, y: 12 }}
-              animate={{ scale: 1, y: 0 }}
-              className="flex flex-col items-center gap-4 rounded-2xl bg-paper px-8 py-7 shadow-drawer"
-            >
-              <motion.div
-                animate={{ rotate: [0, -12, 12, -12, 0], y: [0, -8, 0] }}
-                transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
-                className="grid place-items-center"
-              >
-                <Nib size={72} mood="think" />
-              </motion.div>
-              <p className="font-display text-lg font-bold uppercase tracking-[0.02em] text-ink">
-                Nib is cooking…
+            <KitchenPanel
+              have={have}
+              customItems={customItems}
+              kitchenStyle={prefs.kitchenStyle}
+              onToggle={toggle}
+              onAddCustom={addCustomItem}
+              onRemoveCustom={removeCustomItem}
+              onClearAll={clearAll}
+              onPickStaples={pickStarterStaples}
+              onAsk={askWithKitchen}
+              onRandomize={() => setRandomizerOpen(true)}
+            />
+          </aside>
+
+          <section
+            id="results"
+            tabIndex={-1}
+            aria-label="Recipes"
+            className={`min-w-0 scroll-mt-32 ${mobileTab === 'recipes' ? 'block' : 'hidden lg:block'}`}
+          >
+            <RecipeList
+              ranked={ranked}
+              have={have}
+              hasAnything={hasAnything}
+              topReady={topReady}
+              closest={closest}
+              cookedLog={cookedLog}
+              onOpen={setActiveId}
+              onCreate={() => openRecipeEditor()}
+              onAsk={openAsk}
+              onRandomize={() => setRandomizerOpen(true)}
+              onGoKitchen={goKitchen}
+              onLongPress={(recipe) => setQuickRecipeId(recipe.id)}
+              ideas={ideas}
+              ideasLoading={ideasLoading}
+              ideasError={ideasError}
+              onGetIdeas={fetchIdeas}
+              onUseIdea={useIdea}
+              nameOf={(id) => nameOf(id)}
+            />
+          </section>
+        </main>
+
+        {mobileTab === 'kitchen' && hasAnything && (
+          <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-line-strong bg-paper px-4 py-2.5 lg:hidden">
+            <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-3">
+              <p className="min-w-0 truncate text-sm font-semibold text-ink">
+                {have.size} {have.size === 1 ? 'item' : 'items'} ready for Nib
               </p>
-              <div className="flex gap-1.5" aria-hidden="true">
-                {[0, 1, 2].map((i) => (
-                  <motion.span
-                    key={i}
-                    className="size-2 rounded-full bg-tomato"
-                    animate={{ y: [0, -8, 0] }}
-                    transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.15 }}
-                  />
-                ))}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ---------------- Cooking view ---------------- */}
-      <AnimatePresence>
-        {cookingOpen && (
-          <CookingView
-            have={have}
-            onClose={() => setCookingOpen(false)}
-            onSaveRecipe={saveRecipeToBook}
-            onPickStaples={pickStarterStaples}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* ---------------- Recipe drawer ---------------- */}
-      {active && (
-        <RecipeDrawer
-          recipe={active}
-          have={have}
-          closeRef={closeRef}
-          onClose={() => setActiveId(null)}
-          onCooked={() => markRecipeCooked(active.id)}
-          onToggleIngredient={toggle}
-          onEdit={openRecipeEditor}
-                     onDelete={(id) => setPendingDeleteId(id)}
-          canEdit={isRecipeOwner(active)}
-          customItems={customItems}
-          ingredientName={(id) => ingredientName(id, customItems)}
-        />
-      )}
-
-      {pendingDeleteId && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-scrim p-4">
-          <div className="w-full max-w-[420px] rounded-2xl bg-paper p-5 shadow-drawer">
-            <h2 className="ui-title-lg">Delete recipe?</h2>
-            <p className="mt-2 text-sm text-ink-soft text-pretty">
-                              'This recipe will be removed from this device.'
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setPendingDeleteId(null)}
-                className="ui-btn-secondary"
+                onClick={goRecipes}
+                className="ui-btn-primary flex-none px-3 text-sm"
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmDelete}
-                disabled={deletingRecipe}
-                className="ui-btn-primary bg-tomato-deep"
-              >
-                {deletingRecipe && <span className="ui-spinner" aria-hidden="true" />}
-                Delete
+                Saved meals
+                <IconArrow width={16} height={16} />
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {recipeEditorOpen && recipeDraft && (
-        <div className="fixed inset-0 z-[70] overflow-y-auto bg-scrim p-4">
-          <div className="mx-auto w-full max-w-2xl rounded-2xl bg-paper p-6 shadow-drawer">
-            <h2 className="ui-title-lg">
-              {recipeDraft.createdAt && learned.some((r) => r.id === recipeDraft.id)
-                ? 'Edit recipe'
-                : 'New recipe'}
-            </h2>
-            <div className="mt-4 grid gap-3">
-              <label className="grid gap-1 text-sm font-semibold text-ink">
-                Title
-                <input
-                  value={recipeDraft.title}
-                  onChange={(event) =>
-                    setRecipeDraft((draft) => ({
-                      ...draft,
-                      title: event.target.value,
-                    }))
-                  }
-                  className="ui-input"
-                />
-              </label>
-              <label className="grid gap-1 text-sm font-semibold text-ink">
-                Description
-                <input
-                  value={recipeDraft.description}
-                  onChange={(event) =>
-                    setRecipeDraft((draft) => ({
-                      ...draft,
-                      description: event.target.value,
-                    }))
-                  }
-                  className="ui-input"
-                />
-              </label>
-              <div className="grid grid-cols-3 gap-3">
-                <label className="grid gap-1 text-sm font-semibold text-ink">
-                  Time
-                  <input
-                    type="number"
-                    value={recipeDraft.time}
-                    onChange={(event) =>
-                      setRecipeDraft((draft) => ({
-                        ...draft,
-                        time: event.target.value,
-                      }))
-                    }
-                    className="ui-input"
-                  />
-                </label>
-                <label className="grid gap-1 text-sm font-semibold text-ink">
-                  Serves
-                  <input
-                    type="number"
-                    value={recipeDraft.serves}
-                    onChange={(event) =>
-                      setRecipeDraft((draft) => ({
-                        ...draft,
-                        serves: event.target.value,
-                      }))
-                    }
-                    className="ui-input"
-                  />
-                </label>
-                <label className="grid gap-1 text-sm font-semibold text-ink">
-                  Level
-                  <select
-                    value={recipeDraft.level}
-                    onChange={(event) =>
-                      setRecipeDraft((draft) => ({
-                        ...draft,
-                        level: event.target.value,
-                      }))
-                    }
-                    className="ui-input"
-                  >
-                    <option>Easy</option>
-                    <option>Medium</option>
-                    <option>Hard</option>
-                  </select>
-                </label>
-              </div>
-              <label className="grid gap-1 text-sm font-semibold text-ink">
-                Category
-                <input
-                  value={recipeDraft.category}
-                  onChange={(event) =>
-                    setRecipeDraft((draft) => ({
-                      ...draft,
-                      category: event.target.value,
-                    }))
-                  }
-                  className="ui-input"
-                />
-              </label>
-              <label className="grid gap-1 text-sm font-semibold text-ink">
-                Ingredients (comma separated)
-                <input
-                  value={recipeDraft.ingredientsText}
-                  onChange={(event) =>
-                    setRecipeDraft((draft) => ({
-                      ...draft,
-                      ingredientsText: event.target.value,
-                    }))
-                  }
-                  className="ui-input"
-                />
-              </label>
-              <label className="grid gap-1 text-sm font-semibold text-ink">
-                Steps (one per line)
-                <textarea
-                  value={recipeDraft.stepsText}
-                  onChange={(event) =>
-                    setRecipeDraft((draft) => ({
-                      ...draft,
-                      stepsText: event.target.value,
-                    }))
-                  }
-                  rows={5}
-                  className="ui-input"
-                />
-              </label>
-            </div>
-            {recipeDraftErrors.length > 0 && (
-              <ul className="mt-4 space-y-1 rounded-lg border border-tomato bg-tomato-tint px-3 py-2 text-sm font-semibold text-tomato-deep">
-                {recipeDraftErrors.map((error) => (
-                  <li key={error}>{error}</li>
-                ))}
-              </ul>
-            )}
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setRecipeEditorOpen(false);
-                  setRecipeDraft(null);
-                }}
-                className="ui-btn-secondary"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={saveRecipeDraft}
-                disabled={savingRecipe || recipeDraftErrors.length > 0}
-                className="ui-btn-primary"
-              >
-                {savingRecipe && <span className="ui-spinner" aria-hidden="true" />}
-                Save recipe
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <AnimatePresence>
-        {systemOpen && (
-          <SystemSettings
-            open={systemOpen}
-            prefs={prefs}
-            onPrefsChange={updatePrefs}
-            onClose={() => setSystemOpen(false)}
-            updateInfo={updateInfo}
-            onUpdateFound={setUpdateInfo}
-            authUser={null}
-            guestMode={true}
-            onSignIn={() => {}}
-            signingIn={false}
-            onSignOut={() => {}}
-          />
         )}
-      </AnimatePresence>
 
-      {/* ---------------- Ask Nib (online Gemini, on-device AI, RAG fallback) ---------------- */}
+        <nav
+          aria-label="Sections"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-line bg-paper pb-safe px-safe lg:hidden"
+        >
+          {NAV.map((item) => {
+            const activeTab =
+              item.id === 'ask' ? chatOpen : !chatOpen && mobileTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={activeTab ? 'page' : undefined}
+                onClick={() => handleNav(item.id)}
+                className={`flex min-h-16 flex-col items-center justify-center gap-1 px-2 py-2 text-label font-bold uppercase tracking-[0.08em] transition-colors ${
+                  activeTab ? 'text-tomato' : 'text-ink-mute hover:text-ink'
+                }`}
+              >
+                <item.Icon width={20} height={20} />
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
       {chatOpen && (
-        <Suspense fallback={<ChatSkeleton />}>
-          <ChatPanel
+        <ChatPanel
           messages={messages}
-          thinking={thinking}
           generating={generating}
           input={input}
           setInput={setInput}
           onAsk={ask}
           onStop={stop}
-          onClose={handleChatClose}
-          onOpenRecipe={setActiveId}
+          onClose={closeChat}
           onSaveRecipe={saveRecipeToBook}
+          savedIds={savedIds}
           onClearChat={clearChat}
           starters={hasAnything ? STARTERS_PANTRY : STARTERS_EMPTY}
           closeRef={chatCloseRef}
           inputRef={chatInputRef}
           scrollRef={chatScrollRef}
           prefs={prefs}
-          onPrefsChange={updatePrefs}
+          updatePrefs={updatePrefs}
           online={online}
-          isNative={isNative}
-          authUser={authUser}
-          guestMode={guestMode}
+          modelApi={modelApi}
+          sheet={chatSheet}
+          setSheet={setChatSheet}
+          trapFocus={
+            chatOpen &&
+            !active &&
+            !systemOpen &&
+            !offlineOpen &&
+            !recipeDraft &&
+            !quickRecipeId &&
+            !pendingDeleteId &&
+            !randomizerOpen
+          }
+          nameOf={(id) => nameOf(id)}
         />
-        </Suspense>
       )}
 
-      <Onboarding open={onboardingOpen} updatePrefs={updatePrefs} onClose={() => setOnboardingOpen(false)} />
+      {randomizerOpen && (
+        <Randomizer
+          pantryNames={[...have].map((id) => nameOf(id))}
+          country={prefs.country}
+          savedRecipes={learned.map((recipe) => ({
+            id: recipe.id,
+            title: recipe.title,
+            source: recipe.source,
+          }))}
+          onClose={() => setRandomizerOpen(false)}
+          onSubmit={randomizeMeal}
+          onRandomSaved={randomizeSaved}
+        />
+      )}
 
-    </div>
-    </MotionConfig>
-  );
-}
+      {active && (
+        <RecipeDrawer
+          recipe={active}
+          have={have}
+          editable={active.source !== 'builtin'}
+          cookedAt={cookedLog[active.id] || ''}
+          trapFocus={!recipeDraft && !quickRecipeId && !pendingDeleteId && !randomizerOpen}
+          onClose={() => setActiveId(null)}
+          onCooked={markRecipeCooked}
+          onToggleIngredient={toggle}
+          onEdit={openRecipeEditor}
+          onDelete={(id) => setPendingDeleteId(id)}
+          nameOf={(id) => nameOf(id)}
+        />
+      )}
 
-function CookingView({ have, onClose, onSaveRecipe, onPickStaples }) {
-  const ingredientIds = [...have];
-  const hasAnything = ingredientIds.length > 0;
-  const generated = hasAnything ? (formulateRecipePool(ingredientIds, 1)[0] || null) : null;
-  const [saved, setSaved] = useState(false);
+      {pendingRecipe && (
+        <ConfirmDialog
+          title="Delete recipe?"
+          body={`Delete “${pendingRecipe.title}”? It will be removed from this device. This cannot be undone.`}
+          confirmLabel="Delete"
+          busy={deletingRecipe}
+          onCancel={() => {
+            if (!deletingRecipe) setPendingDeleteId(null);
+          }}
+          onConfirm={confirmDelete}
+        />
+      )}
 
-  return (
-    <div
-      className="fixed inset-0 z-[65] flex items-center justify-center bg-scrim animate-scrim-in p-4"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="cooking-view-title"
-    >
-      <div
-        className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl bg-paper shadow-drawer animate-msg-in"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-          <h2 id="cooking-view-title" className="ui-title text-lg">
-            Cook with your ingredients
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close cooking view"
-            className="ui-icon-btn"
-          >
-            <IconClose width={18} height={18} />
-          </button>
-        </header>
+      {recipeDraft && (
+        <RecipeEditor
+          key={recipeDraft.id}
+          draft={recipeDraft}
+          isExisting={editingExisting}
+          customItems={customItems}
+          trapFocus={!pendingDeleteId}
+          onClose={() => setRecipeDraft(null)}
+          onSave={saveRecipeFromEditor}
+        />
+      )}
 
-        <div className="px-4 py-4">
-          {!hasAnything ? (
-            <div className="space-y-4">
-              <p className="text-body font-semibold text-ink">
-                Pick ingredients in your kitchen to start.
-              </p>
-              <p className="text-sm text-ink-mute text-pretty">
-                Tick a few items on the left, or add your own. Then open this
-                view again to get a fresh recipe.
-              </p>
-              <button
-                type="button"
-                onClick={onPickStaples}
-                className="ui-btn-primary"
-              >
-                Try starter staples
-              </button>
-              <div>
-                <p className="ui-label mb-2">Quick ideas to get started</p>
-                <ul className="list-none space-y-1.5 p-0">
-                  {RECIPES.slice(0, 3).map((recipe) => (
-                    <li
-                      key={recipe.id}
-                      className="rounded-lg border border-line bg-paper px-3 py-2 text-sm font-semibold text-ink"
-                    >
-                      {recipe.title}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div
-                className="rounded-xl border border-line bg-panel p-3"
-                style={{ background: generated.accent }}
-              >
-                <h3 className="font-display text-title font-bold uppercase tracking-[0.02em] text-ink">
-                  {generated.title}
-                </h3>
-                <p className="mt-1 text-sm text-ink-soft text-pretty">
-                  {generated.description}
-                </p>
-                <p className="mt-2 text-label font-semibold text-ink-mute">
-                  {generated.time} min · Serves {generated.serves} · {generated.level}
-                </p>
-              </div>
+      {quickRecipe && (
+        <QuickActions
+          recipe={quickRecipe}
+          cooked={Boolean(cookedLog[quickRecipe.id])}
+          onClose={() => setQuickRecipeId(null)}
+          onOpen={(recipe) => {
+            setQuickRecipeId(null);
+            setActiveId(recipe.id);
+          }}
+          onCooked={(id) => {
+            markRecipeCooked(id);
+            setQuickRecipeId(null);
+          }}
+          onEdit={(recipe) => {
+            setQuickRecipeId(null);
+            openRecipeEditor(recipe);
+          }}
+          onDelete={(id) => {
+            setQuickRecipeId(null);
+            setPendingDeleteId(id);
+          }}
+        />
+      )}
 
-              <div>
-                <p className="ui-label mb-2">Ingredients</p>
-                <ul className="list-none space-y-1 p-0">
-                  {generated.ingredients.map((id) => (
-                    <li key={id} className="text-sm font-medium text-ink">
-                      {INGREDIENT_MAP[id]?.name || id}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+      {systemOpen && (
+        <SystemSettings
+          prefs={prefs}
+          onSave={handleSaveSettings}
+          onClose={() => setSystemOpen(false)}
+          onOpenOffline={() => {
+            setSystemOpen(false);
+            setOfflineOpen(true);
+          }}
+          onReplayOnboarding={replayOnboarding}
+          modelApi={modelApi}
+          updateInfo={updateInfo}
+          onUpdateFound={setUpdateInfo}
+          online={online}
+          topOffset={headerHeight}
+        />
+      )}
 
-              <div>
-                <p className="ui-label mb-2">Method</p>
-                <ol className="list-none space-y-2 p-0">
-                  {generated.steps.map((step, index) => (
-                    <li key={index} className="text-sm text-ink-soft text-pretty">
-                      {index + 1}. {step}
-                    </li>
-                  ))}
-                </ol>
-              </div>
+      {offlineOpen && (
+        <OfflineDialog
+          modelApi={modelApi}
+          onClose={() => setOfflineOpen(false)}
+        />
+      )}
 
-              <button
-                type="button"
-                disabled={saved}
-                onClick={() => {
-                  onSaveRecipe?.(generated);
-                  setSaved(true);
-                }}
-                className="ui-btn-primary w-full disabled:opacity-60"
-              >
-                {saved ? 'Saved to Recipe Book' : 'Add to Recipe Book'}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+      {onboardingOpen && (
+        <Onboarding
+          modelApi={modelApi}
+          onFinish={finishOnboarding}
+          onSkip={skipOnboarding}
+        />
+      )}
     </div>
   );
 }
@@ -1897,9 +1608,10 @@ function CookingView({ have, onClose, onSaveRecipe, onPickStaples }) {
 function Splash() {
   return (
     <div
-      className="fixed inset-0 z-[80] grid place-items-center bg-paper"
+      className="fixed inset-0 z-[100] grid place-items-center bg-paper"
       role="status"
       aria-live="polite"
+      aria-label="Loading Tomo"
     >
       <div className="flex flex-col items-center px-6 text-center">
         <Nib size={96} mood="think" />
@@ -1919,440 +1631,6 @@ function Splash() {
           ))}
         </div>
       </div>
-    </div>
-  );
-}
-
-function RecipeRow({ recipe, have, showMatch, tab, cooked, canEdit, onOpen, onEdit, onDelete }) {
-  const ready = recipe.missing.length === 0;
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [suppressClick, setSuppressClick] = useState(false);
-  const menuRef = useRef(null);
-  const pressTimer = useRef(null);
-  const pressStart = useRef(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const first = menuRef.current?.querySelector('button');
-    first?.focus();
-  }, [menuOpen]);
-
-  const clearPress = () => {
-    if (pressTimer.current) {
-      clearTimeout(pressTimer.current);
-      pressTimer.current = null;
-    }
-    pressStart.current = null;
-  };
-
-  const startPress = (event) => {
-    if (!canEdit) return;
-    clearPress();
-    pressStart.current = { x: event.clientX, y: event.clientY };
-    pressTimer.current = setTimeout(() => {
-      setMenuOpen(true);
-      setSuppressClick(true);
-    }, 450);
-  };
-
-  const handlePointerMove = (event) => {
-    if (!pressStart.current || !pressTimer.current) return;
-    const dx = event.clientX - pressStart.current.x;
-    const dy = event.clientY - pressStart.current.y;
-    if (Math.hypot(dx, dy) > 8) clearPress();
-  };
-
-  const openMenu = (event) => {
-    if (event) event.preventDefault();
-    if (!canEdit) return;
-    setMenuOpen(true);
-    setSuppressClick(true);
-  };
-
-  const handleOpen = () => {
-    if (suppressClick) {
-      setSuppressClick(false);
-      return;
-    }
-    onOpen();
-  };
-
-  const handleKeyDown = (event) => {
-    if (event.key === 'Escape' && menuOpen) {
-      setMenuOpen(false);
-      setSuppressClick(false);
-      return;
-    }
-    if (canEdit && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
-      event.preventDefault();
-      openMenu();
-    }
-  };
-
-  const closeMenu = () => {
-    setMenuOpen(false);
-    setSuppressClick(false);
-  };
-
-  return (
-    <li className="relative border-b border-line">
-      <button
-        type="button"
-        onClick={handleOpen}
-        onPointerDown={startPress}
-        onPointerUp={clearPress}
-        onPointerLeave={clearPress}
-        onPointerCancel={clearPress}
-        onPointerMove={handlePointerMove}
-        onContextMenu={(event) => {
-          event.preventDefault();
-          openMenu(event);
-        }}
-        onKeyDown={handleKeyDown}
-        style={{ touchAction: 'pan-y' }}
-        className={`grid w-full grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-3 px-1.5 py-3.5 text-left transition-colors focus-visible:outline-offset-[-2px] sm:grid-cols-[52px_minmax(0,1fr)_auto] sm:gap-4 sm:px-2.5 sm:py-4 ${
-          showMatch && ready
-            ? 'bg-basil-tint hover:bg-basil-tint-hover'
-            : 'bg-transparent hover:bg-panel'
-        }`}
-      >
-        <span
-          className="grid size-11 place-items-center rounded-lg font-display text-title font-extrabold uppercase leading-none text-ink-deep select-none sm:size-13 sm:rounded-xl sm:text-heading"
-          aria-hidden="true"
-          style={{ background: recipe.accent }}
-        >
-          {recipe.title.trim().charAt(0)}
-        </span>
-
-        <span className="flex min-w-0 flex-col gap-1 pt-0.5">
-          <span className="font-display text-lg font-bold uppercase leading-[1.08] tracking-[0.02em] text-ink text-balance sm:text-title">
-            {recipe.title}
-          </span>
-          <span className="ui-body max-w-[60ch] text-sm sm:text-body">
-            {recipe.description}
-          </span>
-          <span className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-meta font-medium tabular text-ink-mute">
-            <span className="inline-flex items-center gap-1">
-              <IconClock width={14} height={14} />
-              {recipe.time} min
-            </span>
-            <span>Serves {recipe.serves}</span>
-            <span>{recipe.level}</span>
-            <span>{recipe.category}</span>
-            {!canEdit && (
-              <span className="text-tomato-deep">Other account</span>
-            )}
-          </span>
-        </span>
-
-        {showMatch ? (
-          <span className="flex min-w-16 flex-col items-end gap-1.5 pt-0.5 text-right sm:min-w-24">
-            <span
-              className={`inline-flex items-baseline font-display font-extrabold tabular leading-[0.85] tracking-[0.01em] ${
-                ready ? 'text-basil' : 'text-ink'
-              }`}
-              aria-hidden="true"
-            >
-              <span className="text-heading sm:text-figure">
-                {recipe.haveCount}
-              </span>
-              <span className="mx-px text-status text-ink-mute sm:text-lg">
-                /
-              </span>
-              <span className="text-status text-ink-mute sm:text-lg">
-                {recipe.total}
-              </span>
-            </span>
-            <span className="inline-flex gap-[3px]" aria-hidden="true">
-              {recipe.ingredients.map((id) => (
-                <span
-                  key={id}
-                  className={`size-2.5 rounded-xs border-[1.5px] ${
-                    have.has(id)
-                      ? 'border-basil bg-basil'
-                      : 'border-tally bg-transparent'
-                  }`}
-                />
-              ))}
-            </span>
-            {ready && (
-              tab === 'ready' ? (
-                cooked ? (
-                  <span className="inline-block rounded-sm border-2 border-ink-mute px-1.5 py-0.5 font-display text-meta font-bold uppercase leading-none tracking-[0.09em] text-ink-mute line-through">
-                    Cook now
-                  </span>
-                ) : (
-                  <span className="inline-block animate-stamp-in rounded-sm border-2 border-tomato px-1.5 py-0.5 font-display text-meta font-bold uppercase leading-none tracking-[0.09em] text-tomato">
-                    Cook now
-                  </span>
-                )
-              ) : (
-                <span className="inline-block rounded-sm border-2 border-basil px-1.5 py-0.5 font-display text-meta font-bold uppercase leading-none tracking-[0.09em] text-basil">
-                  Ready
-                </span>
-              )
-            )}
-            {!ready && (
-              <span className="hidden whitespace-nowrap text-label font-bold uppercase tracking-[0.06em] text-ink-mute sm:inline">
-                {recipe.missing.length === 1
-                  ? '1 item short'
-                  : `${recipe.missing.length} items short`}
-              </span>
-            )}
-            <span className="sr-only">
-              {recipe.haveCount} of {recipe.total} ingredients in your kitchen
-            </span>
-          </span>
-        ) : (
-          <span
-            className="grid place-items-center self-center pt-0.5 text-ink-mute"
-            aria-hidden="true"
-          >
-            <IconArrow width={18} height={18} />
-          </span>
-        )}
-      </button>
-      {menuOpen && canEdit && (
-        <>
-          <button
-            type="button"
-            aria-label="Close recipe actions"
-            className="fixed inset-0 z-20 cursor-default bg-transparent"
-            onClick={closeMenu}
-          />
-          <div
-            ref={menuRef}
-            role="menu"
-            className="absolute right-2 top-2 z-30 min-w-[150px] rounded-lg border border-line-strong bg-paper p-1 shadow-lg"
-          >
-            <button
-              type="button"
-              role="menuitem"
-              className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-panel focus:bg-panel focus:outline-none"
-              onClick={() => {
-                closeMenu();
-                onEdit?.();
-              }}
-            >
-              Edit recipe
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-tomato-deep hover:bg-tomato-tint focus:bg-tomato-tint focus:outline-none"
-              onClick={() => {
-                closeMenu();
-                onDelete?.();
-              }}
-            >
-              Delete recipe
-            </button>
-          </div>
-        </>
-      )}
-    </li>
-  );
-}
-
-
-function RecipeDrawer({ recipe, have, closeRef, onClose, onCooked, onToggleIngredient, onEdit, onDelete, canEdit = true, customItems, ingredientName: ingredientNameProp }) {
-  const nameOf = ingredientNameProp || ((id) => ingredientName(id, customItems));
-  const [cookedNow, setCookedNow] = useState(false);
-  const missing = recipe.ingredients.filter((id) => !have.has(id));
-  const haveCount = recipe.ingredients.length - missing.length;
-
-  return (
-    <div
-      className="fixed inset-0 z-[60] flex justify-end bg-scrim animate-scrim-in"
-      onClick={onClose}
-    >
-      <aside
-        className="relative h-full w-full overflow-y-auto overscroll-contain bg-paper shadow-drawer animate-drawer-in sm:w-[560px]"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="recipe-dialog-title"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div
-          className="h-2"
-          style={{ background: recipe.accent }}
-          aria-hidden="true"
-        />
-        <header
-          className="px-4 pb-4 pt-4 sm:px-6 sm:pb-5 sm:pt-5"
-          style={{
-            background: `color-mix(in srgb, ${recipe.accent} 18%, #ffffff)`,
-          }}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <span
-              className="grid size-14 place-items-center rounded-xl font-display text-hero-sm font-extrabold uppercase leading-none text-ink-deep select-none"
-              aria-hidden="true"
-              style={{ background: recipe.accent }}
-            >
-              {recipe.title.trim().charAt(0)}
-            </span>
-            <button
-              ref={closeRef}
-              type="button"
-              onClick={onClose}
-              aria-label="Close recipe"
-              className="ui-icon-btn"
-            >
-              <IconClose width={18} height={18} />
-            </button>
-          </div>
-          <h2 id="recipe-dialog-title" className="ui-title-lg mt-4">
-            {recipe.title}
-          </h2>
-          <p className="ui-body mt-2.5 max-w-[52ch]">{recipe.description}</p>
-        </header>
-
-        <div className="px-4 pb-8 sm:px-6">
-          <dl className="grid grid-cols-2 gap-px border-y border-line bg-line sm:grid-cols-4">
-            <div className="bg-paper px-2.5 py-3">
-              <dt className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
-                Time
-              </dt>
-              <dd className="mt-0.5 text-body font-semibold tabular text-ink">
-                {recipe.time} min
-              </dd>
-            </div>
-            <div className="bg-paper px-2.5 py-3">
-              <dt className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
-                Serves
-              </dt>
-              <dd className="mt-0.5 text-body font-semibold tabular text-ink">
-                {recipe.serves}
-              </dd>
-            </div>
-            <div className="bg-paper px-2.5 py-3">
-              <dt className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
-                Level
-              </dt>
-              <dd className="mt-0.5 text-body font-semibold tabular text-ink">
-                {recipe.level}
-              </dd>
-            </div>
-            <div className="bg-paper px-2.5 py-3">
-              <dt className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
-                Type
-              </dt>
-              <dd className="mt-0.5 text-body font-semibold tabular text-ink">
-                {recipe.category}
-              </dd>
-            </div>
-          </dl>
-
-          <h3 className="ui-title mt-7 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            Ingredients
-            <span className="ui-meta font-sans normal-case tracking-normal tabular">
-              {haveCount} of {recipe.ingredients.length} in your kitchen
-            </span>
-          </h3>
-          <ul className="mt-2.5 list-none border-t border-line p-0">
-            {recipe.ingredients.map((id) => {
-              const got = have.has(id);
-              return (
-                <li
-                  key={id}
-                  className="flex items-center gap-2.5 border-b border-line px-0.5 py-2.5 text-body"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onToggleIngredient?.(id)}
-                    aria-pressed={got}
-                    aria-label={got ? `Remove ${nameOf(id)} from kitchen` : `Add ${nameOf(id)} to kitchen`}
-                    className={`grid size-5 flex-none place-items-center rounded-md border-2 text-paper transition-colors ${
-                      got ? 'border-basil bg-basil' : 'border-tomato bg-transparent hover:border-ink'
-                    }`}
-                  >
-                    {got && <IconCheck width={13} height={13} />}
-                  </button>
-                  <span className="flex-1 font-medium text-ink">
-                    {nameOf(id)}
-                  </span>
-                  <span
-                    className={`text-label font-bold uppercase tracking-[0.08em] ${
-                      got ? 'text-basil' : 'text-tomato-deep'
-                    }`}
-                  >
-                    {got ? 'In kitchen' : 'Need'}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-
-          <h3 className="ui-title mt-7">Method</h3>
-          <ol className="mt-2.5 list-none border-t border-line p-0">
-            {recipe.steps.map((step, index) => (
-              <li
-                key={index}
-                className="flex items-start gap-3.5 border-b border-line px-0.5 py-3.5"
-              >
-                <span
-                  className="w-7.5 flex-none font-display text-heading font-extrabold tabular leading-none text-basil"
-                  aria-hidden="true"
-                >
-                  {index + 1}
-                </span>
-                <span className="pt-0.5 text-body leading-[1.55] text-ink-soft text-pretty">
-                  {step}
-                </span>
-              </li>
-            ))}
-          </ol>
-
-          {canEdit && (
-            <div className="mt-6 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => onEdit?.(recipe)}
-                className="text-sm font-semibold text-ink underline underline-offset-2"
-              >
-                Edit recipe
-              </button>
-              <button
-                type="button"
-                onClick={() => onDelete?.(recipe.id)}
-                className="text-sm font-semibold text-tomato-deep underline underline-offset-2"
-              >
-                Delete recipe
-              </button>
-            </div>
-          )}
-          {recipe.createdAt && (
-            <p className="mt-2 text-sm text-ink-mute">
-              Created {new Date(recipe.createdAt).toLocaleDateString()}
-            </p>
-          )}
-
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-panel p-4">
-            <div className="min-w-0">
-              <p className="text-body font-bold text-ink">
-                {cookedNow ? 'Nice work — meal logged!' : 'Finished cooking?'}
-              </p>
-              <p className="text-sm text-ink-mute">
-                {cookedNow
-                  ? 'Added to your Meals cooked counter.'
-                  : 'Mark it cooked to track your home-cooked meals.'}
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={cookedNow}
-              onClick={() => {
-                setCookedNow(true);
-                onCooked?.();
-              }}
-              className="ui-btn-primary disabled:opacity-60"
-            >
-              {cookedNow ? 'Cooked!' : 'I cooked this!'}
-            </button>
-          </div>
-        </div>
-      </aside>
     </div>
   );
 }

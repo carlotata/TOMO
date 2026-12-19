@@ -89,6 +89,15 @@ export function IconList(props) {
   );
 }
 
+export function IconGlobe(props) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="10" cy="10" r="7" />
+      <path d="M3.2 10h13.6M10 3c2.2 2 3.3 4.4 3.3 7s-1.1 5-3.3 7c-2.2-2-3.3-4.4-3.3-7S7.8 5 10 3z" />
+    </svg>
+  );
+}
+
 export function IconStop(props) {
   return (
     <svg {...base} {...props}>
@@ -97,37 +106,64 @@ export function IconStop(props) {
   );
 }
 
-export function IconHistory(props) {
-  return (
-    <svg {...base} {...props}>
-      <path d="M4.2 10a5.8 5.8 0 1 0 1.8-4.2" />
-      <path d="M4 4.6v3.2h3.2M10 6.8V10l2.3 1.4" />
-    </svg>
-  );
+// Cog with eight teeth, drawn from one generated outline.
+function gearPath() {
+  const cx = 10;
+  const cy = 10;
+  const outer = 8.2;
+  const inner = 6.1;
+  const teeth = 8;
+  const points = [];
+  for (let i = 0; i < teeth; i += 1) {
+    const mid = (i * 360) / teeth - 90;
+    for (const [offset, radius] of [
+      [-18, inner],
+      [-10, outer],
+      [10, outer],
+      [18, inner],
+    ]) {
+      const rad = ((mid + offset) * Math.PI) / 180;
+      points.push([(cx + Math.cos(rad) * radius).toFixed(2), (cy + Math.sin(rad) * radius).toFixed(2)]);
+    }
+  }
+  return `M${points.map(([x, y]) => `${x} ${y}`).join('L')}Z`;
 }
+
+const GEAR = gearPath();
 
 export function IconSettings(props) {
   return (
     <svg {...base} {...props}>
-      <circle cx="10" cy="10" r="2.4" />
-      <path d="M10 3.2v1.5M10 15.3v1.5M3.2 10h1.5M15.3 10h1.5M5.2 5.2l1.1 1.1M13.7 13.7l1.1 1.1M14.8 5.2l-1.1 1.1M6.3 13.7l-1.1 1.1" />
+      <path d={GEAR} strokeLinejoin="round" />
+      <circle cx="10" cy="10" r="2.5" />
     </svg>
   );
 }
 
-export function IconMenu(props) {
+export function IconShuffle(props) {
   return (
     <svg {...base} {...props}>
-      <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" />
+      <path d="M3 6.2h3c3.8 0 5.4 7.6 9.2 7.6H18M14.8 11.2 17.8 13.8l-3 2.6" />
+      <path d="M3 13.8h3c1.5 0 2.6-1.1 3.6-2.7M13.4 8.8c.5-.5 1.1-.8 1.8-.8H18M14.8 5.4 17.8 8l-3 2.6" />
     </svg>
   );
 }
 
-export function IconUser(props) {
+export function IconGrid(props) {
   return (
     <svg {...base} {...props}>
-      <circle cx="10" cy="7" r="2.6" />
-      <path d="M4.5 16.5a5.5 5.5 0 0 1 11 0" />
+      <rect x="3.4" y="3.4" width="5.4" height="5.4" rx="1" />
+      <rect x="11.2" y="3.4" width="5.4" height="5.4" rx="1" />
+      <rect x="3.4" y="11.2" width="5.4" height="5.4" rx="1" />
+      <rect x="11.2" y="11.2" width="5.4" height="5.4" rx="1" />
+    </svg>
+  );
+}
+
+export function IconBack(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M16 10H4.5M9 5.2 4.2 10 9 14.8" />
     </svg>
   );
 }
@@ -153,6 +189,97 @@ export function IconCheckCircle(props) {
     <svg {...base} {...props}>
       <circle cx="10" cy="10" r="7" />
       <path d="M6.9 10.2 9.1 12.4 13.2 7.6" />
+    </svg>
+  );
+}
+
+export function IconDownload(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M10 3.8v8.4M6.4 8.8 10 12.4l3.6-3.6M4.2 15.8h11.6" />
+    </svg>
+  );
+}
+
+export function IconTrash(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4.2 5.8h11.6M8 5.8V4.2h4v1.6M5.8 5.8l.7 9.4h7l.7-9.4M8.4 8.6v4.2M11.6 8.6v4.2" />
+    </svg>
+  );
+}
+
+export function IconEdit(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 16l.6-3.2L13.4 4 16 6.6l-8.8 8.8L4 16zM11.6 5.8l2.6 2.6" />
+    </svg>
+  );
+}
+
+export function IconCloud(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M6.2 14.8h8.2a3 3 0 0 0 .4-6 4.4 4.4 0 0 0-8.5-1 3.5 3.5 0 0 0-.1 7z" />
+    </svg>
+  );
+}
+
+export function IconMenu(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3.6 5.5h12.8M3.6 10h12.8M3.6 14.5h12.8" />
+    </svg>
+  );
+}
+
+export function IconPlay(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M7 4.6 15.2 10 7 15.4V4.6z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function IconPause(props) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="5.4" y="4.8" width="3.2" height="10.4" rx="0.8" fill="currentColor" stroke="none" />
+      <rect x="11.4" y="4.8" width="3.2" height="10.4" rx="0.8" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function IconTimer(props) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="10" cy="11" r="6" />
+      <path d="M10 7.8V11l2 1.4M8 3h4M10 3v2" />
+    </svg>
+  );
+}
+
+export function IconRefresh(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M16 10a6 6 0 1 1-1.8-4.3M16 4.4v3.4h-3.4" />
+    </svg>
+  );
+}
+
+export function IconBulb(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M7.4 13.4a5 5 0 1 1 5.2 0c-.5.4-.8 1-.8 1.6H8.2c0-.6-.3-1.2-.8-1.6zM8.4 17h3.2" />
+    </svg>
+  );
+}
+
+export function IconCpu(props) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="5.2" y="5.2" width="9.6" height="9.6" rx="1.6" />
+      <path d="M8 2.8v2.4M12 2.8v2.4M8 14.8v2.4M12 14.8v2.4M2.8 8h2.4M2.8 12h2.4M14.8 8h2.4M14.8 12h2.4M8.4 8.4h3.2v3.2H8.4z" />
     </svg>
   );
 }

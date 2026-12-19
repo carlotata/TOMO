@@ -1,46 +1,131 @@
-import { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
-import { IconClose, IconCheckCircle } from './icons.jsx';
-import { requestNotificationPermission, scheduleMealReminders } from './reminders.js';
+import { useRef, useState } from 'react';
+import { COUNTRIES } from './countries.js';
+import { useFocusTrap } from './useFocusTrap.js';
+import SelectMenu from '../components/SelectMenu.jsx';
+import KitchenStylePicker from '../components/KitchenStylePicker.jsx';
+import { MODEL_TIERS } from './localModel.js';
+import {
+  notificationPermission,
+  requestNotificationPermission,
+} from './reminders.js';
 import { applyAppUpdate, checkForUpdate } from './updater.js';
+import {
+  IconCheckCircle,
+  IconClose,
+  IconDownload,
+  IconTrash,
+} from './icons.jsx';
 
+const APK_URL =
+  'https://github.com/carlotata/TOMO/releases/latest/download/tomo.apk';
+
+const DRAFT_KEYS = [
+  'profileName',
+  'country',
+  'kitchenStyle',
+  'chatEngine',
+  'modelTier',
+  'learnRecipes',
+  'mealReminders',
+];
+
+function pickDraft(prefs) {
+  const out = {};
+  DRAFT_KEYS.forEach((key) => {
+    out[key] = prefs[key];
+  });
+  return out;
+}
+
+function isDirty(draft, prefs) {
+  return DRAFT_KEYS.some((key) => draft[key] !== prefs[key]);
+}
+
+// Top drop-down menu and settings sheet. It hangs from the header, so it
+// feels like part of the masthead instead of a bottom sheet. Changes save
+// only when the cook taps Save changes.
 export default function SystemSettings({
-  open,
   prefs,
-  onPrefsChange,
+  onSave,
   onClose,
+  onOpenOffline,
+  onReplayOnboarding,
+  modelApi,
   updateInfo,
   onUpdateFound,
-  authUser,
-  guestMode,
-  onSignIn,
-  onSignOut,
-  signingIn = false,
+  online,
+  topOffset = 0,
 }) {
-  const [permission, setPermission] = useState(
-    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
-  );
+  const panelRef = useRef(null);
+  const closeRef = useRef(null);
+  useFocusTrap(panelRef, true, closeRef);
+
+  const [draft, setDraft] = useState(() => pickDraft(prefs));
+  const [permission, setPermission] = useState(() => notificationPermission());
   const [updateStatus, setUpdateStatus] = useState('');
   const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [syncingUpdate, setSyncingUpdate] = useState(false);
+  const [applyingUpdate, setApplyingUpdate] = useState(false);
+  const [downloadingApk, setDownloadingApk] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
-  useEffect(() => {
-    scheduleMealReminders(Boolean(prefs?.mealReminders));
-  }, [prefs?.mealReminders]);
+  const dirty = isDirty(draft, prefs);
+  const set = (patch) => {
+    setSaveError('');
+    setDraft((previous) => ({ ...previous, ...patch }));
+  };
 
-  if (!open) return null;
+  const { support, model, cached, downloadState: dl, download, cancel, remove } = modelApi;
+  const downloadingModel = dl.phase === 'downloading';
+  const modelFailed = dl.phase === 'error' && !cached;
+  const pct = Math.round(Math.min(1, Math.max(0, dl.progress || 0)) * 100);
+  const tierChanged = draft.modelTier !== prefs.modelTier;
 
-  const toggleAutoSync = () => {
-    onPrefsChange({ ...prefs, autoSync: !prefs.autoSync });
+  const handleSave = async () => {
+    if (saving || !dirty) return;
+    setSaveError('');
+    const next = {
+      ...draft,
+      profileName: String(draft.profileName || '').trim().slice(0, 30),
+    };
+    if (next.mealReminders && !prefs.mealReminders) {
+      const result = await requestNotificationPermission();
+      setPermission(result);
+      if (result !== 'granted') {
+        setSaveError(
+          result === 'denied'
+            ? 'Notifications are blocked. Allow them in your browser or Android settings, then save again.'
+            : 'This device does not support notifications. Turn meal reminders off to save.'
+        );
+        return;
+      }
+    }
+    setSaving(true);
+    try {
+      await onSave(next);
+      onClose();
+    } catch {
+      setSaveError('Could not save settings. Try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const toggleReminders = async () => {
-    if (!prefs.mealReminders) {
+    const next = !draft.mealReminders;
+    if (next) {
       const result = await requestNotificationPermission();
       setPermission(result);
-      if (result !== 'granted') return;
+      if (result !== 'granted') {
+        setSaveError(
+          result === 'denied'
+            ? 'Notifications are blocked. Allow them in your browser or Android settings.'
+            : 'This device does not support notifications.'
+        );
+        return;
+      }
     }
-    onPrefsChange({ ...prefs, mealReminders: !prefs.mealReminders });
+    set({ mealReminders: next });
   };
 
   const handleCheckUpdate = async () => {
@@ -53,137 +138,385 @@ export default function SystemSettings({
       setUpdateStatus('A new version of Tomo is ready.');
     } else if (result.reason === 'offline') {
       setUpdateStatus('Could not check while offline.');
+    } else if (result.reason === 'dev') {
+      setUpdateStatus('Updates are checked in the installed app.');
     } else {
       setUpdateStatus('You are on the latest version.');
     }
   };
 
+  const handleApplyUpdate = async () => {
+    if (applyingUpdate) return;
+    setApplyingUpdate(true);
+    const result = await applyAppUpdate(setUpdateStatus);
+    if (!result?.ok) setApplyingUpdate(false);
+  };
+
+  const handleDownloadApk = (event) => {
+    if (downloadingApk) {
+      event.preventDefault();
+      return;
+    }
+    setDownloadingApk(true);
+    window.setTimeout(() => setDownloadingApk(false), 6000);
+  };
+
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.16 }}
-      className="fixed inset-0 z-[75] flex items-end justify-center bg-scrim sm:items-center sm:p-6"
-      onClick={onClose}
-    >
-      <motion.div
-        initial={{ opacity: 0, y: 18, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 12, scale: 0.98 }}
-        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-        className="flex max-h-[92dvh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-2xl bg-paper sm:rounded-2xl"
+    <div className="fixed inset-0 z-[70]" onClick={onClose}>
+      <div
+        className="absolute inset-x-0 bottom-0 bg-scrim animate-scrim-in"
+        style={{ top: topOffset }}
+        aria-hidden="true"
+      />
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="absolute inset-x-0 top-0 mx-auto flex w-full max-w-[560px] origin-top flex-col overflow-hidden rounded-b-2xl border-x border-b border-line-strong bg-paper shadow-[0_28px_48px_-24px_var(--color-drawer-shadow)] animate-menu-drop sm:left-auto sm:right-4 sm:mx-0 sm:w-[440px]"
+        style={{
+          top: topOffset,
+          maxHeight: `calc(100dvh - ${topOffset}px - 8px)`,
+        }}
         role="dialog"
         aria-modal="true"
         aria-labelledby="system-settings-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="flex items-center gap-3 border-b border-line bg-panel px-4 py-3">
+        <header className="flex flex-none items-center gap-3 border-b border-line bg-panel px-4 py-3">
           <h2 id="system-settings-title" className="ui-title min-w-0 flex-1">
-            System settings
+            Menu
           </h2>
           <button
+            ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label="Close system settings"
+            aria-label="Close menu"
             className="ui-icon-btn"
           >
             <IconClose width={18} height={18} />
           </button>
         </header>
 
-        <div className="overflow-y-auto overscroll-contain px-4 py-4 space-y-4">
-          <div>
-            <label className="block">
-              <span className="text-body font-semibold text-ink">Profile name</span>
-              <input
-                type="text"
-                value={prefs.profileName || ''}
-                onChange={(event) =>
-                  onPrefsChange({ ...prefs, profileName: event.target.value })
-                }
-                placeholder="For example: Sam"
-                className="ui-input mt-1.5"
-              />
+        <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4">
+          <section>
+            <label htmlFor="profile-name" className="block text-body font-semibold text-ink">
+              Profile name
             </label>
-            <p className="mt-1 text-sm text-ink-mute text-pretty">
+            <input
+              id="profile-name"
+              type="text"
+              value={draft.profileName || ''}
+              maxLength={30}
+              autoComplete="off"
+              onChange={(event) => set({ profileName: event.target.value })}
+              placeholder="For example: Sam"
+              className="ui-input mt-1.5"
+            />
+            <p className="mt-1.5 text-sm text-ink-mute text-pretty">
               Used in Nib&apos;s greeting. Saved only on this device.
             </p>
-          </div>
+          </section>
+
+          <section className="border-t border-line pt-4">
+            <label htmlFor="profile-country" className="block text-body font-semibold text-ink">
+              Your country
+            </label>
+            <SelectMenu
+              id="profile-country"
+              label="Your country"
+              className="mt-1.5"
+              value={draft.country || ''}
+              onChange={(country) => set({ country })}
+              searchable
+              options={[
+                { value: '', label: 'Not set' },
+                ...COUNTRIES.map((item) => ({ value: item.name, label: item.name })),
+              ]}
+            />
+            <p className="mt-1.5 text-sm text-ink-mute text-pretty">
+              Nib tunes meal ideas, seasonings and cooking style to home cooking
+              from your country.
+            </p>
+          </section>
+
+          <section className="border-t border-line pt-4">
+            <h3 className="text-body font-semibold text-ink">Kitchen style</h3>
+            <p className="mb-2 mt-0.5 text-sm text-ink-mute text-pretty">
+              Accordion folds groups like a list. Images shows a picture tile
+              for each ingredient.
+            </p>
+            <KitchenStylePicker
+              value={draft.kitchenStyle}
+              onChange={(kitchenStyle) => set({ kitchenStyle })}
+            />
+          </section>
+
+          <section className="border-t border-line pt-4">
+            <h3 className="text-body font-semibold text-ink">Ask Nib answer mode</h3>
+            <p className="mb-2 mt-0.5 text-sm text-ink-mute text-pretty">
+              Online uses Tomo Cloud when connected. Offline model uses the
+              downloaded Tomo Model on this device.
+            </p>
+            <div
+              role="group"
+              aria-label="Answer mode"
+              className="grid grid-cols-2 gap-1 rounded-lg border border-line-strong bg-paper p-1"
+            >
+              {[
+                { id: 'online', label: 'Online mode only' },
+                { id: 'offline', label: 'Offline model' },
+              ].map((option) => {
+                const active = draft.chatEngine === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => set({ chatEngine: option.id })}
+                    className={`inline-flex min-h-12 items-center justify-center rounded-md px-2 text-center text-sm font-semibold transition-colors sm:min-h-11 ${
+                      active
+                        ? 'bg-ink text-cream'
+                        : 'text-ink-soft hover:bg-panel hover:text-ink'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="space-y-2.5 border-t border-line pt-4" aria-labelledby="settings-model-title">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h3 id="settings-model-title" className="text-body font-semibold text-ink">
+                Tomo Model size
+              </h3>
+              <span
+                className={`text-label font-bold uppercase tracking-[0.07em] ${
+                  cached || downloadingModel
+                    ? 'text-basil'
+                    : modelFailed
+                      ? 'text-tomato-deep'
+                      : 'text-ink-mute'
+                }`}
+              >
+                {downloadingModel
+                  ? `Downloading · ${pct}%`
+                  : cached
+                    ? 'Downloaded'
+                    : modelFailed
+                      ? 'Download failed'
+                      : 'Not downloaded'}
+              </span>
+            </div>
+            <p className="text-sm text-ink-mute text-pretty">
+              Pick the size before you download. Lite is much smaller and faster.
+              Full is smarter but needs more space and memory.
+            </p>
+            <div role="group" aria-label="Tomo Model size" className="grid gap-2">
+              {MODEL_TIERS.map((tier) => {
+                const active = draft.modelTier === tier.id;
+                return (
+                  <button
+                    key={tier.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => set({ modelTier: tier.id })}
+                    className={`flex min-h-12 items-start gap-3 rounded-lg border-2 px-3 py-2.5 text-left transition-colors ${
+                      active ? 'border-ink bg-panel' : 'border-line bg-paper hover:border-line-strong'
+                    }`}
+                  >
+                    <span
+                      className={`mt-1 grid size-4 flex-none place-items-center rounded-full border-2 ${
+                        active ? 'border-ink' : 'border-tally'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {active && <span className="size-2 rounded-full bg-ink" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+                        <span className="text-sm font-semibold text-ink">
+                          {tier.label} · {tier.sizeText}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 block text-sm text-ink-soft text-pretty">
+                        {tier.description}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {support.phase === 'checking' && (
+              <p className="flex items-center gap-2 text-sm text-ink-mute" role="status">
+                <span className="ui-spinner" aria-hidden="true" />
+                Checking this device for the Tomo Model…
+              </p>
+            )}
+            {support.phase === 'unsupported' && (
+              <p className="text-sm text-ink-soft text-pretty">
+                This device cannot run the Tomo Model. Online mode still works.
+              </p>
+            )}
+            {support.phase === 'ready' && model && (
+              <>
+                {downloadingModel ? (
+                  <div role="status" aria-live="polite" className="rounded-lg border border-line-strong bg-panel p-3">
+                    <div className="flex items-baseline justify-between gap-3 text-sm font-semibold text-ink">
+                      <span className="min-w-0 truncate">Downloading {model.label}…</span>
+                      <span className="tabular">{pct}%</span>
+                    </div>
+                    <div
+                      className="mt-1.5 h-2 overflow-hidden rounded-xs bg-line"
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={pct}
+                      aria-label="Tomo Model download progress"
+                    >
+                      <div
+                        className={`h-full rounded-xs bg-basil transition-[width] duration-300 ${
+                          pct === 0 ? 'w-full animate-progress-stripe' : ''
+                        }`}
+                        style={pct > 0 ? { width: `${pct}%` } : undefined}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-sm text-ink-mute text-pretty">
+                      {String(dl.text || 'Downloading in the background. Keep the app open.').slice(0, 160)}
+                    </p>
+                    <button type="button" onClick={cancel} className="ui-btn-secondary mt-2.5">
+                      Cancel download
+                    </button>
+                  </div>
+                ) : cached ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="min-w-0 flex-1 text-sm text-ink-soft text-pretty">
+                      {model.label} is saved on this device ({model.sizeText}). It works with no internet.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={remove}
+                      className="ui-btn-secondary text-tomato-deep hover:border-tomato"
+                    >
+                      <IconTrash width={16} height={16} />
+                      Delete model
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {modelFailed && (
+                      <div role="alert" className="rounded-lg border border-tomato bg-tomato/5 px-3 py-2.5">
+                        <p className="text-sm font-semibold text-tomato-deep">
+                          The model could not finish downloading.
+                        </p>
+                        <p className="mt-0.5 text-sm text-ink-soft text-pretty">
+                          {online ? 'Check your connection and try again.' : 'Connect to the internet and try again.'}
+                        </p>
+                      </div>
+                    )}
+                    {tierChanged && (
+                      <p className="text-sm text-ink-soft text-pretty" role="status">
+                        Save changes first to switch model size, then download here.
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={download}
+                        disabled={!online || tierChanged}
+                        className="ui-btn-primary"
+                      >
+                        <IconDownload width={16} height={16} />
+                        {modelFailed ? 'Try download again' : `Download ${model.label} · ${model.sizeText}`}
+                      </button>
+                    </div>
+                    {!online && (
+                      <p className="text-sm text-ink-mute text-pretty">
+                        Connect to the internet for the first download. After that it works offline.
+                      </p>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </section>
 
           <ToggleRow
-            label="Auto sync"
-            description="Back up chat and kitchen automatically when online."
-            checked={Boolean(prefs.autoSync)}
-            onChange={toggleAutoSync}
+            label="Save recipes Nib writes"
+            description="When Nib gives a full recipe, keep a copy in your AI recipes on this device."
+            checked={Boolean(draft.learnRecipes)}
+            onChange={() => set({ learnRecipes: !draft.learnRecipes })}
           />
 
           <ToggleRow
             label="Meal reminders"
             description={
               permission === 'unsupported'
-                ? 'This browser does not support notifications.'
+                ? 'This device does not support notifications.'
                 : permission === 'denied'
-                  ? 'Notifications are blocked in your browser settings.'
-                  : 'Notify at 8:00 AM, 12:30 PM, and 6:30 PM while Tomo is open.'
+                  ? 'Notifications are blocked. Allow them in your browser or Android settings.'
+                  : 'Notify at 8:00 AM, 12:30 PM and 6:30 PM for breakfast, lunch and dinner. On Android they still fire when Tomo is closed.'
             }
-            checked={Boolean(prefs.mealReminders)}
+            checked={Boolean(draft.mealReminders)}
             onChange={toggleReminders}
-            disabled={permission === 'unsupported' || permission === 'denied'}
+            disabled={permission === 'unsupported'}
           />
 
-          <div className="border-t border-line pt-3 space-y-3">
-            <p className="text-body font-semibold text-ink">Account</p>
-            {authUser ? (
-              <div className="space-y-2">
-                <p className="text-sm text-ink-mute text-pretty">
-                  Signed in with Google as {authUser.email || authUser.id}.
-                </p>
-                <button
-                  type="button"
-                  onClick={onSignOut}
-                  className="ui-btn-secondary w-full"
-                >
-                  Sign out
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <p className="text-sm text-ink-mute text-pretty">
-                  {guestMode
-                    ? 'You are using Tomo as a guest. Your data stays on this device.'
-                    : 'Sign in with Google to sync and share.'}
-                </p>
-                <button
-                  type="button"
-                  onClick={onSignIn}
-                  disabled={signingIn}
-                  className="ui-btn-primary w-full"
-                >
-                  {signingIn && <span className="ui-spinner" aria-hidden="true" />}
-                  Sign in with Google
-                </button>
-                <p className="text-sm text-ink-mute text-pretty">
-                  By signing in you agree to our{' '}
-                  <a href="/terms" className="underline underline-offset-2">Terms and Services</a>.
-                </p>
-              </div>
-            )}
-          </div>
+          <section className="space-y-2 border-t border-line pt-4">
+            <h3 className="text-body font-semibold text-ink">Try Tomo for Android</h3>
+            <p className="text-sm text-ink-mute text-pretty">
+              Install the Android app for home-screen access, the Back button,
+              meal notifications and the full offline experience.
+            </p>
+            <a
+              href={APK_URL}
+              download
+              onClick={handleDownloadApk}
+              aria-disabled={downloadingApk}
+              className={`ui-btn-primary w-full ${downloadingApk ? 'pointer-events-none opacity-70' : ''}`}
+            >
+              {downloadingApk ? (
+                <>
+                  <span className="ui-spinner" aria-hidden="true" />
+                  Downloading…
+                </>
+              ) : (
+                <>
+                  <IconDownload width={16} height={16} />
+                  Download Android app
+                </>
+              )}
+            </a>
+            <p className="text-meta text-ink-mute text-pretty">
+              Free APK. If Android asks, allow installs from your browser for this
+              one file.
+            </p>
+          </section>
 
-          <div className="border-t border-line pt-3 space-y-2">
+          <section className="space-y-2 border-t border-line pt-4">
+            <h3 className="text-body font-semibold text-ink">Offline check</h3>
+            <p className="text-sm text-ink-mute text-pretty">
+              Test what works with no internet on this device and see install
+              steps for your phone.
+            </p>
+            <button type="button" onClick={onOpenOffline} className="ui-btn-secondary w-full">
+              <IconCheckCircle width={16} height={16} />
+              Run offline check
+            </button>
+          </section>
+
+          <section className="space-y-2 border-t border-line pt-4">
+            <h3 className="text-body font-semibold text-ink">App updates</h3>
             {updateInfo?.available ? (
               <button
                 type="button"
-                disabled={syncingUpdate}
-                onClick={async () => {
-                  setSyncingUpdate(true);
-                  await applyAppUpdate((msg) => setUpdateStatus(msg));
-                  setSyncingUpdate(false);
-                }}
+                disabled={applyingUpdate}
+                onClick={handleApplyUpdate}
                 className="ui-btn-primary w-full disabled:opacity-60"
               >
-                {syncingUpdate ? 'Syncing update…' : 'Sync update inside Tomo'}
+                {applyingUpdate && <span className="ui-spinner" aria-hidden="true" />}
+                {applyingUpdate ? 'Updating…' : 'Update now'}
               </button>
             ) : (
               <button
@@ -196,29 +529,73 @@ export default function SystemSettings({
               </button>
             )}
             {updateStatus && (
-              <p className="text-sm text-ink-mute text-pretty">{updateStatus}</p>
+              <p className="text-sm text-ink-mute text-pretty" role="status">
+                {updateStatus}
+              </p>
             )}
-            <a href="/landing" className="text-sm font-semibold text-ink underline underline-offset-2">
-              About Tomo
-            </a>
             <p className="text-sm text-ink-mute text-pretty">
-              By signing in you agree to our{' '}
-              <a href="/terms" className="underline underline-offset-2">Terms and Services</a>.
+              Online answers need the latest app version and an internet
+              connection. Offline mode keeps working with the downloaded model.
             </p>
-          </div>
+          </section>
 
-          <p className="text-label text-ink-mute">
+          <section className="space-y-2 border-t border-line pt-4">
+            <h3 className="text-body font-semibold text-ink">About Tomo</h3>
+            {onReplayOnboarding && (
+              <button
+                type="button"
+                onClick={onReplayOnboarding}
+                className="ui-btn-secondary w-full"
+              >
+                Replay setup guide
+              </button>
+            )}
+            <div className="flex flex-wrap gap-x-4">
+              <a href="/landing" className="ui-link">
+                About Tomo
+              </a>
+              <a href="/terms?from=app" className="ui-link">
+                Terms and Services
+              </a>
+            </div>
+            <p className="text-sm text-ink-mute text-pretty">
+              Tomo has no account. Your kitchen, chat, cooked meals and recipes
+              stay on this device.
+            </p>
+          </section>
+
+          <p className="border-t border-line pt-3 text-label font-semibold text-ink-mute">
             TOMO — Today&apos;s Original Meal Options
           </p>
         </div>
-      </motion.div>
-    </motion.div>
+
+        <footer className="flex flex-none flex-col gap-2 border-t border-line bg-paper px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {saveError && (
+            <p className="text-sm font-semibold text-tomato-deep text-pretty" role="alert">
+              {saveError}
+            </p>
+          )}
+          {!dirty && !saveError && (
+            <p className="text-sm text-ink-mute">Everything is saved.</p>
+          )}
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={!dirty || saving}
+            className="ui-btn-primary w-full"
+          >
+            {saving && <span className="ui-spinner" aria-hidden="true" />}
+            {saving ? 'Saving…' : 'Save changes'}
+          </button>
+        </footer>
+      </div>
+    </div>
   );
 }
 
 function ToggleRow({ label, description, checked, onChange, disabled }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-t border-line pt-3 first:border-t-0 first:pt-0">
+    <div className="flex items-start justify-between gap-3 border-t border-line pt-4">
       <div className="min-w-0">
         <p className="text-body font-semibold text-ink">{label}</p>
         <p className="mt-0.5 text-sm text-ink-mute text-pretty">{description}</p>
@@ -227,9 +604,10 @@ function ToggleRow({ label, description, checked, onChange, disabled }) {
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={label}
         disabled={disabled}
         onClick={onChange}
-        className="inline-flex min-h-10 flex-none items-center gap-2 rounded-md border border-line-strong bg-paper px-3 text-sm font-semibold text-ink transition-colors hover:border-ink disabled:opacity-40"
+        className="ui-toggle"
       >
         <span
           className={`inline-block size-3 rounded-xs border-2 ${

@@ -1,0 +1,69 @@
+package app.tomo.kitchen;
+
+import android.Manifest;
+import android.os.Build;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+@CapacitorPlugin(
+    name = "TomoReminders",
+    permissions = {
+        @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })
+    }
+)
+public class TomoRemindersPlugin extends Plugin {
+
+    @PluginMethod
+    public void requestPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33) {
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            call.resolve(ret);
+            return;
+        }
+        if (getPermissionState("notifications") == PermissionState.GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            call.resolve(ret);
+            return;
+        }
+        requestPermissionForAlias("notifications", call, "onPermissionResult");
+    }
+
+    @PermissionCallback
+    private void onPermissionResult(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("granted", getPermissionState("notifications") == PermissionState.GRANTED);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void scheduleMeals(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        TomoReminderReceiver.scheduleMeals(getContext(), enabled);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void scheduleTimer(PluginCall call) {
+        String id = call.getString("id", "cook");
+        Integer seconds = call.getInt("seconds", 60);
+        String title = call.getString("title", "Timer finished");
+        String body = call.getString("body", "Your food is ready.");
+        TomoReminderReceiver.scheduleTimer(getContext(), id, seconds != null ? seconds : 60, title, body);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void cancelTimer(PluginCall call) {
+        String id = call.getString("id", "cook");
+        TomoReminderReceiver.cancelTimer(getContext(), id);
+        call.resolve();
+    }
+}

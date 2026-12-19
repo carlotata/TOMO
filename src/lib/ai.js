@@ -1,71 +1,269 @@
-// Shared prompt and text helpers for the language-model answers.
-// The plain RAG result (askNib) is always the source of recipe cards and the
-// fallback answer, so the model only rewrites short grounded answers. It may
-// also propose one simple new recipe using only kitchen ingredients; that
-// recipe is learned and kept on the device.
+// Shared prompt and text helpers for Nib's language-model answers. Nib chats
+// directly with the cook using Tomo Cloud (Online mode) or the downloaded
+// Tomo Model (Offline mode). There is no local recipe-retrieval fallback.
 
 import { INGREDIENT_MAP } from './ingredients.js';
 
-export const SYSTEM_PROMPT =
-  "You are Nib, the Tomo kitchen helper. Use the recipes and kitchen facts in the message first. Do not invent amounts, brands or steps you cannot explain simply. Write 1 to 3 short sentences in plain, friendly English. Name the best recipe and say what is still missing from the kitchen. Do not use lists, markdown or symbols. If no given recipe fits, you may add up to 2 new simple recipes using only ingredients named in the kitchen. Give each a clear, appetising name (not just the ingredient list). Put each new recipe on its own last line in this exact format: LEARN: {\"title\":\"Tomato Egg Skillet\",\"time\":15,\"serves\":2,\"level\":\"Easy\",\"category\":\"Quick bite\",\"ingredients\":[\"egg\",\"tomato\",\"olive oil\"],\"steps\":[\"Step one.\",\"Step two.\"],\"description\":\"One short sentence.\"} The LEARN line is hidden from the cook and saved on their device.";
+const LEARN_FORMAT =
+  'LEARN: {"title":"Tomato Egg Skillet","time":15,"serves":2,"level":"Easy","category":"Quick bite","ingredients":["egg","tomato","cooking oil"],"steps":["Beat 3 eggs with a pinch of salt.","Heat 1 tbsp oil in a pan over medium heat, about 1 minute.","Cook the tomato for 3 minutes until soft, then add the egg and stir for 2 minutes until just set."],"description":"One short sentence."}';
 
-function nameOf(id) {
+const RECIPE_RULES =
+  'When you give a recipe or suggest a meal, always make it detailed and practical: ' +
+  'state how many people it serves (choose a sensible number yourself, or use the number the cook gives you; adjust amounts if the number changes), ' +
+  'total time in minutes, heat level, approximate amounts (for example 1 cup rice, 1 tbsp oil, a pinch of salt, 1/4 tsp pepper, 1 clove garlic), ' +
+  'and numbered steps that say how long to cook or boil and what to look for (colour, smell, texture, "until soft", "until the egg is set", "until piping hot"). ' +
+  'Include a short "Look out for" tip when useful (for example do not let garlic burn, cook chicken until no pink remains, taste before adding more salt). ' +
+  'Use 3 to 6 short numbered steps. Keep it warm and clear, never stiff. Keep the whole visible answer under 220 words so the hidden LEARN line always fits. ' +
+  'Always finish the answer completely. Use only water, salt, pepper and other basics that are in the kitchen list, or say plainly when something is missing. Never claim the kitchen is missing ingredients that are on the list.';
+
+export function systemPrompt({ country = '' } = {}) {
+  const place = country
+    ? `The cook is in ${country}. Adjust meal ideas, seasonings and cooking style to home cooking from ${country} when it fits the ingredients.`
+    : 'The cook has not set a country yet. Ask or pick a cooking style that fits the ingredients.';
+  return (
+    'You are Nib, the warm, upbeat cooking helper inside Tomo. Chat like a friendly kitchen friend: short, clear, practical, never stiff or robotic. ' +
+    `${place} ` +
+    'To match recipes against the kitchen, ticked ingredients count as at home. If the cook asks what to cook with specific ingredients, treat those ingredients as available. Treat other ingredients as missing unless they are in the kitchen list. ' +
+    'Answer any cooking question: what to cook now, swaps, timing, meal ideas, or how to cook a dish. ' +
+    'For a quick meal idea, name the dish, say in one line why it works and who it serves, then give the detailed numbered steps. ' +
+    `${RECIPE_RULES} ` +
+    'Never use markdown symbols like asterisks, hash signs or backticks. Do not invent brands or unsafe advice. ' +
+    'When you give a full new recipe, add one hidden LEARN line at the very end of your answer, on its own line, never inside a sentence. Use exactly this one-line JSON shape and make sure the JSON is valid: ' +
+    `${LEARN_FORMAT} ` +
+    'The steps inside LEARN must be the same detailed steps you show the cook, with times and amounts. Put at most 2 LEARN lines per answer and only at the end. List ingredients using names from the kitchen list or basics (salt, black pepper, cooking oil, vinegar, soy sauce, garlic, onion). ' +
+    'Never mention LEARN, JSON or hidden notes in the visible answer. The LEARN line is hidden from the cook and saved on their device.'
+  );
+}
+
+export const SYSTEM_PROMPT = systemPrompt();
+
+function defaultNameOf(id) {
   return INGREDIENT_MAP[id]?.name || id;
 }
 
-export function buildPrompt(query, have, rag, accountStatus = 'guest') {
+function cleanHistory(history, maxMessages = 8) {
+  if (!Array.isArray(history)) return [];
+  return history
+    .filter((message) => message && (message.role === 'user' || message.role === 'assistant'))
+    .slice(-maxMessages)
+    .map((message) => {
+      const text =
+        message.role === 'user'
+          ? String(message.text || '')
+          : (Array.isArray(message.paragraphs) ? message.paragraphs : []).join(' ');
+      return { role: message.role, text: text.replace(/\s+/g, ' ').trim().slice(0, 700) };
+    })
+    .filter((message) => message.text);
+}
+
+// Builds the user turn for Gemini / the Tomo Model. The kitchen, country and
+// recent chat give the model context without any local retrieval step.
+export function buildPrompt({
+  text,
+  have,
+  customItems = [],
+  history = [],
+  country = '',
+  randomStyle = '',
+  nameOf = defaultNameOf,
+}) {
   const lines = [];
-  const haveNames = [...have].map(nameOf);
-  lines.push(`Kitchen: ${haveNames.length ? haveNames.join(', ') : 'nothing ticked yet'}.`);
-  lines.push(`Account: ${accountStatus}. Guest chat has no cross-device memory; signed-in chat can persist.`);
-  lines.push('Recipes:');
-  const top = (rag.suggestions || []).slice(0, 3);
-  if (top.length === 0) lines.push('(none matched the question)');
-  top.forEach((item, index) => {
-    const recipe = item.recipe;
-    const missing = item.missing.map(nameOf).join(', ');
+  if (country) lines.push(`Cook's country: ${country}.`);
+  const haveNames = [...have].map((id) => nameOf(id, customItems));
+  lines.push(
+    `Kitchen: ${haveNames.length ? haveNames.join(', ') : 'nothing ticked yet'}.`
+  );
+  if (randomStyle) {
+    lines.push(`Randomizer style: ${randomStyle}.`);
     lines.push(
-      `${index + 1}. ${recipe.title} (${recipe.time} min, serves ${recipe.serves}, ${recipe.level}, ${recipe.category}): ${recipe.description} Kitchen has ${item.haveCount} of ${item.total}. ${
-        item.missing.length ? `Missing: ${missing}.` : 'Nothing missing.'
-      } Steps: ${recipe.steps.slice(0, 2).join(' ')}`
+      'Randomizer request: pick ONE meal in this style. Do not ask questions and do not give a menu. Name the dish, say how many it serves and why it works, then give the detailed steps with times, amounts and what to look out for, and end with one LEARN line.'
     );
-  });
-  lines.push(`Plain answer: ${(rag.paragraphs || []).join(' ')}`);
-  lines.push(`Question: ${query}`);
+  }
+  const recent = cleanHistory(history);
+  if (recent.length > 0) {
+    lines.push('Recent chat:');
+    recent.forEach((message) => {
+      lines.push(`${message.role === 'user' ? 'Cook' : 'Nib'}: ${message.text}`);
+    });
+  }
+  lines.push(`Cook: ${text}`);
   return lines.join('\n');
+}
+
+// Cuts anything from the first hidden LEARN marker onward, so raw JSON never
+// reaches the chat bubble, even while the answer is streaming.
+function stripLearn(raw) {
+  const text = String(raw || '').replace(/\r/g, '');
+  const index = text.search(/\bLEARN\s*:/i);
+  return index >= 0 ? text.slice(0, index) : text;
 }
 
 // Turns raw model text into clean display paragraphs. LEARN lines are hidden.
 export function splitAnswer(raw) {
-  return String(raw || '')
-    .replace(/\r/g, '')
-    .split('\n')
-    .filter((line) => !/^\s*LEARN\s*:/i.test(line))
-    .join('\n')
+  return stripLearn(raw)
+    .replace(/```[a-z]*\n?/gi, '')
     .replace(/[*#`_]/g, '')
     .split(/\n+/)
-    .map((line) => line.replace(/^\s*[-•]\s*/, '').trim())
+    .map((line) => line.replace(/^\s*[-•]\s*/, '').trim().slice(0, 1200))
     .filter(Boolean)
-    .slice(0, 6);
+    .slice(0, 18);
 }
 
-// Pulls up to 3 LEARN: JSON lines out of a raw model answer.
-export function extractLearned(raw) {
-  const found = [];
-  const lines = String(raw || '').replace(/\r/g, '').split('\n');
-  for (const line of lines) {
-    const match = line.match(/^\s*LEARN\s*:\s*(.+)$/i);
-    if (!match) continue;
-    const body = match[1].trim().replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
-    try {
-      const parsed = JSON.parse(body);
-      if (parsed && typeof parsed.title === 'string') found.push(parsed);
-    } catch {
-      // Ignore a broken LEARN line; the visible answer still shows.
+// Reads a JSON object from text[pos...] where text[pos] is "{". Returns the
+// parsed value and the index after it, or null when the braces do not balance.
+function readJsonObject(text, pos) {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = pos; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
     }
-    if (found.length >= 3) break;
+    if (ch === '"') inString = true;
+    else if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        const body = text.slice(pos, i + 1);
+        try {
+          return { value: JSON.parse(body), end: i + 1 };
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+// Pulls up to 2 LEARN JSON objects out of a raw model answer, even if the
+// model put extra text on the same line or split the JSON over lines.
+export function extractLearned(raw) {
+  const text = String(raw || '').replace(/\r/g, '');
+  const found = [];
+  const marker = /LEARN\s*:/gi;
+  let match;
+  while ((match = marker.exec(text)) && found.length < 2) {
+    let pos = match.index + match[0].length;
+    while (pos < text.length && /[\s`]/.test(text[pos])) pos += 1;
+    if (text[pos] !== '{') continue;
+    const read = readJsonObject(text, pos);
+    if (!read) continue;
+    const parsed = read.value;
+    if (parsed && typeof parsed.title === 'string') found.push(parsed);
+    marker.lastIndex = read.end;
   }
   return found;
+}
+
+// Prompt for the Recipes page "Today's ideas" rail.
+export const IDEAS_SYSTEM =
+  'You are Nib, Tomo\'s cooking helper. Return ONLY one compact JSON array of 5 meal ideas. ' +
+  'No markdown, no code fences, no LEARN lines, no explanation, no spaces or newlines outside strings. ' +
+  'Format example: [{"title":"Egg Fried Rice","why":"Fast dinner from staples","time":15,"serves":2,"ingredients":["egg","rice"]},...]. ' +
+  'Every item has exactly these keys: title, why, time, serves, ingredients. ' +
+  'Title under 30 characters, why under 60 characters, time in minutes, serves a number, at most 3 ingredients in lowercase. ' +
+  'Use ingredients from the kitchen list first, then common basics (salt, pepper, oil, garlic, onion). ' +
+  'Make the five ideas different from each other.';
+
+export function buildIdeasPrompt({
+  have,
+  customItems = [],
+  country = '',
+  nameOf = defaultNameOf,
+  hour = new Date().getHours(),
+}) {
+  const haveNames = [...have].map((id) => nameOf(id, customItems));
+  const daypart =
+    hour < 11 ? 'breakfast' : hour < 15 ? 'lunch' : hour < 21 ? 'dinner' : 'a late snack';
+  return [
+    country ? `Cook's country: ${country}.` : 'Country not set.',
+    `It is ${daypart} for the cook.`,
+    `Kitchen: ${haveNames.length ? haveNames.join(', ') : 'nothing ticked yet'}.`,
+    'Suggest 5 simple meals for today. Return only the JSON array.',
+  ].join('\n');
+}
+
+// Pulls every complete {...} object out of text, even when the model output
+// was cut off mid-array. Strings and escapes are skipped so braces in text do
+// not confuse the depth count.
+function extractIdeaObjects(source) {
+  const results = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  let escaped = false;
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+    } else if (char === '{') {
+      if (depth === 0) start = index;
+      depth += 1;
+    } else if (char === '}' && depth > 0) {
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        try {
+          results.push(JSON.parse(source.slice(start, index + 1)));
+        } catch {
+          // Skip a malformed object and keep the rest.
+        }
+        start = -1;
+      }
+    }
+  }
+  return results;
+}
+
+export function parseIdeas(raw) {
+  const text = String(raw || '')
+    .replace(/\r/g, '')
+    .replace(/```(?:json)?/gi, '')
+    .replace(/^[^{[]*/, '');
+  if (!text) return [];
+  let list = [];
+  const start = text.indexOf('[');
+  const end = text.lastIndexOf(']');
+  if (start >= 0 && end > start) {
+    try {
+      const parsed = JSON.parse(text.slice(start, end + 1));
+      if (Array.isArray(parsed)) list = parsed;
+    } catch {
+      // Fall back to keeping the complete objects below.
+    }
+  }
+  if (list.length === 0) list = extractIdeaObjects(text);
+  const out = [];
+  for (const item of list) {
+    if (!item || typeof item.title !== 'string') continue;
+    const title = item.title.trim().slice(0, 60);
+    if (!title) continue;
+    const time = Number.parseInt(item.time, 10);
+    const serves = Number.parseInt(item.serves, 10);
+    const ingredients = (Array.isArray(item.ingredients) ? item.ingredients : [])
+      .map((value) => String(value || '').trim())
+      .filter(Boolean)
+      .slice(0, 8);
+    out.push({
+      title,
+      why: String(item.why || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+      time: Number.isFinite(time) && time > 0 ? Math.min(time, 240) : 20,
+      serves: Number.isFinite(serves) && serves > 0 ? Math.min(serves, 12) : 2,
+      ingredients,
+    });
+    if (out.length >= 6) break;
+  }
+  return out;
 }
 
 // Stores only the fields we persist for an assistant message.
@@ -74,12 +272,10 @@ export function forStorage(message) {
     id: message.id,
     role: message.role,
     threadId: message.threadId || 'main',
-    paragraphs: message.paragraphs ?? [],
-    plain: message.plain ?? [],
-    suggestions: message.suggestions ?? [],
-    source: message.source ?? 'rag',
-    learned: message.learned ?? [],
-    generated: message.generated ?? [],
+    paragraphs: Array.isArray(message.paragraphs) ? message.paragraphs : [],
+    source: message.source ?? 'online',
+    notice: message.notice ?? '',
+    generated: Array.isArray(message.generated) ? message.generated : [],
     createdAt: message.createdAt,
     synced: false,
   };
