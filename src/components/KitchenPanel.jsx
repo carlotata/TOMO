@@ -26,14 +26,13 @@ function IngredientImage({ id, name, className = 'size-14' }) {
     );
   }
   return (
-    <img
-      src={ingredientImage(id)}
-      alt=""
-      loading="lazy"
-      draggable="false"
-      onError={() => setFailed(true)}
-      className={`flex-none select-none object-contain ${className}`}
-    />
+    <svg
+      className={`flex-none select-none ${className}`}
+      aria-hidden="true"
+      role="img"
+    >
+      <use href={ingredientImage(id)} />
+    </svg>
   );
 }
 
@@ -307,7 +306,14 @@ export default function KitchenPanel({
               <section key={group.id} className="border-t border-line">
                 <button
                   type="button"
-                  onClick={() => setGroupOpen((prev) => ({ ...prev, [group.id]: !open }))}
+                  onClick={() =>
+                    setGroupOpen(() => {
+                      const next = {};
+                      for (const item of groups) next[item.id] = false;
+                      next[group.id] = !open;
+                      return next;
+                    })
+                  }
                   aria-expanded={open}
                   aria-controls={`kitchen-group-${group.id}`}
                   className="flex min-h-12 w-full items-center justify-between gap-2 py-2 text-left"

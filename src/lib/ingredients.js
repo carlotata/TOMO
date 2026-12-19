@@ -92,7 +92,11 @@ export const INGREDIENT_MAP = Object.fromEntries(
   INGREDIENTS.map((item) => [item.id, item])
 );
 
-// Locally stored picture for an ingredient (see scripts/make-ingredient-images.mjs).
+// Locally stored picture for an ingredient. All pictures live in one SVG
+// sprite so the kitchen image style needs a single request.
 export function ingredientImage(id) {
-  return `/ingredients/${String(id || '').trim().toLowerCase().replace(/\s+/g, '-')}.svg`;
+  return `/ingredients/sprite.svg#${String(id || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')}`;
 }
