@@ -1,11 +1,11 @@
 // Tomo offline service worker.
 // Precache on install: the app shell, the icons, the mascot and the entry JS,
 // CSS and font files except the lazy WebLLM library (the build fills in
-// __BUILT_ASSETS__). Lazy route and panel chunks are cached by the fetch
-// handler on first use. Then serve everything cache-first so the app, the chat
-// panel and the Nib assistant work with no network after the first visit. The
-// downloaded Tomo Model lives in webllm/* caches and is never deleted by a
-// Tomo app update.
+// __BUILT_ASSETS__). Lazy route and panel chunks and the ingredient pictures
+// are cached by the fetch handler on first use, so install stays small. Then
+// serve everything cache-first so the app, the chat panel and the Nib
+// assistant work with no network after the first visit. The downloaded Tomo
+// Model lives in webllm/* caches and is never deleted by a Tomo app update.
 
 // Inside the Android APK the page is served from https://localhost. The APK
 // does not use the service worker, so any worker from an older APK clears its

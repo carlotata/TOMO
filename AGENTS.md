@@ -207,13 +207,14 @@ fix the cause of any failure. Do not add a test framework unless asked.
   precached by the service worker.
 - PWA: `public/manifest.webmanifest`; `sw.template.js` is filled with the
   app shell (static import closure of the entry and workspace `App` chunks),
-  fonts and every `/ingredients/*.svg` picture by the `tomo-sw` Vite plugin during
+  fonts by the `tomo-sw` Vite plugin during
   build and emitted as `dist/sw.js`, with `dist/version.json` (`build`,
   `buildTime`, `apkUrl`, full asset `files`). Precache includes `/`,
-  `/index.html`, icons, manifest, Nib portrait, ingredient pictures and shell assets. Lazy
+  `/index.html`, icons, manifest, Nib portrait and shell assets. Lazy
   route and panel chunks (Landing, Terms, Onboarding, KitchenPanel, RecipeList,
-  overlays) and WebLLM are not precached; the fetch handler caches lazy chunks
-  on first use. The worker deletes only old `tomo-*` caches; `webllm/*` stays.
+  overlays), the WebLLM library and the `/ingredients/*.svg` pictures are not
+  precached; the fetch handler caches them on first use (the kitchen caches
+  the pictures when it first opens). The worker deletes only old `tomo-*` caches; `webllm/*` stays.
   `src/main.jsx` registers it only in production on the web (`!native`). Do not
   manually create `public/sw.js`. The APK does not use the service worker.
   Native boot unregisters any old worker and deletes `tomo-*` caches (keeping

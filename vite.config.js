@@ -80,21 +80,20 @@ function tomoServiceWorker() {
         .filter(([file]) => /\.(js|css|woff2?|ttf|html)$/.test(file))
         .map(([file]) => '/' + file)
         .sort();
-      // Every ingredient picture is a small standalone SVG, so the kitchen
-      // image style and the landing demo work offline right after install.
+      // Ingredient pictures are not precached: the kitchen caches them on the
+      // first use through the service worker fetch handler. The Android OTA
+      // list still carries them so the APK bundle stays complete.
       const ingredientAssets = readdirSync(resolve('public/ingredients'))
         .filter((name) => name.endsWith('.svg'))
         .map((name) => `/ingredients/${name}`)
         .sort();
       const shellFiles = collectShellFiles(bundle);
-      const precacheBuilt = [
-        ...builtEntries
-          .filter(([file]) => /\.(js|css|woff2?|ttf)$/.test(file))
-          .filter(([, item]) => !isWebllmChunk(item))
-          .filter(([file]) => shellFiles.has(file) || /\.(woff2?|ttf)$/.test(file))
-          .map(([file]) => '/' + file),
-        ...ingredientAssets,
-      ].sort();
+      const precacheBuilt = builtEntries
+        .filter(([file]) => /\.(js|css|woff2?|ttf)$/.test(file))
+        .filter(([, item]) => !isWebllmChunk(item))
+        .filter(([file]) => shellFiles.has(file) || /\.(woff2?|ttf)$/.test(file))
+        .map(([file]) => '/' + file)
+        .sort();
       const template = readFileSync(
         new URL('./sw.template.js', import.meta.url),
         'utf8'
@@ -119,6 +118,7 @@ function tomoServiceWorker() {
           '/apple-touch-icon.png',
           '/nib.png',
           ...precacheBuilt,
+          ...ingredientAssets,
           ...allBuilt.filter((file) => file !== '/sw.js' && !/(^|\/)lib-/.test(file)),
         ]),
       ];

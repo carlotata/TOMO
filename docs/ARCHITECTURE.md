@@ -325,10 +325,12 @@ does not touch them. Any hosted change needs the user's OK first; see
   static import closure of the entry and workspace `App` chunks (shell JS and
   CSS), font files, `${BUILD_ID}`, the precache list and the full asset list,
   and emits `dist/sw.js` and `dist/version.json`. The precache includes `/`,
-  `/index.html`, the manifest, icons, Nib portrait, all `/ingredients/*.svg`
-  pictures and the shell assets. Lazy route and panel chunks and the WebLLM library are not
-  precached; the fetch handler caches lazy chunks on first use. `version.json`
-  still lists every built asset for updates.
+  `/index.html`, the manifest, icons, Nib portrait and the shell assets. Lazy
+  route and panel chunks, the WebLLM library and the `/ingredients/*.svg`
+  pictures are not precached; the fetch handler caches them on first use, so
+  the kitchen caches the pictures when it first opens. `version.json` still
+  lists every built asset, and the `/ingredients/*.svg` pictures, for Android
+  updates.
 - On activate, the worker deletes only older `tomo-*` caches, so downloaded
   `webllm/*` model files stay.
 - The worker is registered only in production on the web / installed PWA
