@@ -1,7 +1,7 @@
 {
   "name": "Tomo — Cook from what you have",
   "short_name": "Tomo",
-  "description": "Tick what is in your kitchen, see 40 simple recipes sorted by what you can cook now, and ask Nib for ideas offline.",
+  "description": "Tick what is in your kitchen, then ask Nib what to cook. Nib writes a meal around your real ingredients and adapts it to your country. No recipe catalogue.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
