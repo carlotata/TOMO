@@ -16,6 +16,7 @@ import {
   IconKitchen,
   IconList,
   IconMenu,
+  IconPlay,
   IconShuffle,
 } from './lib/icons.jsx';
 
@@ -24,6 +25,8 @@ import {
 const APK_URL =
   'https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk';
 const RELEASE_URL = 'https://github.com/carlotata/TOMO/releases/tag/apk';
+const PROMO_VIDEO_URL =
+  'https://github.com/carlotata/TOMO/raw/main/video/out/tomo-promo.mp4';
 
 function enterApp() {
   try {
@@ -240,6 +243,7 @@ export default function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuClosing, setMenuClosing] = useState(false);
   const [headerHidden, setHeaderHidden] = useState(false);
+  const [videoOpen, setVideoOpen] = useState(false);
   const closeBtnRef = useRef(null);
   const menuBtnRef = useRef(null);
   const menuCloseTimerRef = useRef(null);
@@ -271,6 +275,15 @@ export default function Landing() {
   closeMenuRef.current = closeMenu;
 
   useEffect(() => () => window.clearTimeout(menuCloseTimerRef.current), []);
+
+  useEffect(() => {
+    if (!videoOpen) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') setVideoOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [videoOpen]);
 
   // Full-page menu: Escape closes, body scroll locks, focus moves to close.
   useEffect(() => {
@@ -514,6 +527,14 @@ export default function Landing() {
             >
               Download not starting? Open the release page
             </a>
+            <button
+              type="button"
+              onClick={() => setVideoOpen(true)}
+              className="ui-link inline-flex items-center gap-1.5"
+            >
+              <IconPlay width={14} height={14} />
+              Watch the 30-second promo
+            </button>
           </div>
         </section>
 
@@ -785,6 +806,36 @@ export default function Landing() {
           </div>
         </section>
       </main>
+
+      {videoOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Tomo promo video"
+          onClick={() => setVideoOpen(false)}
+        >
+          <div
+            className="relative w-full max-w-sm"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setVideoOpen(false)}
+              aria-label="Close promo video"
+              className="absolute -top-10 right-0 grid size-9 place-items-center rounded-lg text-cream hover:bg-cream/15"
+            >
+              <IconClose width={20} height={20} />
+            </button>
+            <video
+              src={PROMO_VIDEO_URL}
+              controls
+              playsInline
+              className="w-full rounded-xl border border-line-strong bg-ink"
+            />
+          </div>
+        </div>
+      )}
 
       <footer className="border-t border-line">
         <div className="ui-page flex flex-col gap-2 py-5 text-meta text-ink-mute sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
