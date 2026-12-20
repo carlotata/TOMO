@@ -212,7 +212,12 @@ or `src/lib/scoreRecipes.js` changes.
   web and Android and has a Cancel button
   (`cancelDownload()`) and Delete model. Download state is tracked with a
   completion marker plus the model cache (OPFS backend on both web and
-  Android); delete unloads the engine and refuses while a download is running.
+  Android). `localModel.js` builds the `MLCEngine` itself and calls
+  `reload(id)`, so cancel, delete and timeouts call `unload()` to abort the
+  fetch and stop cache writes. A new load or delete waits for an abandoned
+  load to settle first. The download timer is 15 minutes without progress (not
+  60s) because WebLLM reports progress per shard. Delete unloads the engine and
+  refuses only while a real download is running.
   The WebLLM chunk is lazy and not
   precached by the service worker.
 - Social preview: `index.html` carries the Open Graph and Twitter tags for

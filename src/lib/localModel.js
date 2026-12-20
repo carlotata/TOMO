@@ -204,9 +204,20 @@ let activeDownload = false;
 let loadToken = 0;
 let progressHandler = null;
 let cancelRequested = false;
+// The MLCEngine being loaded or downloaded. Kept so cancel, delete or a
+// timeout can call unload() and abort its in-flight fetch/download.
+let pendingEngine = null;
+// Resolves the wait inside a load when cancel or delete runs.
+let pendingInterrupt = null;
+// Promise of an abandoned load. New loads and deletes wait for it to settle,
+// so old WebLLM writes cannot land in the cache during the next operation.
+let pendingSettle = null;
 const listeners = new Set();
 const LOAD_FROM_CACHE_TIMEOUT_MS = 90_000;
-const DOWNLOAD_STALL_TIMEOUT_MS = 60_000;
+// WebLLM reports progress per completed shard, and a slow link can take many
+// minutes for one large shard. This is only a safety net for a dead download.
+const DOWNLOAD_STALL_TIMEOUT_MS = 15 * 60_000;
+const SETTLE_WAIT_MS = 15_000;
 const DELETE_TIMEOUT_MS = 15_000;
 const FIRST_TOKEN_TIMEOUT_MS = 120_000;
 const NEXT_TOKEN_TIMEOUT_MS = 60_000;
@@ -245,12 +256,15 @@ export function onModelProgress(handler) {
 // the ready marker.
 export function cancelDownload() {
   if (!loading) return;
+  const previous = loading;
   cancelRequested = true;
-  // Drop the in-flight load at once. A stalled WebLLM fetch may never settle,
-  // and it must not keep delete blocked or the next chat stuck waiting.
+  // Drop the in-flight load at once and abort WebLLM so it stops fetching and
+  // writing model files. The next load or delete waits for it to settle.
   loadToken += 1;
   loading = null;
   activeDownload = false;
+  abortActiveEngine();
+  pendingSettle = Promise.resolve(previous).catch(() => {});
   dismissDownloadProgress();
   setDownloadState({
     phase: 'idle',
@@ -260,6 +274,39 @@ export function cancelDownload() {
     text: '',
     error: '',
   });
+}
+
+// Aborts the engine instance that is still loading or downloading. WebLLM
+// stops its fetch requests and cache writes on unload().
+function abortActiveEngine() {
+  const instance = pendingEngine;
+  const interrupt = pendingInterrupt;
+  pendingEngine = null;
+  pendingInterrupt = null;
+  if (instance) {
+    try {
+      instance.unload?.();
+    } catch {
+      // The engine may already be closed.
+    }
+  }
+  interrupt?.();
+}
+
+// Waits for an abandoned load to settle before a new load or delete touches
+// the cache. The wait is bounded so a dead promise cannot block the UI.
+async function waitForAbandonedLoad() {
+  const settle = pendingSettle;
+  if (!settle) return;
+  pendingSettle = null;
+  try {
+    await Promise.race([
+      settle,
+      new Promise((resolve) => setTimeout(resolve, SETTLE_WAIT_MS)),
+    ]);
+  } catch {
+    // Ignore; the old load is already abandoned.
+  }
 }
 
 function withTimeout(promise, ms) {
@@ -312,6 +359,7 @@ export function ensureEngine(model) {
     // A ready marker means the weights are already on disk, so this is a
     // cache load, not a download. Keep the two states separate so a slow or
     // stuck load does not show as a download or block delete.
+    await waitForAbandonedLoad();
     const alreadyCached =
       ids.some((id) => readReadyMarker(id)) || (await cacheHasModel(ids));
     if (isNativeApp() && typeof navigator !== 'undefined' && navigator.storage?.persist) {
@@ -325,7 +373,10 @@ export function ensureEngine(model) {
       // Ask for notification permission so the Android download progress bar
       // can show in the notification shade. Best-effort; download continues
       // even if the user declines.
-      await requestDownloadNotificationPermission();
+      await withTimeout(
+        requestDownloadNotificationPermission(),
+        DELETE_TIMEOUT_MS
+      ).catch(() => false);
     }
     for (let i = 0; i < ids.length; i += 1) {
       if (cancelRequested || myToken !== loadToken) break;
@@ -341,76 +392,112 @@ export function ensureEngine(model) {
         error: '',
       });
       let abandoned = false;
-      let stallTimer = null;
-      let rejectStall = null;
-      const stallPromise = new Promise((_, reject) => {
-        rejectStall = reject;
+      let timedOut = false;
+      let loadTimer = null;
+      let instance = null;
+      let releaseTimeout = null;
+      const timeoutPromise = new Promise((resolve) => {
+        releaseTimeout = resolve;
       });
-      const disarmStall = () => {
-        if (stallTimer) clearTimeout(stallTimer);
-        stallTimer = null;
+      pendingInterrupt = () => {
+        abandoned = true;
+        releaseTimeout?.();
       };
-      const armStall = () => {
-        if (alreadyCached) return;
-        disarmStall();
-        stallTimer = setTimeout(() => {
+      const disarmTimer = () => {
+        if (loadTimer) clearTimeout(loadTimer);
+        loadTimer = null;
+      };
+      const armTimer = () => {
+        disarmTimer();
+        const ms = alreadyCached
+          ? LOAD_FROM_CACHE_TIMEOUT_MS
+          : DOWNLOAD_STALL_TIMEOUT_MS;
+        loadTimer = setTimeout(() => {
+          timedOut = true;
           abandoned = true;
-          const err = new Error('The Tomo Model download stopped. Check your connection and try again.');
-          err.code = 'stalled';
-          rejectStall(err);
-        }, DOWNLOAD_STALL_TIMEOUT_MS);
+          try {
+            instance?.unload?.();
+          } catch {
+            // The engine may already be closed.
+          }
+          releaseTimeout?.();
+        }, ms);
       };
-      armStall();
+      const stopInstance = () => {
+        try {
+          instance?.unload?.();
+        } catch {
+          // The engine may already be closed.
+        }
+      };
+      armTimer();
       try {
         const webllm = await loadWebllm();
-        const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend(), opfsAccessMode: cacheAccessMode() };
-        const created = await withTimeout(
-          Promise.race([
-            webllm.CreateMLCEngine(id, {
-              appConfig,
-              initProgressCallback: (report) => {
-                if (cancelRequested || abandoned || myToken !== loadToken) {
-                  throw new Error('Download cancelled');
-                }
-                armStall();
-                const progress = typeof report.progress === 'number' ? report.progress : 0;
-                const text = report.text || '';
-                setDownloadState({
-                  phase: alreadyCached ? 'loading' : 'downloading',
-                  modelId: id,
-                  tier: model?.tier || null,
-                  progress,
-                  text,
-                  error: '',
-                });
-                progressHandler?.({ progress, text });
-                if (!alreadyCached) {
-                  const pct = Math.round(Math.min(1, Math.max(0, progress)) * 100);
-                  if (pct - lastNotifyProgress >= 5 || pct === 0 || pct === 100) {
-                    lastNotifyProgress = pct;
-                    showDownloadProgress(
-                      `${model?.label || 'Tomo Model'} downloading`,
-                      pct,
-                      pct === 0
-                    );
-                  }
-                }
-              },
-            }),
-            stallPromise,
-          ]),
-          alreadyCached ? LOAD_FROM_CACHE_TIMEOUT_MS : 0
-        );
-        disarmStall();
         if (cancelRequested || myToken !== loadToken) {
-          try {
-            await created.unload?.();
-          } catch {
-            // Ignore unload failures after cancel.
-          }
+          disarmTimer();
           break;
         }
-        engine = created;
+        const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend(), opfsAccessMode: cacheAccessMode() };
+        // Create the engine here (not through CreateMLCEngine) so cancel,
+        // delete or a timeout can call unload() and abort its fetch.
+        instance = new webllm.MLCEngine({
+          appConfig,
+          initProgressCallback: (report) => {
+            if (cancelRequested || abandoned || myToken !== loadToken) {
+              stopInstance();
+              const err = new Error('Download cancelled');
+              err.code = 'abandoned';
+              throw err;
+            }
+            armTimer();
+            const progress = typeof report.progress === 'number' ? report.progress : 0;
+            const text = report.text || '';
+            setDownloadState({
+              phase: alreadyCached ? 'loading' : 'downloading',
+              modelId: id,
+              tier: model?.tier || null,
+              progress,
+              text,
+              error: '',
+            });
+            progressHandler?.({ progress, text });
+            if (!alreadyCached) {
+              const pct = Math.round(Math.min(1, Math.max(0, progress)) * 100);
+              if (pct - lastNotifyProgress >= 5 || pct === 0 || pct === 100) {
+                lastNotifyProgress = pct;
+                showDownloadProgress(
+                  `${model?.label || 'Tomo Model'} downloading`,
+                  pct,
+                  pct === 0
+                );
+              }
+            }
+          },
+        });
+        pendingEngine = instance;
+        // reload() swallows an AbortError from unload() and resolves, so the
+        // flags above tell us whether the load was cut short. The race makes
+        // sure a slow abort cannot leave the timer waiting forever.
+        const reloadPromise = instance.reload(id);
+        reloadPromise.catch(() => {});
+        await Promise.race([reloadPromise, timeoutPromise]);
+        disarmTimer();
+        if (pendingEngine === instance) pendingEngine = null;
+        pendingInterrupt = null;
+        if (timedOut) {
+          const err = new Error(
+            alreadyCached
+              ? 'The Tomo Model took too long to load.'
+              : 'The Tomo Model download stopped. Check your connection and try again.'
+          );
+          err.code = alreadyCached ? 'timeout' : 'stalled';
+          throw err;
+        }
+        if (abandoned || cancelRequested || myToken !== loadToken) {
+          stopInstance();
+          break;
+        }
+        engine = instance;
         activeDownload = false;
         writeReadyMarker(id, true);
         if (!alreadyCached) {
@@ -427,10 +514,13 @@ export function ensureEngine(model) {
           text: 'Ready on this device.',
           error: '',
         });
-        return created;
+        return instance;
       } catch (error) {
         abandoned = true;
-        disarmStall();
+        disarmTimer();
+        stopInstance();
+        if (pendingEngine === instance) pendingEngine = null;
+        pendingInterrupt = null;
         lastError = error;
         activeDownload = false;
         if (cancelRequested || myToken !== loadToken) break;
@@ -496,6 +586,7 @@ export function ensureEngine(model) {
 // it finishes so the cook does not lose progress.
 export function unloadEngine() {
   if (loading) return;
+  abortActiveEngine();
   try {
     engine?.unload?.();
   } catch {
@@ -510,12 +601,16 @@ export function unloadEngine() {
 export async function deleteLocalModel() {
   // Refuse only while weights are actually being downloaded.
   if (activeDownload) return false;
-  // A cached-model load may still be running. Invalidate it so delete is
-  // never blocked by a stuck WebGPU load.
+  // A cached-model load may still be running. Abort it so delete is never
+  // blocked by a stuck WebGPU load, and wait for it to settle so it cannot
+  // write files after the cache is cleared.
+  const previous = loading;
+  abortActiveEngine();
   loadToken += 1;
   loading = null;
   cancelRequested = false;
   activeDownload = false;
+  if (previous) pendingSettle = Promise.resolve(previous).catch(() => {});
   try {
     engine?.unload?.();
   } catch {
@@ -533,6 +628,7 @@ export async function deleteLocalModel() {
     error: '',
   });
   try {
+    await waitForAbandonedLoad();
     const webllm = await loadWebllm();
     const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend(), opfsAccessMode: cacheAccessMode() };
     for (const m of [LITE_MODEL, FULL_MODEL]) {

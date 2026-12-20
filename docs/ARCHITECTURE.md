@@ -255,13 +255,23 @@ and "Clear chat history".
   `frequency_penalty: 0.25`, `presence_penalty: 0.2`, `max_tokens: 1200`, and
   the shorter `localSystemPrompt({ country })` so a small model finishes the
   steps and the hidden `LEARN:` line (no recipe card before).
+- `localModel.js` creates the WebLLM `MLCEngine` itself (not through
+  `CreateMLCEngine`) and calls `reload(id)`. It keeps the engine instance so
+  cancel, delete or a timeout can call `unload()`, which aborts the in-flight
+  fetch requests and stops cache writes. Each engine load has a timer: 90s when
+  loading an already-cached model, and 15 minutes with no progress for a
+  download (WebLLM reports progress per shard, so slow links can go quiet for
+  a long time). A timer stops the engine and shows an error.
 - `cancelDownload()` stops an in-flight download immediately: it clears the
-  download state and sets a cancel flag, so WebLLM throws on the next progress
-  update or its result is discarded. Partial cache files are ignored until a
-  complete download writes the ready marker.
-- Weights live in the browser Cache Storage under `webllm/*`, with a
-  completion marker in `localStorage`. Deleting the model removes those
-  caches and unloads the engine; it is refused while a download is running.
+  download state, aborts the engine, and records the old load promise. A new
+  load or delete waits (up to 15s) for that abandoned load to settle before it
+  touches the cache or clears files, so old WebLLM writes cannot land during
+  the next operation. Partial cache files are ignored until a complete
+  download writes the ready marker.
+- Weights live in OPFS under `tvmjs-opfs-store/webllm`, with a completion
+  marker in `localStorage`. Deleting the model aborts any cache load, waits
+  for it to settle, removes those files and unloads the engine; it is refused
+  only while a real download is running.
 - The WebLLM chunk is a dynamic entry and is not precached by the service
   worker. App updates never delete `webllm/*` caches.
 
