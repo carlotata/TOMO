@@ -240,8 +240,9 @@ export function useNibChat({
           ? 'Tomo Cloud did not answer. Check your connection and try again.'
           : 'The Tomo Model did not answer. Try again or switch to Online mode.'
       );
-    } catch {
+    } catch (error) {
       clearUiTimer();
+      console.error('useNibChat: answer failed', error);
       const parts = splitAnswer(rawText);
       if (controller.signal.aborted && parts.length > 0) {
         await finishAnswer({
@@ -255,10 +256,11 @@ export function useNibChat({
       }
       setMessages((previous) => previous.filter((item) => item.id !== id));
       if (controller.signal.aborted) return;
+      const detail = error?.message ? ` (${String(error.message).slice(0, 120)})` : '';
       await appendSystemNote(
         provider === 'online'
-          ? 'Tomo Cloud could not answer just now. Check your connection and try again.'
-          : 'The Tomo Model could not answer. Try again or switch to Online mode.'
+          ? `Tomo Cloud could not answer just now. Check your connection and try again.${detail}`
+          : `The Tomo Model could not answer. Try again or switch to Online mode.${detail}`
       );
     } finally {
       clearUiTimer();

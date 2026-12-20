@@ -536,7 +536,7 @@ export function ensureEngine(model) {
   cancelRequested = false;
   const ids = candidateIds(model);
   const myToken = ++loadToken;
-  loading = (async () => {
+  const promise = (async () => {
     let lastError = null;
     let lastNotifyProgress = -5;
     const native = isNativeModelDownload();
@@ -841,14 +841,15 @@ export function ensureEngine(model) {
     });
     throw lastError;
   })();
+  loading = promise;
 
-  return loading.then(
+  return promise.then(
     (value) => {
-      if (myToken === loadToken) loading = null;
+      if (loading === promise) loading = null;
       return value;
     },
     (error) => {
-      if (myToken === loadToken) loading = null;
+      if (loading === promise) loading = null;
       throw error;
     }
   );
@@ -963,7 +964,20 @@ async function nextWithTimeout(iterator, ms, signal) {
 // Streams an answer from the loaded on-device model. Callers pass `messages`
 // (multi-turn chat) so WebLLM can reuse its KV cache between turns.
 export async function generateLocal({ model, messages, system, user, onToken, signal }) {
-  const llm = await ensureEngine(model);
+  let llm;
+  try {
+    llm = await ensureEngine(model);
+  } catch (error) {
+    // A previous load may have been superseded or cancelled. Retry once now
+    // that the stale promise has been cleared, so a chat does not silently
+    // fail with a generic "could not answer" note.
+    if (error?.code === 'superseded' || error?.code === 'cancelled' || /superseded|cancelled/i.test(String(error?.message || ''))) {
+      console.warn('generateLocal: retrying after', error?.code || error?.message);
+      llm = await ensureEngine(model);
+    } else {
+      throw error;
+    }
+  }
   if (signal?.aborted) return;
   const stop = () => {
     try {
