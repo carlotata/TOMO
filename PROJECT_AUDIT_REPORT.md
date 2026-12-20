@@ -8,13 +8,13 @@ report lives in its own file).
 
 ## 1. Repository snapshot
 
-- Git: branch `main`, tracking `origin/main`, 102 commits, last commit
-  `4a3210b` (2026-12-20). Remote `https://github.com/carlotata/TOMO.git`.
+- Git: branch `main`, tracking `origin/main`, last commit before this change
+  `0f983d5` (2026-12-20). Remote `https://github.com/carlotata/TOMO.git`.
   (Verified: `git log`, `git status`)
-- The pure-helper test suite (`test/helpers.test.js`, `src/lib/scoreRecipes.js`),
-  the `npm test` script and the matching docs were committed at this refresh,
-  together with this report, so the tree is clean. (Verified:
-  `git status --short`)
+- At this refresh the pure-helper test suite (`test/helpers.test.js`,
+  `src/lib/scoreRecipes.js`), the `npm test` script and the matching docs are
+  already committed. This report is committed with the L7 static files
+  (`public/favicon.ico`, `public/robots.txt`). (Verified: `git status --short`)
 - Packed repo size: 43.37 MiB. (Verified: `git count-objects -vH`)
 - Ignored local files stay out of git: `.env.local`, `dist/`,
   `public/tomo.apk`, `.impeccable/`. (Verified: `git check-ignore`)
@@ -98,12 +98,6 @@ header, so a plain script can call the endpoint. The per-IP limiter applies, and
 `SECURITY.md` lists this as a known risk. No change needed unless the app is
 promoted publicly.
 
-**L7. The live site has no `/favicon.ico` and no `/robots.txt`. (Verified)**
-A request to `https://tomokitchen.vercel.app/favicon.ico` returns 404, and
-`robots.txt` returns 404. The page declares `/icon.svg` and `/icon-192.png`, so
-modern browsers show the right icon. Only old tools and favicon-only clients
-ask for `/favicon.ico`. No rules file means every crawler is allowed.
-
 **L5. Accessibility not verified in a browser. (Unknown)**
 `role="dialog"`/`aria-modal` sites and `useFocusTrap` are in place, there is one
 shell `inert` binding in `src/App.jsx`, and `src/index.css` has reduced-motion
@@ -141,6 +135,12 @@ they are no longer listed as open work:
   (`releases/download/apk/tomo.apk`) is used in the landing page, the Menu,
   `version.json` and `vercel.json`.
 - **L2** `.env.example` started with a stray `[TEMPLATE]` line. Removed.
+- **L7** The live site had no `/favicon.ico` and no `/robots.txt`. Both were
+  404. `public/favicon.ico` is now a 32x32 ICO drawn by
+  `scripts/make-icons.mjs` (same Nib pixel grid), and `public/robots.txt`
+  allows every crawler and blocks `/api/`. The build copies both to `dist/`.
+  (Verified: local build and `npm run preview`; the deployed URLs were not
+  checked after this change because nothing was pushed.)
 - **M3 (part)** No test runner. `npm test` now runs Node's built-in runner over
   18 pure-helper tests, and `AGENTS.md` and `README.md` name the command. The
   suite found a real bug: `extractLearned` dropped a LEARN object that came
@@ -150,29 +150,27 @@ they are no longer listed as open work:
 
 Small and low risk:
 
-1. Serve `/favicon.ico` and a small `robots.txt` (L7). Both are static files in
-   `public/`.
-2. Make the WebLLM chunk exclusion explicit (for example a named manual chunk
+1. Make the WebLLM chunk exclusion explicit (for example a named manual chunk
    plus a build assertion) instead of the `lib-` prefix test (L3).
-3. Check whether the `steps` string split should keep the dot: a text step
+2. Check whether the `steps` string split should keep the dot: a text step
    such as `Boil it.` becomes `Boil it` (M3 test finding).
 
 Larger work, needs approval:
 
-4. Add a light CI workflow that runs `npm test` and `npm run build` on pull
+3. Add a light CI workflow that runs `npm test` and `npm run build` on pull
    requests, once a remote workflow is wanted (M3).
-5. Keyboard and screen-reader pass over the overlays, chat and recipe drawer,
+4. Keyboard and screen-reader pass over the overlays, chat and recipe drawer,
    with findings recorded in the report (L5).
-6. Device pass for the WebGPU download, Android OTA and reminders (L6).
+5. Device pass for the WebGPU download, Android OTA and reminders (L6).
 
 ## 7. Proposed sequence
 
-1. L7 static files plus one build, committed with the report.
-2. L3 manual chunk name and build assertion.
-3. Only after approval: CI, then the accessibility and device passes.
+1. L3 manual chunk name and build assertion.
+2. Only after approval: CI, then the accessibility and device passes.
 
 Each step is a separate Conventional Commit. No push without a request.
 
 ## 8. Open questions
 
-1. Should the app serve `robots.txt` and `favicon.ico` (L7)?
+None open. The L7 question (serve `robots.txt` and `favicon.ico`) is answered by
+the change committed with this report.

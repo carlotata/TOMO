@@ -50,6 +50,10 @@ function insideRoundRect(px, py, x, y, w, h, r) {
 
 // Renders a 64x64 design (same geometry as icon.svg) at `size` with 4x4 supersampling.
 function render(size, maskable) {
+  return png(size, size, renderRgba(size, maskable));
+}
+
+function renderRgba(size, maskable) {
   const SS = 4;
   const scale = 64 / size;
   const rgba = Buffer.alloc(size * size * 4);
@@ -107,7 +111,56 @@ function render(size, maskable) {
       }
     }
   }
-  return png(size, size, rgba);
+  return rgba;
+}
+
+// Single-image 32-bit ICO (BITMAPINFOHEADER, bottom-up BGRA plus a 1-bit mask),
+// so old clients that only ask for /favicon.ico get a real icon.
+function ico(size) {
+  const rgba = renderRgba(size, false);
+  const rowBytes = size * 4;
+  const xor = Buffer.alloc(rowBytes * size);
+  for (let y = 0; y < size; y++) {
+    const src = y * rowBytes;
+    const dst = (size - 1 - y) * rowBytes;
+    for (let x = 0; x < size; x++) {
+      const i = src + x * 4;
+      const o = dst + x * 4;
+      xor[o] = rgba[i + 2];
+      xor[o + 1] = rgba[i + 1];
+      xor[o + 2] = rgba[i];
+      xor[o + 3] = rgba[i + 3];
+    }
+  }
+  const maskRow = Math.ceil(size / 32) * 4;
+  const mask = Buffer.alloc(maskRow * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (rgba[(y * size + x) * 4 + 3] === 0) {
+        const o = (size - 1 - y) * maskRow + (x >> 3);
+        mask[o] |= 0x80 >> (x & 7);
+      }
+    }
+  }
+  const header = Buffer.alloc(40);
+  header.writeUInt32LE(40, 0);
+  header.writeInt32LE(size, 4);
+  header.writeInt32LE(size * 2, 8); // XOR data plus the AND mask
+  header.writeUInt16LE(1, 12);
+  header.writeUInt16LE(32, 14);
+  header.writeUInt32LE(xor.length + mask.length, 20);
+  const image = Buffer.concat([header, xor, mask]);
+  const dir = Buffer.alloc(6);
+  dir.writeUInt16LE(1, 2);
+  dir.writeUInt16LE(1, 4);
+  const entry = Buffer.alloc(16);
+  entry[0] = size;
+  entry[1] = size;
+  entry.writeUInt16LE(1, 4);
+  entry.writeUInt16LE(32, 6);
+  entry.writeUInt32LE(image.length, 8);
+  entry.writeUInt32LE(22, 12);
+  return Buffer.concat([dir, entry, image]);
 }
 
 // Minimal RGBA PNG writer.
@@ -203,6 +256,11 @@ for (const [name, size, maskable] of jobs) {
   writeFileSync(join(out, name), data);
   console.log(name, size + 'x' + size, data.length + ' bytes');
 }
+
+// Fallback icon for clients that request /favicon.ico directly.
+const favicon = ico(32);
+writeFileSync(join(out, 'favicon.ico'), favicon);
+console.log('favicon.ico', '32x32', favicon.length + ' bytes');
 
 // ---------- Android launcher icons and splash screens ----------
 const ANDROID_RES = join(here, '..', 'android', 'app', 'src', 'main', 'res');

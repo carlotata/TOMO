@@ -97,7 +97,7 @@ The installed Android app opens the workspace at `/`.
 | `npm run build` | Build for production and generate `dist/sw.js` and `dist/version.json`. |
 | `npm run preview` | Serve the production build on `127.0.0.1:4173`. |
 | `npm test` | Run the pure-helper tests with `node --test` (no framework). |
-| `node scripts/make-icons.mjs` | Regenerate the PWA PNG icons from Nib. |
+| `node scripts/make-icons.mjs` | Regenerate the PWA icons (PNG and `favicon.ico`) from Nib. |
 | `node scripts/make-ingredient-images.mjs` | Refresh `public/ingredients/*.svg`. |
 
 There is no linter. `npm run build` is the main check. `npm test` runs Node's
@@ -138,7 +138,7 @@ loads the page, so never put a secret key or database password in one.
 | `src/lib/OfflineCheck.jsx` | Offline self-check and install steps. |
 | `src/index.css` | Locked design tokens, shared classes, self-hosted fonts and metric-matched fallback faces. |
 | `public/ingredients/` | Ingredient pictures (Twemoji CC-BY 4.0 + Tomo pictograms). |
-| `public/` | Manifest, icons, Nib portrait. |
+| `public/` | Manifest, icons, `favicon.ico`, `robots.txt`, Nib portrait. |
 | `android/` | Capacitor Android project. |
 | `supabase/` | Legacy SQL schema and migrations. The app does not use Supabase. |
 

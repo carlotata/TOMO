@@ -28,7 +28,7 @@ npm run dev       # Vite dev server on 127.0.0.1:5173, /api/chat proxy included
 npm run build     # production build; emits dist/sw.js and dist/version.json
 npm run preview   # preview build on 127.0.0.1:4173
 npm test          # node --test "test/*.test.js"; pure helpers only, no browser
-node scripts/make-icons.mjs             # regenerate PWA PNG icons and public/nib.png
+node scripts/make-icons.mjs             # regenerate PWA icons (PNG + favicon.ico) and public/nib.png
 node scripts/make-ingredient-images.mjs # re-download ingredient pictures
 ```
 
