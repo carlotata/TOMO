@@ -211,8 +211,9 @@ or `src/lib/scoreRecipes.js` changes.
   the user confirms in onboarding, Menu or Chat settings; download works on
   web and Android and has a Cancel button
   (`cancelDownload()`) and Delete model. Download state is tracked with a
-  completion marker plus `webllm/*` caches; delete unloads the engine and
-  refuses while a download is running. The WebLLM chunk is lazy and not
+  completion marker plus the model cache (OPFS backend on both web and
+  Android); delete unloads the engine and refuses while a download is running.
+  The WebLLM chunk is lazy and not
   precached by the service worker.
 - Social preview: `index.html` carries the Open Graph and Twitter tags for
   `https://tomokitchen.vercel.app/` and points at
@@ -290,9 +291,11 @@ or `src/lib/scoreRecipes.js` changes.
   `https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk`. Do not use
   the `latest` path; a newer release without the APK would break it. The
   landing page keeps the release page as a fallback link. Upload each new APK
-  to the `apk` release tag. Keep the manifest (`allowBackup="false"`, `adjustResize`), light theme
-  (`styles.xml`) and `TomoUpdaterPlugin` hardening (fixed origin, URL prefix,
-  same-origin redirects only, size and file caps, safe paths, single sync).
+  to the `apk` release tag. Keep the manifest (`allowBackup="false"`, `adjustResize`,
+  `SCHEDULE_EXACT_ALARM`), light theme (`styles.xml`), EdgeToEdge with system-bar
+  insets injected as `--sa-*` CSS variables (before first paint via URL params),
+  and `TomoUpdaterPlugin` hardening (fixed origin, URL prefix, same-origin
+  redirects only, size and file caps, safe paths, single sync).
 
 ## Promo video
 

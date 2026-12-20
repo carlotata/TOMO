@@ -472,13 +472,12 @@ export default function SystemSettings({
                           The model could not finish downloading.
                         </p>
                         <p className="mt-0.5 text-sm text-ink-soft text-pretty">
-                          {online ? 'Check your connection and try again.' : 'Connect to the internet and try again.'}
+                          {dl.error
+                            ? String(dl.error).slice(0, 240)
+                            : online
+                              ? 'Check your connection and try again.'
+                              : 'Connect to the internet and try again.'}
                         </p>
-                        {dl.error && (
-                          <p className="mt-1 text-xs text-ink-mute text-pretty break-words">
-                            {String(dl.error).slice(0, 200)}
-                          </p>
-                        )}
                       </div>
                     )}
                     {tierChanged && (
@@ -490,7 +489,7 @@ export default function SystemSettings({
                       <button
                         type="button"
                         onClick={download}
-                        disabled={!online || tierChanged}
+                        disabled={tierChanged}
                         className="ui-btn-primary"
                       >
                         <IconDownload width={16} height={16} />

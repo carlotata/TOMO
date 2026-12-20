@@ -100,12 +100,14 @@ function loadWebllm() {
   return webllmModulePromise;
 }
 
-// Cache backend chosen for this device. The Cache API (default) is evictable
-// and quota-limited on Android WebView, which made large model downloads fail;
-// IndexedDB is more robust there. Web uses the Cache API to keep existing
-// cached models working.
+// Cache backend. OPFS (Origin Private File System) handles large files better
+// than the Cache API or IndexedDB, which hit quota/transaction limits on big
+// model downloads. Used on both web and Android.
 function cacheBackend() {
-  return isNativeApp() ? 'indexeddb' : 'cache';
+  return 'opfs';
+}
+function cacheAccessMode() {
+  return 'async';
 }
 
 const READY_KEY_PREFIX = 'tomo:model-ready:';
@@ -158,7 +160,7 @@ export async function modelCached(model) {
   if (!ready) return false;
   try {
     const webllm = await loadWebllm();
-    const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend() };
+    const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend(), opfsAccessMode: cacheAccessMode() };
     const results = await Promise.all(
       ids.map((id) => webllm.hasModelInCache(id, appConfig).catch(() => false))
     );
@@ -257,7 +259,7 @@ export function ensureEngine(model) {
       });
       try {
         const webllm = await loadWebllm();
-        const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend() };
+        const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend(), opfsAccessMode: cacheAccessMode() };
         const created = await webllm.CreateMLCEngine(id, {
           appConfig,
           initProgressCallback: (report) => {
@@ -374,7 +376,7 @@ export async function deleteLocalModel() {
   });
   try {
     const webllm = await loadWebllm();
-    const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend() };
+    const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend(), opfsAccessMode: cacheAccessMode() };
     for (const m of [LITE_MODEL, FULL_MODEL]) {
       for (const id of candidateIds(m)) {
         try {
