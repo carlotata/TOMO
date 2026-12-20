@@ -1,7 +1,6 @@
 package app.tomo.kitchen;
 
 import android.os.Bundle;
-import androidx.activity.EdgeToEdge;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import java.io.File;
@@ -13,7 +12,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TomoUpdaterPlugin.class);
         registerPlugin(TomoRemindersPlugin.class);
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
+        // Let the system reserve space for the status and navigation bars so the
+        // WebView height matches the usable area on every phone. Drawing behind
+        // the bars (edge-to-edge) relied on CSS env(safe-area-inset-*) which
+        // older Android WebViews do not report, hiding the bottom navigation.
 
         File otaDir = TomoUpdaterPlugin.resolveActiveOtaDir(this);
         Bridge bridge = getBridge();
