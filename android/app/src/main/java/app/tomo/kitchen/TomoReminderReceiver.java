@@ -67,12 +67,15 @@ public class TomoReminderReceiver extends BroadcastReceiver {
             if (next.getTimeInMillis() <= System.currentTimeMillis()) {
                 next.add(Calendar.DAY_OF_YEAR, 1);
             }
-            alarm.setInexactRepeating(
-                AlarmManager.RTC_WAKEUP,
-                next.getTimeInMillis(),
-                AlarmManager.INTERVAL_DAY,
-                pi
-            );
+            // Use an exact alarm so the reminder fires at the set time instead
+            // of being batched/delayed by Doze. Fall back to an inexact
+            // while-idle alarm when exact alarms are not permitted.
+            boolean exact = Build.VERSION.SDK_INT < 31 || alarm.canScheduleExactAlarms();
+            if (exact) {
+                alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.getTimeInMillis(), pi);
+            } else {
+                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.getTimeInMillis(), pi);
+            }
         }
     }
 
@@ -152,5 +155,11 @@ public class TomoReminderReceiver extends BroadcastReceiver {
         String body = intent.getStringExtra("body");
         int notifId = intent.getIntExtra("notif_id", 300);
         showNotification(context, title, body, notifId);
+        // Re-arm the daily meal alarms for their next occurrence (one-shot
+        // exact alarms do not repeat on their own).
+        if (notifId >= 300 && notifId <= 302) {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            if (prefs.getBoolean(KEY_MEALS, false)) scheduleMeals(context, true);
+        }
     }
 }

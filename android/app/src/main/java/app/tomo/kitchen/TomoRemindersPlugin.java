@@ -2,6 +2,7 @@ package app.tomo.kitchen;
 
 import android.Manifest;
 import android.os.Build;
+import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -40,6 +41,19 @@ public class TomoRemindersPlugin extends Plugin {
     private void onPermissionResult(PluginCall call) {
         JSObject ret = new JSObject();
         ret.put("granted", getPermissionState("notifications") == PermissionState.GRANTED);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void checkPermission(PluginCall call) {
+        JSObject ret = new JSObject();
+        boolean granted;
+        if (Build.VERSION.SDK_INT < 33) {
+            granted = NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+        } else {
+            granted = getPermissionState("notifications") == PermissionState.GRANTED;
+        }
+        ret.put("granted", granted);
         call.resolve(ret);
     }
 

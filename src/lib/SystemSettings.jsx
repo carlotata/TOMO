@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { COUNTRIES } from './countries.js';
 import { useFocusTrap } from './useFocusTrap.js';
 import SelectMenu from '../components/SelectMenu.jsx';
@@ -7,6 +7,7 @@ import ServingsStepper from '../components/ServingsStepper.jsx';
 import { clampServings } from './servings.js';
 import { MODEL_TIERS } from './localModel.js';
 import {
+  checkNativeNotificationPermission,
   notificationPermission,
   requestNotificationPermission,
 } from './reminders.js';
@@ -64,7 +65,9 @@ export default function SystemSettings({
   closing = false,
 }) {
   const panelRef = useRef(null);
-  useFocusTrap(panelRef, true);
+  // Focus the panel container itself on open, not the profile-name input, so
+  // opening the Menu does not pop up the on-screen keyboard on Android.
+  useFocusTrap(panelRef, true, panelRef);
 
   const [draft, setDraft] = useState(() => pickDraft(prefs));
   const [permission, setPermission] = useState(() => notificationPermission());
@@ -77,6 +80,19 @@ export default function SystemSettings({
 
   const native = isNativeApp();
   const dirty = isDirty(draft, prefs);
+
+  // On Android, notificationPermission() is optimistic; refresh with the real
+  // state once on mount so the toggle reflects the system permission.
+  useEffect(() => {
+    if (!native) return;
+    let alive = true;
+    checkNativeNotificationPermission().then((result) => {
+      if (alive) setPermission(result);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [native]);
   const set = (patch) => {
     setSaveError('');
     setDraft((previous) => ({ ...previous, ...patch }));
@@ -439,6 +455,11 @@ export default function SystemSettings({
                         <p className="mt-0.5 text-sm text-ink-soft text-pretty">
                           {online ? 'Check your connection and try again.' : 'Connect to the internet and try again.'}
                         </p>
+                        {dl.error && (
+                          <p className="mt-1 text-xs text-ink-mute text-pretty break-words">
+                            {String(dl.error).slice(0, 200)}
+                          </p>
+                        )}
                       </div>
                     )}
                     {tierChanged && (

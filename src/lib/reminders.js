@@ -104,6 +104,19 @@ export function notificationPermission() {
   return Notification.permission;
 }
 
+// Checks the real native permission state (Android 13+ requires a runtime
+// grant). Use this instead of notificationPermission() when the actual state
+// matters, such as on the Menu mount.
+export async function checkNativeNotificationPermission() {
+  if (!isNativeApp()) return notificationPermission();
+  try {
+    const result = await TomoReminders.checkPermission();
+    return result?.granted ? 'granted' : 'denied';
+  } catch {
+    return 'granted';
+  }
+}
+
 function checkMeals() {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
     stopWebTimer();
