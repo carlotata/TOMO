@@ -2,8 +2,6 @@ package app.tomo.kitchen;
 
 import android.content.res.Configuration;
 import android.os.Bundle;
-import android.util.DisplayMetrics;
-import android.view.View;
 import androidx.activity.EdgeToEdge;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -24,7 +22,6 @@ public class MainActivity extends BridgeActivity {
         // insets into the page as CSS variables (--sa-top/--sa-bottom/...) so
         // older WebViews that do not report env(safe-area-inset-*) still pad
         // correctly and the bottom nav never sits under the system nav bar.
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         EdgeToEdge.enable(this);
 
         File otaDir = TomoUpdaterPlugin.resolveActiveOtaDir(this);
@@ -39,10 +36,11 @@ public class MainActivity extends BridgeActivity {
             "?tomo=" + System.currentTimeMillis();
         bridge.getWebView().loadUrl(url);
 
-        // Inject insets now (may be early) and again shortly after load.
+        // Inject insets now (may be early) and again shortly after load. Re-inject
+        // whenever the system bars change (rotation, immersive mode toggles).
         injectInsets(bridge);
         bridge.getWebView().postDelayed(() -> injectInsets(bridge), 300);
-        ViewCompat.setOnApplyWindowInsetsListener(bridge.getWebView(), (v, insets) -> {
+        ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), (v, insets) -> {
             injectInsets(bridge);
             return insets;
         });
@@ -66,8 +64,7 @@ public class MainActivity extends BridgeActivity {
 
     private void injectInsets(Bridge bridge) {
         if (bridge == null || bridge.getWebView() == null) return;
-        View decor = getWindow().getDecorView();
-        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(decor);
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(getWindow().getDecorView());
         if (insets == null) return;
         androidx.core.graphics.Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
         float density = getResources().getDisplayMetrics().density;
