@@ -39,6 +39,13 @@ const STARTER_PICKS = [
   'soy sauce',
   'cooking oil',
   'vinegar',
+  'salt',
+  'black pepper',
+  'sugar',
+  'butter',
+  'milk',
+  'bread',
+  'potato',
 ];
 
 const STEPS = ['kitchen', 'country', 'style', 'mode'];
