@@ -1186,10 +1186,11 @@ export default function App() {
         onSave={saveRecipeFromEditor}
       />
 
-      <QuickActions
-        recipe={quickRecipe}
-        cooked={Boolean(quickRecipe && cookedLog[quickRecipe.id])}
-        onClose={() => setQuickRecipeId(null)}
+      {quickRecipe && (
+        <QuickActions
+          recipe={quickRecipe}
+          cooked={Boolean(cookedLog[quickRecipe.id])}
+          onClose={() => setQuickRecipeId(null)}
           onOpen={(recipe) => {
             setQuickRecipeId(null);
             setActiveId(recipe.id);
