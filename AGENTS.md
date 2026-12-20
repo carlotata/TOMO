@@ -228,7 +228,17 @@ or `src/lib/scoreRecipes.js` changes.
   notification permission (`getDownloadNotificationPermission()`), shows
   whether notifications are on or off, and offers Allow notifications / Open
   settings (`TomoReminders.openNotificationSettings`) plus Start download. On
-  web the download starts at once.
+  web the download starts at once. On Android the network download runs in
+  the native `TomoDownloadService` foreground service (type `dataSync`, partial
+  wake lock, progress notification) in Java, not in WebView JS. It writes the
+  model files under `filesDir/model_store` keyed by the SHA-256 of each URL.
+  When the WebView is active, `localModel.js` reads the saved files through the
+  `TomoDownload` plugin in chunks and copies them into the WebLLM OPFS cache
+  (`src/lib/modelOpfs.js`). WebLLM then loads from OPFS with no second
+  network download. If the app was in the background when the service
+  finished, `modelCached()` imports the bundle on the next open. Delete also
+  cancels the service and removes the native copy. `nativeMin` is 1.3.0
+  because older APKs lack these plugin methods.
   The WebLLM chunk is lazy and not
   precached by the service worker.
 - Social preview: `index.html` carries the Open Graph and Twitter tags for

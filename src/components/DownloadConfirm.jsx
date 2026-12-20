@@ -71,8 +71,9 @@ export default function DownloadConfirm({ open, model, onCancel, onConfirm }) {
           Download {label}?
         </h2>
         <p className="mt-2 text-sm text-ink-soft text-pretty">
-          One-time download{size}. It works with no internet after that. Keep
-          Tomo open until it finishes.
+          One-time download{size}. It works with no internet after that. The
+          download runs in the background. Keep notifications on to see its
+          progress.
         </p>
 
         <div

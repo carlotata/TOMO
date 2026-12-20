@@ -157,7 +157,10 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   plugin. When a release needs new Android native code (`nativeMin`), the app
   asks the cook to install the new APK instead. Before the offline model
   downloads on Android, a confirm dialog shows whether notifications are on
-  or off and lets the cook allow them.
+  or off and lets the cook allow them. The Android download then runs in a
+  native foreground service with a progress notification, so it does not stop
+  just because the WebView is in the background. Tomo saves the files into the
+  WebLLM cache used for offline answers.
 - Offline check dialog: tests installed-app mode, saved files, Tomo Model
   availability and connection status, and lists install steps for Android
   (Chrome) and iPhone/iPad (Safari).

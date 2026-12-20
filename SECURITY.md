@@ -72,6 +72,14 @@ Android code changes.
   build. Boot runs the same check against the stored bundle and deletes it on
   failure, so partial or mixed-version files cannot be served. `getProgress()`
   returns only local counters (phase, files done/total, bytes, percent).
+- **Android model download (`TomoDownloadService.java`):** the native
+  foreground service accepts only HTTPS model URLs and refuses redirects off
+  HTTPS, caps JSON reads at 16 MB, and stores files in app-private
+  `filesDir/model_store` keyed by SHA-256 of the URL. `readChunk` only serves
+  files whose model id, scope and 64-hex hash match that store, with chunks
+  capped at 1 MB. No model file is exposed on a network socket or shared
+  storage. The service stops and removes partial downloads on cancel; delete
+  removes the native copy too.
 - **Android manifest:** `allowBackup="false"` so local data is not included in
   Android cloud backup. The reminder feature adds `POST_NOTIFICATIONS` (asked
   at runtime) and `RECEIVE_BOOT_COMPLETED` (reschedules meal alarms after a
