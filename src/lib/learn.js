@@ -162,7 +162,7 @@ export function normalizeLearnedRecipe(parsed, order = 0) {
     title,
     description:
       cleanText(parsed.description, 200) ||
-      `A recipe Tomo learned from your kitchen with ${ingredients.length} ingredients.`,
+      `A recipe Nib learned from your kitchen with ${ingredients.length} ingredients.`,
     emoji: '',
     accent: ACCENTS[order % ACCENTS.length],
     category: cleanText(parsed.category, 24) || 'Learned recipe',

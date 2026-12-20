@@ -26,7 +26,7 @@ function sourceLabel(source, offlineChar, tierLabel, activeName) {
 function thinkingText(source, offlineChar, activeName) {
   if (source === 'local') return `${offlineChar.name} is waking the Tomo Model…`;
   if (source === 'system') return `${activeName} is thinking…`;
-  return 'Tomo is asking Tomo Cloud…';
+  return 'Nib is asking Tomo Cloud…';
 }
 
 function accentOf(recipe) {
@@ -160,7 +160,7 @@ export default function ChatPanel({
             </p>
             <p className="mt-0.5 text-sm text-ink-soft text-pretty">
               {support.phase === 'unsupported'
-                ? 'Switch to Online mode in Chat settings to chat with Tomo.'
+                ? 'Switch to Online mode in Chat settings to chat with Nib.'
                 : `It downloads once, then works with no internet. Until then ${activeChar.name} asks you to download it or switch to Online mode.`}
             </p>
             {support.phase !== 'unsupported' && (

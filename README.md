@@ -1,8 +1,8 @@
 <div align="center">
-  <img src="public/nib.png" alt="Tomo, the kitchen sprite" width="140" />
+  <img src="public/nib.png" alt="Nib, the Tomo kitchen sprite" width="140" />
   <h1>Tomo</h1>
   <p><strong>Cook from what you have.</strong><br />
-  Tick your kitchen. Roll a random meal. Ask Tomo.</p>
+  Tick your kitchen. Roll a random meal. Ask Nib.</p>
   <p>
     <img alt="React 19" src="https://img.shields.io/badge/React-19-c3300f?style=flat-square" />
     <img alt="Vite 6" src="https://img.shields.io/badge/Vite-6-16211b?style=flat-square" />
@@ -16,7 +16,7 @@
 Tomo is a kitchen-first cooking helper for home cooks. Pick the ingredients you
 already have (accordion list or picture tiles), or list what you have for a
 random meal. Tomo rolls a cooking style and **Nib**, the tomato-red pixel
-sprite, writes one meal around your list. Tomo chats with you directly in
+sprite, writes one meal around your list. Nib chats with you directly in
 Online mode (Tomo Cloud) or Offline mode (downloaded Tomo Model), tuned to your
 country. There is no bundled recipe catalogue and no local keyword search.
 
@@ -32,7 +32,7 @@ Web app and Android app, side by side. The kitchen demo uses image tiles.
 
 A 30-second vertical video (`1080x1920`, 30 fps, 900 frames) lives in
 [`video/out/tomo-promo.mp4`](video/out/tomo-promo.mp4). It uses the Remotion
-scenes in `video/src/scenes/`, the real Tomo sprite and ingredient pictures, a
+scenes in `video/src/scenes/`, the real Nib sprite and ingredient pictures, a
 voice-over, sound effects and a music bed.
 
 <video src="https://github.com/carlotata/TOMO/raw/main/video/out/tomo-promo.mp4" poster="docs/assets/screens/tomo-poster.png" controls width="320"></video>
@@ -64,11 +64,11 @@ connection for the voice.
 | | |
 | --- | --- |
 | **Kitchen** | 77 ingredients in 9 groups, including Everyday basics (salt, sugar) and staples such as black pepper, vinegar, cooking oil, soy sauce, garlic and onion (bawang at sibuyas). Accordion or image tiles. Plus your own items. Saved on this device. |
-| **Randomizer** | List everything you have (or reuse your ticked kitchen). Tomo picks a random cooking style and Tomo writes one detailed meal in that style. You can also pick one of your saved recipes (your own or AI-saved) at random. |
-| **Ask Tomo** | Two modes only. **Online mode**: Tomo asks Tomo Cloud. **Offline mode**: Pip (Lite) or Pom (Full) uses the downloaded Tomo Model on the device. Offline chat sends real multi-turn messages so the model reuses its KV cache for faster replies. Answers give servings, amounts, timed steps and what to look out for, and end with a hidden recipe line. Each mode needs its source (internet or model); when it cannot answer, Tomo says why and how to fix it. No RAG fallback. |
-| **Country** | Set in onboarding or Menu. Tomo adjusts meals, seasonings and cooking style to home cooking from your country. |
+| **Randomizer** | List everything you have (or reuse your ticked kitchen). Tomo picks a random cooking style and Nib writes one detailed meal in that style. You can also pick one of your saved recipes (your own or AI-saved) at random. |
+| **Ask Nib** | Two modes only. **Online mode**: Nib asks Tomo Cloud. **Offline mode**: Pip (Lite) or Pom (Full) uses the downloaded Tomo Model on the device. Offline chat sends real multi-turn messages so the model reuses its KV cache for faster replies. Answers give servings, amounts, timed steps and what to look out for, and end with a hidden recipe line. Each mode needs its source (internet or model); when it cannot answer, Nib says why and how to fix it. No RAG fallback. |
+| **Country** | Set in onboarding or Menu. Nib adjusts meals, seasonings and cooking style to home cooking from your country. |
 | **Servings** | Tell Tomo how many people you usually cook for (1 to 12, default 2) in onboarding or Menu. Every recipe defaults to that number, and the amounts scale to it. |
-| **Recipes** | No bundled recipes. Today's ideas rail (5 AI meal ideas cached for the day) plus three tabs: **Cooked** (finished meals with date and time), **My recipes** (yours) and **AI recipes** (saved from Tomo). Ready meals show a peach Pending badge until cooked. Long-press a row for quick actions. Scored against your kitchen. |
+| **Recipes** | No bundled recipes. Today's ideas rail (5 AI meal ideas cached for the day) plus three tabs: **Cooked** (finished meals with date and time), **My recipes** (yours) and **AI recipes** (saved from Nib). Ready meals show a peach Pending badge until cooked. Long-press a row for quick actions. Scored against your kitchen. |
 | **Tomo Model** | Two sizes: **Lite** (Pip, SmolLM2 360M, about 380 MB) and **Full** (Pom, Qwen2.5 1.5B, about 1.6 GB). Pick a size in onboarding or Menu. Download works on web and Android, with a Cancel button and Delete model. |
 | **Timers and reminders** | Each recipe has a cooking timer with pause, resume, +1 minute and reset, saved across reloads. Three meal reminders (8:00 AM, 12:30 PM, 6:30 PM) work on web while Tomo is open and on Android with local alarms even when Tomo is closed. |
 | **Menu** | Borderless two-line hamburger in the header opens a drop-down flush under the header stats line. Profile name, country, kitchen style samples, answer mode, model size, reminders, updates and APK download all save with **Save changes**. On phones the header hides while scrolling down and slides back when scrolling up; on desktop the kitchen and recipes panes scroll inside a fixed viewport. "Update now" shows an updating screen with a progress bar and percentage while the Android bundle downloads, then restarts, and a short error if it cannot finish. Android update sync validates the downloaded bundle before switching and falls back to the bundled app if the stored bundle is incomplete; a render or chunk failure shows a Reload Tomo recovery card instead of a white screen. Android update sync follows safe same-origin redirects. The Menu drops with a reveal and wipes back up on close. |
@@ -81,8 +81,8 @@ connection for the voice.
 ```mermaid
 flowchart LR
     A["1. Tick your kitchen<br/>77 ingredients + your own"] --> B["2. Roll a meal<br/>random style + your list"]
-    B --> C["3. Tomo writes a meal<br/>country + kitchen aware"]
-    A --> D["3. Ask Tomo<br/>chat about anything"]
+    B --> C["3. Nib writes a meal<br/>country + kitchen aware"]
+    A --> D["3. Ask Nib<br/>chat about anything"]
     C --> E["4. Save recipes<br/>score against kitchen"]
     D --> E
 
@@ -93,9 +93,9 @@ flowchart LR
     style E fill:#f2f4ef,stroke:#16211b,color:#16211b
 ```
 
-### Ask Tomo answers
+### Ask Nib answers
 
-Tomo talks directly to the chosen model. The prompt carries the kitchen list,
+Nib talks directly to the chosen model. The prompt carries the kitchen list,
 your country, recent chat and any randomizer style.
 
 ```mermaid
@@ -137,7 +137,7 @@ The installed Android app opens the workspace at `/`.
 | `npm run build` | Build for production and generate `dist/sw.js` and `dist/version.json`. |
 | `npm run preview` | Serve the production build on `127.0.0.1:4173`. |
 | `npm test` | Run the pure-helper tests with `node --test` (no framework). |
-| `node scripts/make-icons.mjs` | Regenerate the PWA icons (PNG and `favicon.ico`) from Tomo. |
+| `node scripts/make-icons.mjs` | Regenerate the PWA icons (PNG and `favicon.ico`) from Nib. |
 | `node scripts/make-ingredient-images.mjs` | Refresh `public/ingredients/*.svg`. |
 
 There is no linter. `npm run build` is the main check. `npm test` runs Node's
@@ -162,23 +162,23 @@ loads the page, so never put a secret key or database password in one.
 
 | Path | Role |
 | --- | --- |
-| `src/App.jsx` | Workspace (lazy chunk): kitchen, saved recipes, randomizer, Ask Tomo flow, settings, onboarding gate. |
+| `src/App.jsx` | Workspace (lazy chunk): kitchen, saved recipes, randomizer, Ask Nib flow, settings, onboarding gate. |
 | `src/Landing.jsx`, `src/Terms.jsx` | Landing page at `/landing` and Terms at `/terms`. |
 | `src/Onboarding.jsx` | Four-step one-time guide: kitchen picks and name, country, kitchen style with samples, answer mode and model size with toggles. |
 | `src/components/` | Kitchen panel, randomizer, saved recipe list with Today's ideas, recipe drawer with timer, recipe editor, confirm dialog, QuickActions long-press sheet, SelectMenu, KitchenStylePicker. |
-| `src/lib/ChatPanel.jsx`, `ChatSettings.jsx`, `SystemSettings.jsx` | Ask Tomo chat, mode and model settings, top drop-down Menu with draft Save. |
+| `src/lib/ChatPanel.jsx`, `ChatSettings.jsx`, `SystemSettings.jsx` | Ask Nib chat, mode and model settings, top drop-down Menu with draft Save. |
 | `src/lib/ai.js`, `src/lib/learn.js` | Prompt building, answer split and saved recipe parsing. |
 | `src/lib/ingredients.js`, `src/lib/countries.js` | Kitchen data and country list. |
 | `src/lib/gemini.js`, `api/chat.js` | Online path and server proxy. |
 | `src/lib/localModel.js` | Optional on-device WebLLM Tomo Model (Lite / Full tiers, download and cancel). |
 | `src/lib/reminders.js`, `src/lib/cookTimer.js` | Meal reminders, native Android notifications and the shared recipe timer. |
 | `src/lib/db.js` | IndexedDB storage (Dexie) and prefs migration. |
-| `src/lib/usePrefs.js`, `usePantry.js`, `useCookedLog.js`, `useDailyIdeas.js`, `useNibChat.js` | Workspace state hooks: settings, kitchen, cooked log, Today's ideas and the Ask Tomo chat. |
+| `src/lib/usePrefs.js`, `usePantry.js`, `useCookedLog.js`, `useDailyIdeas.js`, `useNibChat.js` | Workspace state hooks: settings, kitchen, cooked log, Today's ideas and the Ask Nib chat. |
 | `src/lib/updater.js`, `sw.template.js` | Offline service worker (precaches the app shell only), update check and Android OTA sync. |
 | `src/lib/OfflineCheck.jsx` | Offline self-check and install steps. |
 | `src/index.css` | Locked design tokens, shared classes, self-hosted fonts and metric-matched fallback faces. |
 | `public/ingredients/` | Ingredient pictures (Twemoji CC-BY 4.0 + Tomo pictograms). |
-| `public/` | Manifest, icons, `favicon.ico`, `robots.txt`, Tomo portrait. |
+| `public/` | Manifest, icons, `favicon.ico`, `robots.txt`, Nib portrait. |
 | `android/` | Capacitor Android project. |
 
 ## Android APK

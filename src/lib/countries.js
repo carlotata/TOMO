@@ -1,5 +1,5 @@
 // Country list for onboarding and settings. The country tunes meal ideas and
-// cooking style in the Tomo prompt. Names come from Intl.DisplayNames when the
+// cooking style in the Nib prompt. Names come from Intl.DisplayNames when the
 // browser supports it, otherwise from this small map.
 
 const CODES = [

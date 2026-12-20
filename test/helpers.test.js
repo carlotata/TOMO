@@ -149,7 +149,7 @@ test('normalizeLearnedRecipe fills defaults and splits plain text fields', () =>
   assert.equal(recipe.level, 'Easy');
   assert.equal(recipe.accent, '#eaf3ec');
   assert.equal(recipe.category, 'Learned recipe');
-  assert.equal(recipe.description, 'A recipe Tomo learned from your kitchen with 3 ingredients.');
+  assert.equal(recipe.description, 'A recipe Nib learned from your kitchen with 3 ingredients.');
 });
 
 test('normalizeLearnedRecipe keeps dots, splits sentences and drops step numbers', () => {

@@ -25,7 +25,7 @@ behaviour.
 The workspace keeps its state in small hooks that `src/App.jsx` calls:
 `usePrefs()` for settings, `usePantry()` for the kitchen and custom items,
 `useCookedLog()` for cooked times, `useDailyIdeas()` for Today's ideas and
-`useNibChat()` for the Ask Tomo chat. `App.jsx` keeps the layout, routing,
+`useNibChat()` for the Ask Nib chat. `App.jsx` keeps the layout, routing,
 overlays, saved recipes and the update flow.
 
 Main state:
@@ -36,7 +36,7 @@ Main state:
 - `cookedLog`: map of recipe id to ISO cooked timestamp, saved in
   `localStorage` under `tomo:cooked-log`. Legacy `tomo:cooked-ids` ids migrate
   once with the current time and the old key is removed.
-- `learned`: recipes added with the editor and recipes saved from Tomo answers.
+- `learned`: recipes added with the editor and recipes saved from Nib answers.
   They live in IndexedDB (`learned` store). There is no bundled recipe list and
   no `src/data/recipes.js`.
 - `prefs`: loaded from IndexedDB and cleaned by `normalizePrefs()`. Shape:
@@ -140,7 +140,7 @@ back through a pushState guard. Menu has "Replay setup guide", which sets
     tapping again, so no second list of the same items is shown.
 - Search, group select, add custom item (up to 80), "Add everyday basics"
   (salt, black pepper, cooking oil, vinegar, soy sauce, onion, garlic, rice,
-  egg, sugar), "Randomize a meal" and "Ask Tomo" buttons.
+  egg, sugar), "Randomize a meal" and "Ask Nib" buttons.
 
 ## 4. Saved recipes and matching
 
@@ -150,7 +150,7 @@ back through a pushState guard. Menu has "Replay setup guide", which sets
   nothing ticked keep the original order.
 - `RecipeList.jsx` starts with the `IdeasRail` (horizontal snap rail of five
   ideas, skeleton, error retry, "Cook this" sends a full-recipe request to
-  Ask Tomo), then shows saved recipes in three tabs: **Cooked** (marked cooked,
+  Ask Nib), then shows saved recipes in three tabs: **Cooked** (marked cooked,
   newest first, with date and time from `cookedLog`), **My recipes**
   (`source: 'own'`) and **AI recipes** (`source: 'tomo'`). Rows carry a My
   recipe or AI recipe tag, a peach **Pending** badge when ready and uncooked,
@@ -164,14 +164,14 @@ back through a pushState guard. Menu has "Replay setup guide", which sets
 - `App.markRecipeCooked()` stores `new Date().toISOString()` in `cookedLog`;
   deleting a recipe removes its cooked entry.
 
-## 5. Ask Tomo (direct model chat, no RAG)
+## 5. Ask Nib (direct model chat, no RAG)
 
 There is no local retrieval helper and no bundled recipe set. Removed files:
 `src/lib/rag.js`, `src/lib/generate.js`, `src/data/recipes.js`.
 
 ### 5.1 Prompt (`src/lib/ai.js`)
 
-- `systemPrompt({ country })` tells Tomo to chat naturally as a friendly kitchen
+- `systemPrompt({ country })` tells Nib to chat naturally as a friendly kitchen
   helper, adapt meals and seasonings to the cook's country, treat the kitchen
   list as available ingredients (assuming basics only when listed), give a
   dish name, one-line reason and 3–5 short steps, avoid markdown, and optionally
@@ -181,7 +181,7 @@ There is no local retrieval helper and no bundled recipe set. Removed files:
   8 recent messages and the cook's message for Online mode.
 - `localSystemPrompt({ country, servings, kitchen, randomStyle, name })` keeps
   the short offline rules and hidden `LEARN:` shape, with the active sprite
-  name (Tomo online, Pip Lite, Pom Full). `buildLocalMessages()` builds real
+  name (Nib online, Pip Lite, Pom Full). `buildLocalMessages()` builds real
   multi-turn messages for WebLLM: system prompt, up to 4 recent exchanges and
   the new user text. Assistant history uses the exact raw reply stored in
   `message.raw`, so WebLLM matches the previous conversation and reuses its KV
@@ -333,7 +333,7 @@ random and opens it directly in the recipe drawer.
   opens go straight to the workspace).
 - Session memory (`sessionStorage`, survives a reload of the phone page or
   WebView): `tomo:mobile-tab` (`kitchen` / `recipes`), `tomo:chat-open`
-  (`true` when Ask Tomo is open) and `tomo:active-recipe` (open recipe id).
+  (`true` when Ask Nib is open) and `tomo:active-recipe` (open recipe id).
 - IndexedDB via Dexie (`src/lib/db.js`): database `tomo`, version 3, with
   stores:
   - `messages`: `id, createdAt, synced, threadId` (version 1 and 2 kept so old
@@ -366,7 +366,7 @@ first; see `SECURITY.md`.
   static import closure of the entry and workspace `App` chunks (shell JS and
   CSS), font files, `${BUILD_ID}`, the precache list and the full asset list,
   and emits `dist/sw.js` and `dist/version.json`. The precache includes `/`,
-  `/index.html`, the manifest, icons, Tomo portrait and the shell assets. Lazy
+  `/index.html`, the manifest, icons, Nib portrait and the shell assets. Lazy
   route and panel chunks, the WebLLM library and the `/ingredients/*.svg`
   pictures are not precached; the fetch handler caches them on first use, so
   the kitchen caches the pictures when it first opens. `version.json` still
@@ -384,7 +384,7 @@ first; see `SECURITY.md`.
   and a worker that runs on `localhost` (the Capacitor origin) clears its
   `tomo-*` caches, unregisters itself and does not intercept fetch. This stops
   a cached `/` from an older APK from hiding an OTA update.
-- `src/lib/characters.js` names the mode sprites: Tomo (Online), Pip (Offline
+- `src/lib/characters.js` names the mode sprites: Nib (Online), Pip (Offline
   Lite), Pom (Offline Full). `src/lib/Nib.jsx` draws each 14×14 pixel sprite by
   `variant`; `ChatPanel.jsx`, `ChatSettings.jsx`, `OfflineCheck.jsx` and the
   local prompt use the active character name.
@@ -505,7 +505,7 @@ first; see `SECURITY.md`.
 ## 9. Public pages
 
 - `Landing.jsx`: hero, interactive kitchen demo (ingredient picture chips +
-  random style roll, no fake recipe list), three features, two Ask Tomo modes,
+  random style roll, no fake recipe list), three features, two Ask Nib modes,
   country section, Android install steps, footer. Links to
   `/terms?from=landing`. On phones the header slides away on scroll down and
   returns on scroll up. The full-page hamburger menu plays an exit wipe

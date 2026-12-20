@@ -35,7 +35,7 @@ export const DEFAULT_PREFS = {
   country: '',
   profileName: '',
   servings: DEFAULT_SERVINGS, // usual number of people the cook feeds; 1 to 12
-  learnRecipes: true, // save recipes Tomo writes into the local cookbook
+  learnRecipes: true, // save recipes Nib writes into the local cookbook
   mealReminders: false, // notify at breakfast, lunch and dinner
   onboarded: false,
   onboardingVersion: 0,

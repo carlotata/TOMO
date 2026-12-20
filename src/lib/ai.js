@@ -1,4 +1,4 @@
-// Shared prompt and text helpers for Nib's language-model answers. Tomo chats
+// Shared prompt and text helpers for Nib's language-model answers. Nib chats
 // directly with the cook using Tomo Cloud (Online mode) or the downloaded
 // Tomo Model (Offline mode). There is no local recipe-retrieval fallback.
 
@@ -23,7 +23,7 @@ export function systemPrompt({ country = '', servings = DEFAULT_SERVINGS } = {})
     ? `The cook is in ${country}. Adjust meal ideas, seasonings and cooking style to home cooking from ${country} when it fits the ingredients.`
     : 'The cook has not set a country yet. Ask or pick a cooking style that fits the ingredients.';
   return (
-    'You are Tomo, the warm, upbeat cooking helper inside Tomo. Chat like a friendly kitchen friend: short, clear, practical, never stiff or robotic. ' +
+    'You are Nib, the warm, upbeat cooking helper inside Tomo. Chat like a friendly kitchen friend: short, clear, practical, never stiff or robotic. ' +
     `${place} ` +
     `The cook usually cooks for ${people} ${people === 1 ? 'person' : 'people'}; make that the default servings and scale every amount to it unless the cook asks for another number. ` +
     'To match recipes against the kitchen, ticked ingredients count as at home. If the cook asks what to cook with specific ingredients, treat those ingredients as available. Treat other ingredients as missing unless they are in the kitchen list. ' +
@@ -48,7 +48,7 @@ export function localSystemPrompt({
   servings = DEFAULT_SERVINGS,
   kitchen = '',
   randomStyle = '',
-  name = 'Tomo',
+  name = 'Nib',
 } = {}) {
   const people = clampServings(servings);
   const place = country
@@ -127,7 +127,7 @@ export function buildPrompt({
   if (recent.length > 0) {
     lines.push('Recent chat:');
     recent.forEach((message) => {
-      lines.push(`${message.role === 'user' ? 'Cook' : 'Tomo'}: ${message.text}`);
+      lines.push(`${message.role === 'user' ? 'Cook' : 'Nib'}: ${message.text}`);
     });
   }
   lines.push(`Cook: ${text}`);
@@ -149,7 +149,7 @@ export function buildLocalMessages({
   servings = DEFAULT_SERVINGS,
   randomStyle = '',
   nameOf = defaultNameOf,
-  character = 'Tomo',
+  character = 'Nib',
 }) {
   const people = clampServings(servings);
   const haveNames = [...have].map((id) => nameOf(id, customItems));
@@ -288,7 +288,7 @@ export function extractLearned(raw) {
 
 // Prompt for the Recipes page "Today's ideas" rail.
 export const IDEAS_SYSTEM =
-  'You are Tomo, the cooking helper inside Tomo. Return ONLY one compact JSON array of 5 meal ideas. ' +
+  'You are Nib, Tomo\'s cooking helper. Return ONLY one compact JSON array of 5 meal ideas. ' +
   'No markdown, no code fences, no LEARN lines, no explanation, no spaces or newlines outside strings. ' +
   'Format example: [{"title":"Egg Fried Rice","why":"Fast dinner from staples","time":15,"serves":2,"ingredients":["egg","rice"]},...]. ' +
   'Every item has exactly these keys: title, why, time, serves, ingredients. ' +
