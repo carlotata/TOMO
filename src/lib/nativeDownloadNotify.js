@@ -3,6 +3,19 @@ import { registerPlugin } from '@capacitor/core';
 import { isNativeApp } from './platform.js';
 
 const TomoDownload = registerPlugin('TomoDownload');
+const TomoReminders = registerPlugin('TomoReminders');
+
+export async function requestDownloadNotificationPermission() {
+  if (!isNativeApp()) return true;
+  try {
+    const check = await TomoReminders.checkPermission();
+    if (check?.granted) return true;
+    const req = await TomoReminders.requestPermission();
+    return Boolean(req?.granted);
+  } catch {
+    return false;
+  }
+}
 
 export function isNativeDownloadNotify() {
   return isNativeApp();

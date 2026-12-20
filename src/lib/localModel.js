@@ -8,6 +8,7 @@ import {
   showDownloadProgress,
   showDownloadComplete,
   dismissDownloadProgress,
+  requestDownloadNotificationPermission,
 } from './nativeDownloadNotify.js';
 
 export const LITE_MODEL = {
@@ -251,6 +252,10 @@ export function ensureEngine(model) {
         // Ignore; persist is best-effort.
       }
     }
+    // Ask for notification permission so the Android download progress bar
+    // can show in the notification shade. Best-effort; download continues
+    // even if the user declines.
+    await requestDownloadNotificationPermission();
     for (let i = 0; i < ids.length; i += 1) {
       if (cancelRequested) break;
       const id = ids[i];
