@@ -22,12 +22,31 @@ function cleanStoredMessages(list) {
         typeof message.id === 'string' &&
         (message.role === 'user' || message.role === 'assistant')
     )
-    .map((message) => ({
-      ...message,
-      streaming: false,
-      paragraphs: Array.isArray(message.paragraphs) ? message.paragraphs : [],
-      generated: Array.isArray(message.generated) ? message.generated : [],
-    }));
+    .map((message) => {
+      // Offline answers keep the raw reply for KV-cache reuse. Re-derive the
+      // display paragraphs and recipe cards from it on load, so an offline
+      // message renders exactly like an online one even if the stored fields
+      // were empty or stale.
+      let paragraphs = Array.isArray(message.paragraphs) ? message.paragraphs : [];
+      let generated = Array.isArray(message.generated) ? message.generated : [];
+      if (message.role === 'assistant' && typeof message.raw === 'string' && message.raw.trim()) {
+        const recomputed = splitAnswer(message.raw);
+        if (paragraphs.length === 0 && recomputed.length > 0) paragraphs = recomputed;
+        if (generated.length === 0) {
+          try {
+            generated = normalizeLearnedList(extractLearned(message.raw)).slice(0, 2);
+          } catch {
+            generated = [];
+          }
+        }
+      }
+      return {
+        ...message,
+        streaming: false,
+        paragraphs,
+        generated,
+      };
+    });
 }
 
 // Ask Nib chats directly with Tomo Cloud (Online mode) or the downloaded Tomo
