@@ -95,7 +95,7 @@ function updateProgressFromPlugin(progress) {
   else if (phase === 'error') text = 'The update stopped.';
   return {
     text,
-    detail: total > 0 ? `${done} of ${total} files` : '',
+    detail: '',
     percent,
     indeterminate: total === 0,
   };

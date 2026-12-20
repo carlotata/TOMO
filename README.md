@@ -39,6 +39,14 @@ voice-over, sound effects and a music bed.
 
 Download: [tomo-promo.mp4](https://github.com/carlotata/TOMO/raw/main/video/out/tomo-promo.mp4)
 
+### Mobile web recording
+
+A short screen recording of the mobile web app (exact 1:1, not a rendered mockup):
+
+<video src="https://github.com/carlotata/TOMO/raw/main/video/out/tomo-mobile.mp4" controls width="320"></video>
+
+Download: [tomo-mobile.mp4](https://github.com/carlotata/TOMO/raw/main/video/out/tomo-mobile.mp4)
+
 ```bash
 cd video
 npm install
@@ -63,7 +71,7 @@ connection for the voice.
 | **Recipes** | No bundled recipes. Today's ideas rail (5 AI meal ideas cached for the day) plus three tabs: **Cooked** (finished meals with date and time), **My recipes** (yours) and **AI recipes** (saved from Nib). Ready meals show a peach Pending badge until cooked. Long-press a row for quick actions. Scored against your kitchen. |
 | **Tomo Model** | Two sizes: **Lite** (SmolLM2 360M, about 380 MB) and **Full** (Qwen2.5 1.5B, about 1.6 GB). Pick a size in onboarding or Menu. Download works on web and Android, with a Cancel button and Delete model. |
 | **Timers and reminders** | Each recipe has a cooking timer with pause, resume, +1 minute and reset, saved across reloads. Three meal reminders (8:00 AM, 12:30 PM, 6:30 PM) work on web while Tomo is open and on Android with local alarms even when Tomo is closed. |
-| **Menu** | Borderless two-line hamburger in the header opens a drop-down flush under the header stats line. Profile name, country, kitchen style samples, answer mode, model size, reminders, updates and APK download all save with **Save changes**. On phones the header hides while scrolling down and slides back when scrolling up; on desktop the kitchen and recipes panes scroll inside a fixed viewport. "Update now" shows an updating screen with a progress bar, file count and percentage while the Android bundle downloads, then restarts, and a short error if it cannot finish. Android update sync validates the downloaded bundle before switching and falls back to the bundled app if the stored bundle is incomplete; a render or chunk failure shows a Reload Tomo recovery card instead of a white screen. Android update sync follows safe same-origin redirects. The Menu drops with a reveal and wipes back up on close. |
+| **Menu** | Borderless two-line hamburger in the header opens a drop-down flush under the header stats line. Profile name, country, kitchen style samples, answer mode, model size, reminders, updates and APK download all save with **Save changes**. On phones the header hides while scrolling down and slides back when scrolling up; on desktop the kitchen and recipes panes scroll inside a fixed viewport. "Update now" shows an updating screen with a progress bar and percentage while the Android bundle downloads, then restarts, and a short error if it cannot finish. Android update sync validates the downloaded bundle before switching and falls back to the bundled app if the stored bundle is incomplete; a render or chunk failure shows a Reload Tomo recovery card instead of a white screen. Android update sync follows safe same-origin redirects. The Menu drops with a reveal and wipes back up on close. |
 | **Offline** | Installable PWA and Android APK. The web / PWA uses a cache-first service worker; the APK serves its own files and clears any old `tomo-*` cache so updates show the new bundle. Kitchen, saved recipes, cooked log, timers, settings and chat history work with no network. Chat needs Online mode or the downloaded model. |
 | **Data** | No account and no sign-in. Kitchen, recipes, cooked log, settings, timer and chat stay on the device. |
 | **Routes** | `/` landing on the first web visit, then workspace after the first "Open Tomo"; the installed Android app always opens the workspace · `/app` workspace · `/landing` landing page · `/terms` Terms and Services (adaptive back button). Phone tab, open chat and open recipe survive a reload. |

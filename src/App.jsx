@@ -319,10 +319,15 @@ export default function App() {
     };
     run();
     const onOnline = () => run();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') run();
+    };
     window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
       window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 
