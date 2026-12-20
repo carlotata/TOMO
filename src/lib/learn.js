@@ -99,6 +99,37 @@ function titleCase(text) {
     .join(' ');
 }
 
+// A step keeps its own dot: the dot ends a sentence, so it does not separate
+// two steps. One line can hold several sentences, and numbering such as
+// "1. Beat the eggs" or "2) Boil it" is dropped instead of split.
+function sentenceParts(text) {
+  const parts = text.split(/([.!?])\s+/);
+  const out = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    const sentence = parts[i] + (parts[i + 1] || '');
+    if (sentence.trim()) out.push(sentence);
+  }
+  return out;
+}
+
+function splitSteps(value) {
+  const lines = Array.isArray(value)
+    ? value.map((line) => String(line == null ? '' : line))
+    : String(value == null ? '' : value).split(/\r?\n/);
+  const steps = [];
+  for (const line of lines) {
+    const number = line.trim().match(/^\d{1,2}[.)]\s+/);
+    const body = number ? line.trim().slice(number[0].length) : line;
+    const chunks = number
+      ? body
+          .split(/\s+(?=\d{1,2}[.)]\s+)/)
+          .map((chunk) => chunk.replace(/^\d{1,2}[.)]\s+/, ''))
+      : sentenceParts(body);
+    for (const chunk of chunks) steps.push(chunk);
+  }
+  return steps;
+}
+
 // Turns one LEARN object into a recipe card stored in IndexedDB.
 export function normalizeLearnedRecipe(parsed, order = 0) {
   if (!parsed || typeof parsed.title !== 'string') return null;
@@ -116,10 +147,7 @@ export function normalizeLearnedRecipe(parsed, order = 0) {
   }
   if (ingredients.length === 0) return null;
 
-  const rawSteps = Array.isArray(parsed.steps)
-    ? parsed.steps
-    : String(parsed.steps || '').split(/\n|\.\s+/);
-  const steps = rawSteps
+  const steps = splitSteps(parsed.steps)
     .map((step) => cleanText(step, 420))
     .filter(Boolean)
     .slice(0, 12);

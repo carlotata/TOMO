@@ -9,12 +9,12 @@ report lives in its own file).
 ## 1. Repository snapshot
 
 - Git: branch `main`, tracking `origin/main`, last commit before this change
-  `0f983d5` (2026-12-20). Remote `https://github.com/carlotata/TOMO.git`.
+  `c3ae9d0` (2026-12-20). Remote `https://github.com/carlotata/TOMO.git`.
   (Verified: `git log`, `git status`)
-- At this refresh the pure-helper test suite (`test/helpers.test.js`,
-  `src/lib/scoreRecipes.js`), the `npm test` script and the matching docs are
-  already committed. This report is committed with the L7 static files
-  (`public/favicon.ico`, `public/robots.txt`). (Verified: `git status --short`)
+- At this refresh the pure-helper test suite and the L7 static files
+  (`public/favicon.ico`, `public/robots.txt`) are already committed. This
+  report is committed with the step-split fix in `src/lib/learn.js` and its
+  test. (Verified: `git status --short`)
 - Packed repo size: 43.37 MiB. (Verified: `git count-objects -vH`)
 - Ignored local files stay out of git: `.env.local`, `dist/`,
   `public/tomo.apk`, `.impeccable/`. (Verified: `git check-ignore`)
@@ -36,7 +36,7 @@ report lives in its own file).
   lazy chunks load through the fetch handler on first use. (Verified:
   `dist/sw.js`)
 - `npm test` runs Node's built-in test runner (`node:test`, no framework) over
-  the pure helpers: 18 tests in `test/helpers.test.js`. No linter and no CI
+  the pure helpers: 19 tests in `test/helpers.test.js`. No linter and no CI
   workflow. (Verified: `package.json` scripts, no `.github/`)
 
 ## 3. Strengths to preserve
@@ -77,7 +77,7 @@ None open.
 **M3. No CI, no error telemetry, and the tests cover only pure helpers. (Partly
 fixed)**
 `npm test` now guards `splitAnswer`, `extractLearned`, `parseIdeas`,
-`normalizeLearnedRecipe` and `scoreRecipes` (18 tests, all pass). The hooks, the
+`normalizeLearnedRecipe` and `scoreRecipes` (19 tests, all pass). The hooks, the
 UI and `api/chat.js` still have no automated check, and there is no `.github/`,
 so nothing runs the tests except a person. `AGENTS.md` says the build is the
 main check. Residual risk: a helper regression now fails a test, but a UI,
@@ -142,9 +142,12 @@ they are no longer listed as open work:
   (Verified: local build and `npm run preview`; the deployed URLs were not
   checked after this change because nothing was pushed.)
 - **M3 (part)** No test runner. `npm test` now runs Node's built-in runner over
-  18 pure-helper tests, and `AGENTS.md` and `README.md` name the command. The
+  19 pure-helper tests, and `AGENTS.md` and `README.md` name the command. The
   suite found a real bug: `extractLearned` dropped a LEARN object that came
-  after a ` ```json ` fence. CI and error telemetry stay open.
+  after a ` ```json ` fence. The step split is fixed too: a text step keeps
+  its dot (`Boil it.` stays `Boil it.`), one line with several sentences is
+  split after the dot, step numbering is dropped and `3.5` is not split. CI and
+  error telemetry stay open.
 
 ## 6. Recommended improvements
 
@@ -152,16 +155,14 @@ Small and low risk:
 
 1. Make the WebLLM chunk exclusion explicit (for example a named manual chunk
    plus a build assertion) instead of the `lib-` prefix test (L3).
-2. Check whether the `steps` string split should keep the dot: a text step
-   such as `Boil it.` becomes `Boil it` (M3 test finding).
 
 Larger work, needs approval:
 
-3. Add a light CI workflow that runs `npm test` and `npm run build` on pull
+2. Add a light CI workflow that runs `npm test` and `npm run build` on pull
    requests, once a remote workflow is wanted (M3).
-4. Keyboard and screen-reader pass over the overlays, chat and recipe drawer,
+3. Keyboard and screen-reader pass over the overlays, chat and recipe drawer,
    with findings recorded in the report (L5).
-5. Device pass for the WebGPU download, Android OTA and reminders (L6).
+4. Device pass for the WebGPU download, Android OTA and reminders (L6).
 
 ## 7. Proposed sequence
 
@@ -172,5 +173,7 @@ Each step is a separate Conventional Commit. No push without a request.
 
 ## 8. Open questions
 
-None open. The L7 question (serve `robots.txt` and `favicon.ico`) is answered by
-the change committed with this report.
+None open. The L7 question (serve `robots.txt` and `favicon.ico`) and the step
+split question (keep the dot) are both answered by changes committed with this
+report. A step keeps its dot because the dot ends a sentence; only line breaks
+and clear numbering separate steps.

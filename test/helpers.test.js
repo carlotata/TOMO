@@ -142,14 +142,37 @@ test('normalizeLearnedRecipe fills defaults and splits plain text fields', () =>
   );
 
   assert.deepEqual(recipe.ingredients, ['rice', 'onion', 'salt']);
-  // A step string is split on line breaks and dots, so the dot is the separator.
-  assert.deepEqual(recipe.steps, ['Rinse the rice', 'Boil it', 'Rest it.']);
+  // A step keeps its dot: lines split the steps, the dot only ends a sentence.
+  assert.deepEqual(recipe.steps, ['Rinse the rice.', 'Boil it.', 'Rest it.']);
   assert.equal(recipe.time, 15);
   assert.equal(recipe.serves, 2);
   assert.equal(recipe.level, 'Easy');
   assert.equal(recipe.accent, '#eaf3ec');
   assert.equal(recipe.category, 'Learned recipe');
   assert.equal(recipe.description, 'A recipe Nib learned from your kitchen with 3 ingredients.');
+});
+
+test('normalizeLearnedRecipe keeps dots, splits sentences and drops step numbers', () => {
+  const oneLine = normalizeLearnedRecipe({
+    title: 'One line',
+    ingredients: ['egg'],
+    steps: 'Heat the pan. Add the egg. Wait 3.5 min.',
+  });
+  assert.deepEqual(oneLine.steps, ['Heat the pan.', 'Add the egg.', 'Wait 3.5 min.']);
+
+  const numbered = normalizeLearnedRecipe({
+    title: 'Numbered',
+    ingredients: ['egg'],
+    steps: '1. Beat the eggs. 2) Boil it. 3. Serve.',
+  });
+  assert.deepEqual(numbered.steps, ['Beat the eggs.', 'Boil it.', 'Serve.']);
+
+  const plain = normalizeLearnedRecipe({
+    title: 'Plain',
+    ingredients: ['egg'],
+    steps: ['Boil it.', 42, null],
+  });
+  assert.deepEqual(plain.steps, ['Boil it.', '42']);
 });
 
 test('normalizeLearnedRecipe clamps numbers, caps steps and keeps accents in the palette', () => {

@@ -199,8 +199,10 @@ For each user message:
    short error note. A partial answer kept after Stop is saved.
 6. Extract hidden `LEARN:` recipes with `extractLearned()` (brace-matching
    JSON, inline or multi-line) and `normalizeLearnedList()`
-   (`src/lib/learn.js`, step limit 420 characters, up to 12 steps). They save
-   to IndexedDB (`learned`) when `prefs.learnRecipes` is on.
+   (`src/lib/learn.js`, step limit 420 characters, up to 12 steps). A step
+   keeps its own dot: line breaks separate steps, a sentence dot does not, and
+   numbering such as `1.` or `2)` is dropped. They save to IndexedDB
+   (`learned`) when `prefs.learnRecipes` is on.
 7. Save the final assistant message to IndexedDB.
 
 `ChatSettings.jsx` (inside the chat panel) owns the Online mode / Offline
