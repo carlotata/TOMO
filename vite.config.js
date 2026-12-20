@@ -7,6 +7,11 @@ import { POST as chatPost } from './api/chat.js';
 
 const BUILD_ID = new Date().toISOString().replace(/[:.]/g, '-');
 const BUILD_TIME = Date.now();
+// App version comes from package.json. Bump it for a release so installed
+// apps show the update notice only for a real new version, not every deploy.
+const APP_VERSION = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8')
+).version;
 
 const WEBLLM_HINT = '@mlc-ai/web-llm';
 
@@ -127,6 +132,7 @@ function tomoServiceWorker() {
         fileName: 'version.json',
         source: JSON.stringify(
           {
+            version: APP_VERSION,
             build: BUILD_ID,
             buildTime: BUILD_TIME,
             apkUrl: 'https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk',
@@ -238,6 +244,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
     define: {
+      __APP_VERSION__: JSON.stringify(APP_VERSION),
       __APP_BUILD__: JSON.stringify(BUILD_ID),
       __APP_BUILD_TIME__: JSON.stringify(BUILD_TIME),
     },

@@ -224,8 +224,11 @@ or `src/lib/scoreRecipes.js` changes.
 - PWA: `public/manifest.webmanifest`; `sw.template.js` is filled with the
   app shell (static import closure of the entry and workspace `App` chunks),
   fonts by the `tomo-sw` Vite plugin during
-  build and emitted as `dist/sw.js`, with `dist/version.json` (`build`,
-  `buildTime`, `apkUrl`, full asset `files`). Precache includes `/`,
+  build and emitted as `dist/sw.js`, with `dist/version.json` (`version`,
+  `build`, `buildTime`, `apkUrl`, full asset `files`). `version` and
+  `__APP_VERSION__` come from `package.json` `version`. Bump the
+  `package.json` version (and the Android `versionName` / `versionCode`) for a
+  release so users get the update notice only for a real new version. Precache includes `/`,
   `/index.html`, icons, manifest, Nib portrait and shell assets. Lazy
   route and panel chunks (Landing, Terms, Onboarding, KitchenPanel, RecipeList,
   overlays), the WebLLM library and the `/ingredients/*.svg` pictures are not
@@ -240,8 +243,12 @@ or `src/lib/scoreRecipes.js` changes.
   APK from hiding an OTA update.
 - Icon asset names use hyphens, not spaces (`sweet-potato.svg`), because the
   Android OTA updater's safe path regex rejects spaces.
-- Updates (`src/lib/updater.js`): compare `__APP_BUILD__` with `/version.json`
-  (live origin in the APK). Web updates the service worker and removes
+- Updates (`src/lib/updater.js`): compare the running `__APP_VERSION__` with
+  `version` in `/version.json` (live origin in the APK). A newer version
+  shows the update notice; the same version does not, even after a new deploy
+  with a new build stamp. If a manifest has no `version` field, the old
+  `build` / `buildTime` compare is used. Menu > About Tomo shows the current
+  version. Web updates the service worker and removes
   `tomo-*` caches before reload. Android first clears any `tomo-*` cache and
   unregisters old service workers. That worker was the real update bug: old
   APKs registered the cache-first worker on `https://localhost`, and it served

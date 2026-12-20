@@ -337,7 +337,7 @@ first; see `SECURITY.md`.
   pictures are not precached; the fetch handler caches them on first use, so
   the kitchen caches the pictures when it first opens. `version.json` still
   lists every built asset, and the `/ingredients/*.svg` pictures, for Android
-  updates.
+  updates. `version.json` also carries `version`, read from `package.json`.
 - On activate, the worker deletes only older `tomo-*` caches, so downloaded
   `webllm/*` model files stay.
 - The worker is registered only in production on the web / installed PWA
@@ -353,8 +353,12 @@ first; see `SECURITY.md`.
 
 ## 8. Updates and Android
 
-- `src/lib/updater.js` compares the running build with `/version.json` (or
-  the live origin in the native app). On the web it updates and unregisters
+- `src/lib/updater.js` compares the running app version (`__APP_VERSION__`,
+  from `package.json` `version`) with `version` in `/version.json` (or the live
+  origin in the native app). The update notice shows only when the published
+  version number is newer; a new deploy with the same version does not show
+  it. Manifests without `version` fall back to the old `build` / `buildTime`
+  compare. Menu > About Tomo shows the current version number. On the web it updates and unregisters
   the service worker and deletes only `tomo-*` caches before reload. On
   Android it runs the same cache/worker cleanup first, then calls
   `TomoUpdater.syncUpdate({ origin: 'https://tomokitchen.vercel.app' })`.

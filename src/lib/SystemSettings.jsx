@@ -13,7 +13,7 @@ import {
   openExactAlarmSettings,
   requestNotificationPermission,
 } from './reminders.js';
-import { applyAppUpdate, checkForUpdate } from './updater.js';
+import { applyAppUpdate, checkForUpdate, getCurrentVersion } from './updater.js';
 import { IconCheckCircle,
   IconDownload,
   IconTrash,
@@ -649,6 +649,9 @@ export default function SystemSettings({
             <p className="text-sm text-ink-mute text-pretty">
               Tomo has no account. Your kitchen, chat, cooked meals and recipes
               stay on this device.
+            </p>
+            <p className="text-label font-semibold text-ink-mute" role="status">
+              Tomo version {getCurrentVersion()}
             </p>
           </section>
 

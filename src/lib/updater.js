@@ -9,6 +9,8 @@ import { isNativeApp } from './platform.js';
 const TomoUpdater = registerPlugin('TomoUpdater');
 
 const LIVE_ORIGIN = 'https://tomokitchen.vercel.app';
+const CURRENT_VERSION =
+  typeof __APP_VERSION__ !== 'undefined' ? String(__APP_VERSION__) : '0.0.0';
 const CURRENT_BUILD =
   typeof __APP_BUILD__ !== 'undefined' ? __APP_BUILD__ : 'dev';
 const CURRENT_BUILD_TIME =
@@ -16,6 +18,24 @@ const CURRENT_BUILD_TIME =
 
 export function getCurrentBuild() {
   return CURRENT_BUILD;
+}
+
+export function getCurrentVersion() {
+  return CURRENT_VERSION;
+}
+
+// Compares dotted version numbers like 1.2.0 and 1.10.0. Returns -1, 0 or 1.
+export function compareVersions(a, b) {
+  const left = String(a || '').split(/[^0-9]+/).filter(Boolean).slice(0, 4).map(Number);
+  const right = String(b || '').split(/[^0-9]+/).filter(Boolean).slice(0, 4).map(Number);
+  const length = Math.max(left.length, right.length);
+  for (let i = 0; i < length; i += 1) {
+    const x = left[i] || 0;
+    const y = right[i] || 0;
+    if (x < y) return -1;
+    if (x > y) return 1;
+  }
+  return 0;
 }
 
 export async function checkForUpdate() {
@@ -31,6 +51,17 @@ export async function checkForUpdate() {
     const data = await res.json();
     const remoteBuild = String(data?.build || '');
     const remoteTime = Number(data?.buildTime || 0);
+    const remoteVersion = String(data?.version || '');
+    const apkUrl = data?.apkUrl || `${LIVE_ORIGIN}/tomo.apk`;
+    // Compare app version numbers first, so a fresh deploy with no version
+    // change does not keep the update notice on screen.
+    if (remoteVersion) {
+      if (compareVersions(remoteVersion, CURRENT_VERSION) <= 0) {
+        return { available: false, remoteVersion: CURRENT_VERSION, reason: 'latest' };
+      }
+      return { available: true, remoteVersion, remoteBuild, apkUrl };
+    }
+    // Older manifests without a version field: fall back to the build stamp.
     if (!remoteBuild || remoteBuild === CURRENT_BUILD) {
       return { available: false, remoteBuild: CURRENT_BUILD, reason: 'latest' };
     }
@@ -40,7 +71,7 @@ export async function checkForUpdate() {
     return {
       available: true,
       remoteBuild,
-      apkUrl: data?.apkUrl || `${LIVE_ORIGIN}/tomo.apk`,
+      apkUrl,
     };
   } catch {
     return { available: false, reason: 'offline' };

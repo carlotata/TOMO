@@ -150,8 +150,9 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   clears any old `tomo-*` cache on boot and update. Precache includes the app
   shell (entry JS/CSS, fonts, icons and every ingredient picture). Lazy route and panel chunks are cached on first use,
   and the WebLLM chunk and model weights are not precached and never deleted
-  by an app update. The app checks `/version.json` for updates and, in
-  the Android app, syncs the new web bundle through the updater plugin.
+  by an app update. The app checks `/version.json` for a newer version number
+  and, in the Android app, syncs the new web bundle through the updater
+  plugin.
 - Offline check dialog: tests installed-app mode, saved files, Tomo Model
   availability and connection status, and lists install steps for Android
   (Chrome) and iPhone/iPad (Safari).
