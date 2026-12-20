@@ -235,6 +235,7 @@ function DemoKitchen({ demoHave, toggleDemo, kitchenStyle }) {
 
 export default function Landing() {
   const native = isNativeApp();
+  const termsHref = native ? '/terms?from=app' : '/terms?from=landing';
   useEffect(() => {
     dismissBootSplash();
   }, []);
@@ -367,7 +368,7 @@ export default function Landing() {
         <div className="ui-page flex items-center justify-between gap-x-6 gap-y-3 py-3.5 sm:py-4">
           <a
             href={native ? '/app' : '/landing'}
-            onClick={native ? enterApp : undefined}
+            onClick={enterApp}
             className="flex min-w-0 items-center gap-2.5"
           >
             <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-11">
@@ -384,7 +385,7 @@ export default function Landing() {
           </a>
           <nav aria-label="Landing links" className="hidden flex-none items-center gap-2 sm:flex">
             <a
-              href={native ? '/terms?from=app' : '/terms?from=landing'}
+              href={termsHref}
               className="min-h-11 px-2 py-2 text-sm font-semibold text-cream-soft hover:text-cream"
             >
               Terms
@@ -450,7 +451,7 @@ export default function Landing() {
                   style={{ '--i': index }}
                 >
                   <a
-                    href={native && link.href === '/terms?from=landing' ? '/terms?from=app' : link.href}
+                    href={link.href === '/terms?from=landing' ? termsHref : link.href}
                     onClick={() => {
                       if (link.href === '/app') enterApp();
                       if (link.href.startsWith('#')) closeMenu({ restoreFocus: false });
@@ -782,26 +783,24 @@ export default function Landing() {
               web app also installs from Chrome or Safari.
             </p>
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              {!native && (
-                <a
-                  href={APK_URL}
-                  onClick={handleDownload}
-                  aria-disabled={downloading}
-                  className={`ui-btn-primary ${downloading ? 'opacity-70' : ''}`}
-                >
-                  {downloading ? (
-                    <>
-                      <span className="ui-spinner" aria-hidden="true" />
-                      Downloading…
-                    </>
-                  ) : (
-                    <>
-                      <IconDownload width={16} height={16} />
-                      Download Android APK
-                    </>
-                  )}
-                </a>
-              )}
+              <a
+                href={APK_URL}
+                onClick={handleDownload}
+                aria-disabled={downloading}
+                className={`ui-btn-primary ${downloading ? 'opacity-70' : ''}`}
+              >
+                {downloading ? (
+                  <>
+                    <span className="ui-spinner" aria-hidden="true" />
+                    Downloading…
+                  </>
+                ) : (
+                  <>
+                    <IconDownload width={16} height={16} />
+                    Download Android APK
+                  </>
+                )}
+              </a>
               <a href="/app" onClick={enterApp} className="ui-btn-secondary">
                 Open the web app
                 <IconArrow width={16} height={16} />
@@ -858,7 +857,7 @@ export default function Landing() {
             <a href="/app" onClick={enterApp} className="ui-link">
               Open the app
             </a>
-            <a href={native ? '/terms?from=app' : '/terms?from=landing'} className="ui-link">
+            <a href={termsHref} className="ui-link">
               Terms and Services
             </a>
             <a
