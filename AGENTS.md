@@ -304,8 +304,9 @@ or `src/lib/scoreRecipes.js` changes.
   `https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk`. Do not use
   the `latest` path; a newer release without the APK would break it. The
   landing page keeps the release page as a fallback link. Upload each new APK
-  to the `apk` release tag. Keep the manifest (`allowBackup="false"`, `adjustResize`,
-  `SCHEDULE_EXACT_ALARM`), light theme (`styles.xml`), EdgeToEdge with system-bar
+  to the `apk` release tag. Keep the   manifest (`allowBackup="false"`, `adjustResize`,
+  `SCHEDULE_EXACT_ALARM`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`,
+  `WAKE_LOCK`), light theme (`styles.xml`), EdgeToEdge with system-bar
   insets injected as `--sa-*` CSS variables (before first paint via URL params),
   and `TomoUpdaterPlugin` hardening (fixed origin, URL prefix, same-origin
   redirects only, size and file caps, safe paths, single sync).

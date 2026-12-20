@@ -417,10 +417,17 @@ first; see `SECURITY.md`.
     reschedule meal alarms after boot (`RECEIVE_BOOT_COMPLETED`). Manifest adds
     `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`; the plugin is registered
     in `MainActivity`.
-  - `TomoDownloadPlugin.java`: shows an Android notification-bar progress bar
-    while the offline Tomo Model downloads, plus a completion notification.
-    Called from `src/lib/localModel.js` via `src/lib/nativeDownloadNotify.js`
-    (no-op on web). Registered in `MainActivity`.
+  - `TomoDownloadPlugin.java` + `TomoDownloadService.java`: the download runs
+    in WebView JS, so a foreground service (type `dataSync`, with a partial
+    wake lock) keeps the process alive when the app is in the background and
+    shows the progress notification. It also posts a completion notification
+    and stops the service on cancel or delete. Channel
+    `tomo_model_download_v2` uses `IMPORTANCE_DEFAULT` with sound off. The
+    manifest declares `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` and
+    `WAKE_LOCK`, plus `POST_NOTIFICATIONS` (runtime grant on Android 13+,
+    requested before download starts). Called from `src/lib/localModel.js` via
+    `src/lib/nativeDownloadNotify.js` (no-op on web). Registered in
+    `MainActivity`.
   - `TomoUpdaterPlugin.java`: fixed origin; caller origin ignored; every URL
     must start with the origin; same-origin redirects are followed up to 3
     hops and any other host is refused; caps of 512 KB for the manifest, 12 MB
