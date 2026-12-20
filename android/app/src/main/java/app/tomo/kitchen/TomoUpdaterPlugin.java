@@ -29,6 +29,7 @@ public class TomoUpdaterPlugin extends Plugin {
     private static final String PREFS = "tomo_ota";
     private static final String KEY_BUILD = "ota_build";
     private static final String KEY_BUILD_TIME = "ota_build_time";
+    private static final String KEY_PENDING_RESTART = "pending_restart";
     private static final String ACTIVE_DIR = "ota_active";
     private static final String STAGING_DIR = "ota_staging";
     private static final String ORIGIN = "https://tomokitchen.vercel.app";
@@ -133,8 +134,39 @@ public class TomoUpdaterPlugin extends Plugin {
         }
     }
 
+    // Mark that a downloaded update still needs a restart to take effect.
+    // Used when the app is backgrounded or on another screen during sync.
+    public static void markPendingRestart(Context context) {
+        try {
+            // commit() is synchronous, so the flag is on disk before any
+            // recreate() that depends on it.
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_PENDING_RESTART, true).commit();
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static boolean isPendingRestart(Context context) {
+        try {
+            return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_PENDING_RESTART, false);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public static void clearPendingRestart(Context context) {
+        try {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_PENDING_RESTART, false).commit();
+        } catch (Exception ignored) {
+        }
+    }
+
     public static File resolveActiveOtaDir(Context context) {
         try {
+            // Remove any leftover staging dir from a killed download.
+            deleteRecursive(new File(context.getFilesDir(), STAGING_DIR));
             SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             long otaTime = prefs.getLong(KEY_BUILD_TIME, 0L);
             if (otaTime <= 0L) return null;
@@ -384,7 +416,11 @@ public class TomoUpdaterPlugin extends Plugin {
                 prefs.edit()
                     .putString(KEY_BUILD, build)
                     .putLong(KEY_BUILD_TIME, buildTime)
-                    .apply();
+                    .commit();
+                // Persist a pending-restart flag so the new bundle is applied
+                // on the next launch or foreground return, even if the app is
+                // not on this screen right now. Do not load the URL directly.
+                markPendingRestart(context);
                 PROGRESS_PHASE = "reload";
 
                 JSObject ret = new JSObject();
@@ -394,20 +430,13 @@ public class TomoUpdaterPlugin extends Plugin {
                 if (getActivity() != null && getBridge() != null) {
                     getActivity().runOnUiThread(() -> {
                         com.getcapacitor.Bridge bridge = getBridge();
-                        // Switch the local server without its automatic plain `/`
-                        // load, then load with a cache-busting query so an old
-                        // service worker cache cannot serve the previous index.html.
                         bridge.getLocalServer().hostFiles(active.getAbsolutePath());
                         call.resolve(ret);
-                        String base = bridge.getLocalUrl();
-                        String url = base == null || base.isEmpty()
-                            ? null
-                            : (base.endsWith("/") ? base : base + "/") +
-                                "?tomo=" + System.currentTimeMillis();
-                        if (url != null) {
-                            bridge.getWebView().loadUrl(url);
-                        } else {
-                            bridge.reload();
+                        // Restart the activity instead of loading the new URL
+                        // directly, so the update applies cleanly.
+                        android.app.Activity activity = getActivity();
+                        if (activity != null && !activity.isFinishing()) {
+                            activity.recreate();
                         }
                     });
                 } else {

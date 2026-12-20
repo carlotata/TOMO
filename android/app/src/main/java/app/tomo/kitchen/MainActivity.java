@@ -12,6 +12,7 @@ import java.io.File;
 public class MainActivity extends BridgeActivity {
 
     private boolean loaded = false;
+    private boolean restarting = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -26,6 +27,12 @@ public class MainActivity extends BridgeActivity {
         if (bridge == null) return;
         if (otaDir != null) {
             bridge.getLocalServer().hostFiles(otaDir.getAbsolutePath());
+        }
+        // A finished update may have set a pending-restart flag. Clear it only
+        // on a true cold start, not during a configuration-change recreation,
+        // so a pending update is not lost.
+        if (savedInstanceState == null && TomoUpdaterPlugin.isPendingRestart(this)) {
+            TomoUpdaterPlugin.clearPendingRestart(this);
         }
 
         // Wait for the first insets before loading, so --sa-* are present in
@@ -77,6 +84,20 @@ public class MainActivity extends BridgeActivity {
         super.onResume();
         Bridge bridge = getBridge();
         if (bridge != null) injectInsets(bridge, ViewCompat.getRootWindowInsets(getWindow().getDecorView()));
+        // Apply a pending update on foreground return: host the new bundle and
+        // restart the activity instead of loading a URL directly.
+        if (restarting) return;
+        if (isChangingConfigurations() || isFinishing()) return;
+        if (TomoUpdaterPlugin.isPendingRestart(this)) {
+            restarting = true;
+            // commit() is synchronous, so the clear lands before recreate().
+            TomoUpdaterPlugin.clearPendingRestart(this);
+            File otaDir = TomoUpdaterPlugin.resolveActiveOtaDir(this);
+            if (otaDir != null && bridge != null) {
+                bridge.getLocalServer().hostFiles(otaDir.getAbsolutePath());
+            }
+            recreate();
+        }
     }
 
     @Override

@@ -363,9 +363,13 @@ first; see `SECURITY.md`.
   tomato progress bar, "N of M files" and the percentage (file-count based,
   capped at 99% while installing), then 100% with "Restarting with the new
   version…". The manifest fetch is indeterminate. The plugin switches the
-  local base path to the new bundle and loads `/?tomo=<stamp>` directly; the
-  JS fallback is a cache-busting `location.replace('/?tomo=<stamp>')` after
-  3s instead of a plain reload. The cache-busting query makes any old service
+  local base path to the new bundle, persists a pending-restart flag, and
+  restarts the activity instead of loading `/?tomo=<stamp>` directly; the JS
+  fallback is a cache-busting `location.replace('/?tomo=<stamp>')` after
+  3s instead of a plain reload. On the next launch or foreground return,
+  `MainActivity` checks the pending-restart flag, hosts the new bundle and
+  restarts again, so an update still applies when the app was backgrounded or
+  on another screen. The cache-busting query makes any old service
   worker cache miss. `MainActivity` uses the same `/?tomo=<stamp>` load on
   cold start. The update failure was not a redirect: `/index.html` returns
   200, the live `version.json` lists all files and its build matches the

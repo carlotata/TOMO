@@ -260,9 +260,10 @@ or `src/lib/scoreRecipes.js` changes.
   the sync shows an error. Boot re-checks the active bundle and falls back to
   the bundled assets if it is missing or mismatched, so a broken OTA cannot
   leave a white screen. The plugin switches the local server to the new bundle
-  with `hostFiles` and loads `/?tomo=<stamp>` with a cache-busting query, so an
-  old worker cache cannot serve the previous index; `MainActivity` uses the
-  same query on cold start. The JS fallback after sync is a cache-busting
+  with `hostFiles`, persists a pending-restart flag and restarts the activity
+  instead of loading `/?tomo=<stamp>` directly, so an old worker cache cannot
+  serve the previous index; `MainActivity` checks the flag on launch and
+  foreground return and uses the same query on cold start. The JS fallback after sync is a cache-busting
   `location.replace('/?tomo=<stamp>')` after 3s, never a plain reload that an
   old worker could answer with a stale index. The Android
   plugin follows same-origin redirects up to 3 hops and refuses any redirect
