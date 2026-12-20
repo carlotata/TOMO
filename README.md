@@ -20,6 +20,26 @@ sprite, writes one meal around your list. Nib chats with you directly in
 Online mode (Tomo Cloud) or Offline mode (downloaded Tomo Model), tuned to your
 country. There is no bundled recipe catalogue and no local keyword search.
 
+## Screens
+
+**Web (PWA):** the landing page, the two-pane workspace, and the phone views of
+Kitchen, Recipes and Ask Nib.
+
+| Landing | Workspace | Kitchen (phone) |
+| --- | --- | --- |
+| ![Tomo landing page on the web](docs/assets/screens/web-landing.png) | ![Tomo workspace on the web](docs/assets/screens/web-workspace.png) | ![Tomo kitchen on a phone](docs/assets/screens/web-kitchen-phone.png) |
+
+| Recipes (phone) | Ask Nib (phone) |
+| --- | --- |
+| ![Saved AI recipes on a phone](docs/assets/screens/web-recipes-phone.png) | ![Ask Nib chat on a phone](docs/assets/screens/web-chat-phone.png) |
+
+**Android APK:** the same workspace in the installed app, with the native
+notification and update support.
+
+| My kitchen | All ingredients | Image tiles |
+| --- | --- | --- |
+| ![Android kitchen with ticked items](docs/assets/screens/android-kitchen.png) | ![Android full ingredient list](docs/assets/screens/android-all-ingredients.png) | ![Android image tile kitchen style](docs/assets/screens/android-images.png) |
+
 ## At a glance
 
 | | |
@@ -28,6 +48,7 @@ country. There is no bundled recipe catalogue and no local keyword search.
 | **Randomizer** | List everything you have (or reuse your ticked kitchen). Tomo picks a random cooking style and Nib writes one detailed meal in that style. You can also pick one of your saved recipes (your own or AI-saved) at random. |
 | **Ask Nib** | Two modes only. **Online mode**: Tomo Cloud. **Offline mode**: the downloaded Tomo Model on the device. Answers give servings, amounts, timed steps and what to look out for, and end with a hidden recipe line. Each mode needs its source (internet or model); when it cannot answer, Nib says why and how to fix it. No RAG fallback. |
 | **Country** | Set in onboarding or Menu. Nib adjusts meals, seasonings and cooking style to home cooking from your country. |
+| **Servings** | Tell Tomo how many people you usually cook for (1 to 12, default 2) in onboarding or Menu. Every recipe defaults to that number, and the amounts scale to it. |
 | **Recipes** | No bundled recipes. Today's ideas rail (5 AI meal ideas cached for the day) plus three tabs: **Cooked** (finished meals with date and time), **My recipes** (yours) and **AI recipes** (saved from Nib). Ready meals show a peach Pending badge until cooked. Long-press a row for quick actions. Scored against your kitchen. |
 | **Tomo Model** | Two sizes: **Lite** (SmolLM2 360M, about 380 MB) and **Full** (Qwen2.5 1.5B, about 1.6 GB). Pick a size in onboarding or Menu. Download works on web and Android, with a Cancel button and Delete model. |
 | **Timers and reminders** | Each recipe has a cooking timer with pause, resume, +1 minute and reset, saved across reloads. Three meal reminders (8:00 AM, 12:30 PM, 6:30 PM) work on web while Tomo is open and on Android with local alarms even when Tomo is closed. |
