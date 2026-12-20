@@ -175,6 +175,9 @@ export function extractLearned(raw) {
   while ((match = marker.exec(text)) && found.length < 2) {
     let pos = match.index + match[0].length;
     while (pos < text.length && /[\s`]/.test(text[pos])) pos += 1;
+    // Skip the language tag of a ```json fence.
+    if (/^json\b/i.test(text.slice(pos, pos + 4))) pos += 4;
+    while (pos < text.length && /[\s`]/.test(text[pos])) pos += 1;
     if (text[pos] !== '{') continue;
     const read = readJsonObject(text, pos);
     if (!read) continue;

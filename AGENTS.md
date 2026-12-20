@@ -27,12 +27,17 @@ npm install
 npm run dev       # Vite dev server on 127.0.0.1:5173, /api/chat proxy included
 npm run build     # production build; emits dist/sw.js and dist/version.json
 npm run preview   # preview build on 127.0.0.1:4173
+npm test          # node --test "test/*.test.js"; pure helpers only, no browser
 node scripts/make-icons.mjs             # regenerate PWA PNG icons and public/nib.png
 node scripts/make-ingredient-images.mjs # re-download ingredient pictures
 ```
 
-There is no test suite or linter. For code changes, run `npm run build` and
-fix the cause of any failure. Do not add a test framework unless asked.
+There is no linter. `npm test` runs Node's built-in test runner
+(`node --test "test/*.test.js"`) over the pure helpers in `test/helpers.test.js`:
+`splitAnswer`, `extractLearned`, `parseIdeas` and `scoreRecipes`. Keep that
+suite dependency-free; do not add a test framework unless asked. For code
+changes, run `npm run build` and fix the cause of any failure; run `npm test`
+too when a helper in `src/lib/ai.js` or `src/lib/scoreRecipes.js` changes.
 
 ## Non-negotiable rules
 

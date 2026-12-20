@@ -96,10 +96,13 @@ The installed Android app opens the workspace at `/`.
 | `npm run dev` | Start the Vite dev server and `/api/chat` proxy. |
 | `npm run build` | Build for production and generate `dist/sw.js` and `dist/version.json`. |
 | `npm run preview` | Serve the production build on `127.0.0.1:4173`. |
+| `npm test` | Run the pure-helper tests with `node --test` (no framework). |
 | `node scripts/make-icons.mjs` | Regenerate the PWA PNG icons from Nib. |
 | `node scripts/make-ingredient-images.mjs` | Refresh `public/ingredients/*.svg`. |
 
-There is no test runner or linter. `npm run build` is the main check.
+There is no linter. `npm run build` is the main check. `npm test` runs Node's
+built-in test runner over the pure helpers in `test/`: answer and idea
+parsing, hidden LEARN recipes and recipe matching.
 
 ## Environment
 

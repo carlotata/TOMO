@@ -19,6 +19,7 @@ import { usePantry } from './lib/usePantry.js';
 import { usePrefs } from './lib/usePrefs.js';
 import { useOnlineStatus } from './lib/useOnlineStatus.js';
 import { scheduleMealReminders } from './lib/reminders.js';
+import { scoreRecipes } from './lib/scoreRecipes.js';
 import { resumeCookTimer } from './lib/cookTimer.js';
 const ChatPanel = lazy(() => import('./lib/ChatPanel.jsx'));
 const SystemSettings = lazy(() => import('./lib/SystemSettings.jsx'));
@@ -340,29 +341,7 @@ export default function App() {
   );
 
   const hasAnything = have.size > 0;
-  const scored = useMemo(
-    () =>
-      allRecipes.map((recipe, order) => {
-        const missing = recipe.ingredients.filter((id) => !have.has(id));
-        return {
-          ...recipe,
-          order,
-          missing,
-          haveCount: recipe.ingredients.length - missing.length,
-          total: recipe.ingredients.length,
-        };
-      }),
-    [allRecipes, have]
-  );
-  const ranked = useMemo(() => {
-    if (!hasAnything) return [...scored].sort((a, b) => a.order - b.order);
-    return [...scored].sort(
-      (a, b) =>
-        a.missing.length - b.missing.length ||
-        b.haveCount - a.haveCount ||
-        a.order - b.order
-    );
-  }, [scored, hasAnything]);
+  const ranked = useMemo(() => scoreRecipes(allRecipes, have), [allRecipes, have]);
   const readyCount = useMemo(
     () => (hasAnything ? ranked.filter((recipe) => recipe.missing.length === 0).length : 0),
     [ranked, hasAnything]
