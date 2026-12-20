@@ -7,7 +7,7 @@
 
 const ROOT = 'tvmjs-opfs-store';
 const SCOPES = new Set(['model', 'config', 'wasm']);
-const CHUNK_SIZE = 512 * 1024;
+const CHUNK_SIZE = 64 * 1024;
 
 export function cleanModelUrl(modelUrl) {
   let url = String(modelUrl);
@@ -95,19 +95,22 @@ export async function importModelBundleToOpfs({ files, readChunk, onProgress }) 
       for (;;) {
         const result = await readChunk({ scope, hash, offset, length: CHUNK_SIZE });
         const chunk = base64ToBytes(result?.data || '');
-        if (chunk.byteLength > 0) {
-          await writer.write(chunk);
-          written += chunk.byteLength;
+        const remaining = expected - written;
+        if (remaining <= 0) break;
+        const toWrite =
+          chunk.byteLength > remaining ? chunk.slice(0, remaining) : chunk;
+        if (toWrite.byteLength > 0) {
+          await writer.write(toWrite);
+          written += toWrite.byteLength;
           offset += chunk.byteLength;
         }
-        if (written > expected) throw new Error('Model file is too large.');
         onProgress?.({
           doneBytes: doneBytes + Math.min(written, expected),
           totalBytes,
           doneFiles,
           fileCount: list.length,
         });
-        if (result?.eof || chunk.byteLength === 0) break;
+        if (written >= expected || result?.eof || chunk.byteLength === 0) break;
       }
       await writer.close();
     } catch (error) {
