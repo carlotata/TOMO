@@ -39,14 +39,14 @@ export const MODEL_TIERS = [
     label: 'Lite',
     sizeText: LITE_MODEL.sizeText,
     description:
-      'About 380 MB. Faster answers and lighter on storage. Best for most phones.',
+      'About 380 MB. Faster answers and lighter on storage. Best for most phones.'
   },
   {
     id: 'full',
     label: 'Full',
     sizeText: FULL_MODEL.sizeText,
     description:
-      'About 1.6 GB. Better recipes and longer answers. Needs a strong phone or computer.',
+      'About 1.6 GB. Better recipes and longer answers. Needs a strong phone or computer.'
   },
 ];
 
@@ -60,7 +60,9 @@ export function checkWebGpu() {
         return { ok: false, reason: 'no-webgpu', f16: false };
       }
       try {
-        const adapter = await navigator.gpu.requestAdapter();
+        const adapter = await navigator.gpu.requestAdapter({
+          powerPreference: 'high-performance',
+        });
         if (!adapter) return { ok: false, reason: 'no-adapter', f16: false };
         const f16 = adapter.features.has('shader-f16');
         // Some GPUs (e.g. Intel integrated) expose too few storage textures
@@ -180,25 +182,32 @@ async function cacheHasModel(ids) {
 export async function modelCached(model) {
   if (!model?.id) return false;
   const ids = candidateIds(model);
-  const ready = ids.some((id) => readReadyMarker(id));
-  if (!ready) return false;
+  const readyIds = ids.filter((id) => readReadyMarker(id));
+  if (readyIds.length === 0) return false;
+  if (readyIds.some((id) => verifiedCached.has(id))) return true;
   try {
     const webllm = await loadWebllm();
     const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend(), opfsAccessMode: cacheAccessMode() };
     const results = await Promise.all(
       ids.map((id) => webllm.hasModelInCache(id, appConfig).catch(() => false))
     );
+    results.forEach((ok, index) => {
+      if (ok) verifiedCached.add(ids[index]);
+    });
     if (results.some(Boolean)) return true;
     writeReadyMarker(model.id, false);
     return false;
   } catch {
     // Fall back to the completion marker if the cache check itself fails.
-    return ready;
+    return readyIds.length > 0;
   }
 }
 
 let engine = null;
 let engineId = null;
+// Model ids already checked against the OPFS cache this session, so each
+// follow-up message does not re-read tensor-cache.json before generating.
+const verifiedCached = new Set();
 let loading = null;
 let activeDownload = false;
 let loadToken = 0;
@@ -500,6 +509,7 @@ export function ensureEngine(model) {
         engine = instance;
         activeDownload = false;
         writeReadyMarker(id, true);
+        verifiedCached.add(id);
         if (!alreadyCached) {
           showDownloadComplete(
             `${model?.label || 'Tomo Model'} ready`,
@@ -618,6 +628,7 @@ export async function deleteLocalModel() {
   }
   engine = null;
   engineId = null;
+  verifiedCached.clear();
   clearAllReadyMarkers();
   setDownloadState({
     phase: 'idle',
@@ -679,8 +690,9 @@ async function nextWithTimeout(iterator, ms, signal) {
   }
 }
 
-// Streams an answer from the loaded on-device model.
-export async function generateLocal({ model, system, user, onToken, signal }) {
+// Streams an answer from the loaded on-device model. Callers pass `messages`
+// (multi-turn chat) so WebLLM can reuse its KV cache between turns.
+export async function generateLocal({ model, messages, system, user, onToken, signal }) {
   const llm = await ensureEngine(model);
   if (signal?.aborted) return;
   const stop = () => {
@@ -691,21 +703,24 @@ export async function generateLocal({ model, system, user, onToken, signal }) {
     }
   };
   signal?.addEventListener('abort', stop, { once: true });
+  const chatMessages =
+    Array.isArray(messages) && messages.length > 0
+      ? messages
+      : [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ];
   try {
     const chunks = await llm.chat.completions.create({
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ],
+      messages: chatMessages,
       stream: true,
       temperature: 0.8,
       top_p: 0.95,
       frequency_penalty: 0.25,
       presence_penalty: 0.2,
-      // Enough room for the detailed steps plus the hidden LEARN recipe line.
-      // 650 tokens often cut the answer off before LEARN, so no recipe card
-      // appeared in Offline mode.
-      max_tokens: 1200,
+      // Enough room for the 150-word answer plus the hidden LEARN recipe
+      // line, with a lower cap than before to stop runaway replies sooner.
+      max_tokens: 900,
     });
     const iterator = chunks[Symbol.asyncIterator]();
     let first = true;

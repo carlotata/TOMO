@@ -43,15 +43,26 @@ export const SYSTEM_PROMPT = systemPrompt();
 // Short, direct system prompt for the on-device Tomo Model. Small models lose
 // the recipe shape and the hidden LEARN line when the prompt is long, so this
 // keeps the rules in a few lines and repeats the LEARN format at the end.
-export function localSystemPrompt({ country = '', servings = DEFAULT_SERVINGS } = {}) {
+export function localSystemPrompt({
+  country = '',
+  servings = DEFAULT_SERVINGS,
+  kitchen = '',
+  randomStyle = '',
+} = {}) {
   const people = clampServings(servings);
   const place = country
     ? `The cook is in ${country}. Use home cooking from ${country} when it fits.`
     : 'Use the cook\'s kitchen and a fitting cooking style.';
+  const kitchenLine = kitchen ? `Kitchen: ${kitchen}. ` : '';
+  const randomLine = randomStyle
+    ? `Randomizer style: ${randomStyle}. Pick ONE meal in this style. Do not ask questions and do not give a menu. `
+    : '';
   return (
     'You are Nib, a warm cooking helper in Tomo. ' +
     `${place} ` +
     `The cook usually cooks for ${people} ${people === 1 ? 'person' : 'people'}. ` +
+    kitchenLine +
+    randomLine +
     'Always answer with a complete recipe, never just a list of ideas. ' +
     `Start with the dish name, then "Serves: ${people}" and scale the amounts to that. ` +
     'Give 3 to 6 numbered steps. Every step names an amount and a time (for example 1 tbsp oil, cook 3 minutes). ' +
@@ -120,6 +131,80 @@ export function buildPrompt({
   }
   lines.push(`Cook: ${text}`);
   return lines.join('\n');
+}
+
+// Builds true multi-turn chat messages for the on-device model. WebLLM keeps
+// its KV cache when the next request starts with the same system prompt and
+// earlier turns, so later replies only prefill the new user text. Assistant
+// turns use the exact raw reply saved for local answers; otherwise the cache
+// resets on every message. The local window is short (last 2 exchanges) to
+// leave room in the 4k context for the answer and hidden LEARN line.
+export function buildLocalMessages({
+  text,
+  have,
+  customItems = [],
+  history = [],
+  country = '',
+  servings = DEFAULT_SERVINGS,
+  randomStyle = '',
+  nameOf = defaultNameOf,
+}) {
+  const people = clampServings(servings);
+  const haveNames = [...have].map((id) => nameOf(id, customItems));
+  const kitchen = haveNames.length ? haveNames.join(', ') : 'nothing ticked yet';
+  const system = localSystemPrompt({
+    country,
+    servings: people,
+    kitchen,
+    randomStyle,
+  });
+  const recent = Array.isArray(history)
+    ? history.filter(
+        (message) =>
+          message &&
+          (message.role === 'user' || message.role === 'assistant') &&
+          message.source !== 'system'
+      )
+    : [];
+  const turns = [];
+  let expected = 'assistant';
+  for (let i = recent.length - 1; i >= 0; i -= 1) {
+    const message = recent[i];
+    const role = message.role === 'user' ? 'user' : 'assistant';
+    if (role !== expected) continue;
+    let content;
+    if (role === 'user') {
+      content = String(message.text || '').trim();
+    } else {
+      content =
+        typeof message.raw === 'string' && message.raw.trim()
+          ? message.raw
+          : (Array.isArray(message.paragraphs) ? message.paragraphs.join('\n') : '').trim();
+    }
+    if (!content) continue;
+    turns.push({ role, content });
+    expected = role === 'assistant' ? 'user' : 'assistant';
+  }
+  turns.reverse();
+  // Keep the window start steady between trims so WebLLM sees the same
+  // conversation prefix on the next turn and reuses its KV cache. The window
+  // grows to 8 messages (4 exchanges), then resets to 6 and grows again.
+  const turnCount = turns.length;
+  let start = 0;
+  if (turnCount > 8) {
+    start = 4 + 4 * Math.floor((turnCount - 10) / 4);
+    if (start < 0) start = 0;
+  }
+  const recentTurns = turns.slice(start);
+  while (recentTurns.length && recentTurns[0].role === 'assistant') recentTurns.shift();
+  while (recentTurns.length && recentTurns[recentTurns.length - 1].role === 'user') {
+    recentTurns.pop();
+  }
+  return [
+    { role: 'system', content: system },
+    ...recentTurns,
+    { role: 'user', content: text },
+  ];
 }
 
 // Cuts anything from the first hidden LEARN marker onward, so raw JSON never
@@ -317,6 +402,9 @@ export function forStorage(message) {
     source: message.source ?? 'online',
     notice: message.notice ?? '',
     generated: Array.isArray(message.generated) ? message.generated : [],
+    ...(typeof message.raw === 'string' && message.raw.trim()
+      ? { raw: message.raw.slice(0, 8000) }
+      : {}),
     createdAt: message.createdAt,
     synced: false,
   };

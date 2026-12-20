@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { normalizeLearnedList } from './learn.js';
 import {
+  buildLocalMessages,
   buildPrompt,
   extractLearned,
   forStorage,
-  localSystemPrompt,
   splitAnswer,
   systemPrompt,
 } from './ai.js';
@@ -149,6 +149,19 @@ export function useNibChat({
       randomStyle,
       nameOf,
     });
+    const localMessages =
+      provider === 'local'
+        ? buildLocalMessages({
+            text,
+            have: haveNow,
+            customItems: customNow,
+            history,
+            country: prefsNow.country,
+            servings: prefsNow.servings,
+            randomStyle,
+            nameOf,
+          })
+        : null;
     const placeholder = {
       id,
       role: 'assistant',
@@ -164,32 +177,51 @@ export function useNibChat({
     setGenerating(id);
 
     let rawText = '';
-    const onToken = (token) => {
-      rawText += token;
+    let uiTimer = null;
+    let lastUiAt = 0;
+    const renderRaw = () => {
+      uiTimer = null;
+      lastUiAt = Date.now();
       const parts = splitAnswer(rawText);
       setMessages((previous) =>
         previous.map((item) => (item.id === id ? { ...item, paragraphs: parts } : item))
       );
+    };
+    const clearUiTimer = () => {
+      if (uiTimer) {
+        clearTimeout(uiTimer);
+        uiTimer = null;
+      }
+    };
+    // Throttle chat re-renders while tokens stream so React work on the main
+    // thread does not delay the next WebGPU step.
+    const onToken = (token) => {
+      rawText += token;
+      const now = Date.now();
+      if (now - lastUiAt >= 50) renderRaw();
+      else if (!uiTimer) uiTimer = setTimeout(renderRaw, 50);
     };
 
     try {
       const request = {
         system:
           provider === 'local'
-            ? localSystemPrompt({ country: prefsNow.country, servings: prefsNow.servings })
+            ? localMessages[0].content
             : systemPrompt({ country: prefsNow.country, servings: prefsNow.servings }),
         user: prompt,
         onToken,
         signal: controller.signal,
       };
       if (provider === 'online') await generateOnline(request);
-      else await generateLocal({ ...request, model });
+      else await generateLocal({ ...request, messages: localMessages, model });
+      clearUiTimer();
 
       const parts = splitAnswer(rawText);
       if (parts.length > 0) {
         await finishAnswer({
           ...placeholder,
           paragraphs: parts,
+          ...(provider === 'local' ? { raw: rawText } : {}),
           generated: parseGenerated(rawText),
           streaming: false,
         });
@@ -203,11 +235,13 @@ export function useNibChat({
           : 'The Tomo Model did not answer. Try again or switch to Online mode.'
       );
     } catch {
+      clearUiTimer();
       const parts = splitAnswer(rawText);
       if (controller.signal.aborted && parts.length > 0) {
         await finishAnswer({
           ...placeholder,
           paragraphs: parts,
+          ...(provider === 'local' ? { raw: rawText } : {}),
           generated: parseGenerated(rawText),
           streaming: false,
         });
@@ -221,6 +255,7 @@ export function useNibChat({
           : 'The Tomo Model could not answer. Try again or switch to Online mode.'
       );
     } finally {
+      clearUiTimer();
       setGenerating(null);
       abortRef.current = null;
       busyRef.current = false;

@@ -205,8 +205,14 @@ or `src/lib/scoreRecipes.js` changes.
   `prefs.modelTier` is `'lite'` (default): `SmolLM2-360M-Instruct-q4f16_1-MLC`,
   about 380 MB. `'full'`: `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, about 1.6 GB.
   WebGPU is required; local generation uses temperature 0.8, topP 0.95,
-  frequency penalty 0.25, presence penalty 0.2 and 1200 tokens, with a short
-  `localSystemPrompt()` so the steps and the hidden LEARN recipe line fit. WebGPU is checked only when Offline mode is active or the onboarding
+  frequency penalty 0.25, presence penalty 0.2 and 900 tokens, with a short
+  `localSystemPrompt()` so the steps and the hidden LEARN recipe line fit.
+  Local answers send true multi-turn messages (`buildLocalMessages()`), with
+  the exact raw assistant reply saved on local messages so WebLLM can reuse
+  its KV cache between turns. The local history window holds up to 4 recent
+  exchanges and trims to 2 exchanges with a stable start, so the conversation
+  prefix matches between trims. Chat UI updates while streaming are throttled
+  to 50 ms to keep the main thread free for WebGPU. WebGPU is checked only when Offline mode is active or the onboarding
   model step opens (`useLocalModel(tier, enabled)`). Nothing downloads until
   the user confirms in onboarding, Menu or Chat settings; download works on
   web and Android and has a Cancel button

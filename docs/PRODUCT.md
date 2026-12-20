@@ -85,9 +85,11 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   downloaded on-device model through WebLLM, chosen by `prefs.modelTier`:
   **Lite** (default, SmolLM2 360M, about 380 MB, faster and lighter) or **Full**
   (Qwen2.5 1.5B, about 1.6 GB, smarter); needs WebGPU; temperature 0.8, topP
-  0.95, penalties 0.25 / 0.2, up to 1,200 tokens, with a short local system
-  prompt; nothing downloads until the cook confirms, and a
-  download can be cancelled. Answers give servings, amounts, timed steps and
+  0.95, penalties 0.25 / 0.2, up to 900 tokens, with a short local system
+  prompt. Offline answers run as multi-turn chat so the model reuses its KV
+  cache between turns; early messages keep the same prompt prefix and later
+  messages use a short recent-history window. Nothing downloads until the cook
+  confirms, and a download can be cancelled. Answers give servings, amounts, timed steps and
   what to look out for, and end with a hidden `LEARN:` recipe line. The prompt
   carries the kitchen list, country, usual servings, recent chat and optional
   randomizer style. Every recipe defaults to the cook's usual number of people

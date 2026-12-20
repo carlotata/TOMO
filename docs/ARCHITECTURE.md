@@ -178,7 +178,14 @@ There is no local retrieval helper and no bundled recipe set. Removed files:
   append up to 2 hidden `LEARN:` JSON lines for full new recipes.
 - `buildPrompt({ text, have, customItems, history, country, randomStyle,
   nameOf })` adds the country, kitchen names, optional randomizer style, up to
-  8 recent messages and the cook's message.
+  8 recent messages and the cook's message for Online mode.
+- `localSystemPrompt({ country, servings, kitchen, randomStyle })` keeps
+  the short offline rules and hidden `LEARN:` shape. `buildLocalMessages()` builds real
+  multi-turn messages for WebLLM: system prompt, up to 4 recent exchanges and
+  the new user text. Assistant history uses the exact raw reply stored in
+  `message.raw`, so WebLLM matches the previous conversation and reuses its KV
+  cache; the window trims to 2 exchanges with a stable start to keep within
+  the 4k context.
 
 ### 5.2 Answer pipeline in `src/lib/useNibChat.js`
 
@@ -194,7 +201,8 @@ For each user message:
    and how to fix it (connect, download the model, or switch mode). There is no
    fallback answer.
 4. Stream tokens through `onToken`, split into display paragraphs with
-   `splitAnswer()`. `splitAnswer()` strips everything from the first `LEARN:`
+   `splitAnswer()`. UI updates are throttled to 50 ms while tokens stream. Local
+   assistant messages also store the raw reply (`raw`) for KV-cache reuse. `splitAnswer()` strips everything from the first `LEARN:`
    marker onward, so hidden JSON never shows in the bubble or streams as raw
    text. `.chat-text` uses `overflow-wrap: anywhere` so long tokens never cause
    horizontal scroll. A Stop button aborts the request.
