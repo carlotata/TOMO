@@ -94,9 +94,18 @@ export function defaultTier() {
   return isPhoneDevice() || isNativeApp() ? 'lite' : 'lite';
 }
 
-function webllmCacheNames() {
-  if (typeof caches === 'undefined') return Promise.resolve([]);
-  return caches.keys().then((names) => names.filter((name) => name.startsWith('webllm/')));
+let webllmModulePromise = null;
+function loadWebllm() {
+  if (!webllmModulePromise) webllmModulePromise = import('@mlc-ai/web-llm');
+  return webllmModulePromise;
+}
+
+// Cache backend chosen for this device. The Cache API (default) is evictable
+// and quota-limited on Android WebView, which made large model downloads fail;
+// IndexedDB is more robust there. Web uses the Cache API to keep existing
+// cached models working.
+function cacheBackend() {
+  return isNativeApp() ? 'indexeddb' : 'cache';
 }
 
 const READY_KEY_PREFIX = 'tomo:model-ready:';
@@ -148,27 +157,17 @@ export async function modelCached(model) {
   const ready = ids.some((id) => readReadyMarker(id));
   if (!ready) return false;
   try {
-    const names = await webllmCacheNames();
-    const modelCaches = names.filter(
-      (name) => name === 'webllm/model' || name.startsWith('webllm/model')
+    const webllm = await loadWebllm();
+    const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend() };
+    const results = await Promise.all(
+      ids.map((id) => webllm.hasModelInCache(id, appConfig).catch(() => false))
     );
-    for (const name of modelCaches) {
-      const cache = await caches.open(name);
-      const keys = await cache.keys();
-      if (
-        ids.some((id) =>
-          keys.some((request) =>
-            request.url.toLowerCase().includes(String(id).toLowerCase())
-          )
-        )
-      ) {
-        return true;
-      }
-    }
+    if (results.some(Boolean)) return true;
     writeReadyMarker(model.id, false);
     return false;
   } catch {
-    return false;
+    // Fall back to the completion marker if the cache check itself fails.
+    return ready;
   }
 }
 
@@ -235,6 +234,15 @@ export function ensureEngine(model) {
   const ids = candidateIds(model);
   loading = (async () => {
     let lastError = null;
+    // Ask the browser to keep the downloaded model (helps on Android where
+    // storage can be evicted).
+    if (isNativeApp() && typeof navigator !== 'undefined' && navigator.storage?.persist) {
+      try {
+        await navigator.storage.persist();
+      } catch {
+        // Ignore; persist is best-effort.
+      }
+    }
     for (let i = 0; i < ids.length; i += 1) {
       if (cancelRequested) break;
       const id = ids[i];
@@ -248,8 +256,10 @@ export function ensureEngine(model) {
         error: '',
       });
       try {
-        const webllm = await import('@mlc-ai/web-llm');
+        const webllm = await loadWebllm();
+        const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend() };
         const created = await webllm.CreateMLCEngine(id, {
+          appConfig,
           initProgressCallback: (report) => {
             if (cancelRequested) {
               throw new Error('Download cancelled');
@@ -363,8 +373,17 @@ export async function deleteLocalModel() {
     error: '',
   });
   try {
-    const names = await webllmCacheNames();
-    for (const name of names) await caches.delete(name);
+    const webllm = await loadWebllm();
+    const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend() };
+    for (const m of [LITE_MODEL, FULL_MODEL]) {
+      for (const id of candidateIds(m)) {
+        try {
+          await webllm.deleteModelAllInfoInCache(id, appConfig);
+        } catch {
+          // Ignore per-model deletion failures.
+        }
+      }
+    }
     return true;
   } catch {
     return false;
