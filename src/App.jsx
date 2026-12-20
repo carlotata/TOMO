@@ -22,6 +22,8 @@ import { useOnlineStatus } from './lib/useOnlineStatus.js';
 import { scheduleMealReminders } from './lib/reminders.js';
 import { scoreRecipes } from './lib/scoreRecipes.js';
 import { resumeCookTimer } from './lib/cookTimer.js';
+import { isNativeApp } from './lib/platform.js';
+import DownloadConfirm from './components/DownloadConfirm.jsx';
 const ChatPanel = lazy(() => import('./lib/ChatPanel.jsx'));
 const SystemSettings = lazy(() => import('./lib/SystemSettings.jsx'));
 const OfflineDialog = lazy(() => import('./lib/OfflineCheck.jsx'));
@@ -166,6 +168,7 @@ export default function App() {
   );
   const [chatSheet, setChatSheet] = useState(null);
   const [offlineOpen, setOfflineOpen] = useState(false);
+  const [downloadConfirm, setDownloadConfirm] = useState(false);
   const [systemOpen, setSystemOpen] = useState(false);
   const [systemClosing, setSystemClosing] = useState(false);
   const [randomizerOpen, setRandomizerOpen] = useState(false);
@@ -195,10 +198,24 @@ export default function App() {
     hydrated && (prefs.onboardingVersion !== ONBOARDING_VERSION || !prefs.onboarded);
 
   // Check WebGPU only in Offline mode or once the onboarding model step opens.
-  const modelApi = useLocalModel(
+  const rawModelApi = useLocalModel(
     prefs.modelTier,
     prefs.chatEngine === 'offline' || onboardingModelStep
   );
+  // Downloads on Android first open a confirm dialog that shows whether
+  // notifications are on or off. Web starts at once.
+  const requestDownload = useCallback(() => {
+    if (!isNativeApp()) {
+      rawModelApi.download();
+      return;
+    }
+    setDownloadConfirm(true);
+  }, [rawModelApi]);
+  const modelApi = { ...rawModelApi, download: requestDownload };
+  const startDownloadNow = () => {
+    setDownloadConfirm(false);
+    rawModelApi.download();
+  };
 
   const { ideas, ideasLoading, ideasError, fetchIdeas } = useDailyIdeas({
     enabled: hydrated && !onboardingOpen,
@@ -372,6 +389,7 @@ export default function App() {
   }, [onboardingOpen]);
   const requestModelStep = useCallback(() => setOnboardingModelStep(true), []);
   const anyDismissible = Boolean(
+    downloadConfirm ||
           pendingDeleteId ||
       recipeDraft ||
       quickRecipeId ||
@@ -612,7 +630,7 @@ export default function App() {
   };
 
   const handleApplyUpdate = async () => {
-    if (updating) return { ok: false };
+    if (updating || updateInfo?.needsApk) return { ok: false };
     setUpdateError('');
     setUpdating(true);
     setUpdateProgress({
@@ -655,6 +673,10 @@ export default function App() {
 
   // Close the top-most layer for Escape and the Android system Back button.
   const closeTopLayer = () => {
+    if (downloadConfirm) {
+      setDownloadConfirm(false);
+      return;
+    }
     if (pendingDeleteId) {
       if (!deletingRecipe) setPendingDeleteId(null);
       return;
@@ -688,6 +710,7 @@ export default function App() {
   };
   closeTopLayerRef.current = closeTopLayer;
   overlayRef.current = {
+    downloadConfirm,
     pendingDeleteId,
     recipeDraft,
     quickRecipeId,
@@ -705,6 +728,7 @@ export default function App() {
       if (event.key !== 'Escape') return;
       const current = overlayRef.current;
       const hasLayer = Boolean(
+        current.downloadConfirm ||
         current.pendingDeleteId ||
           current.recipeDraft ||
           current.quickRecipeId ||
@@ -751,6 +775,7 @@ export default function App() {
     const hasOpenLayer = () => {
       const current = overlayRef.current;
       return Boolean(
+        current.downloadConfirm ||
         current.pendingDeleteId ||
           current.recipeDraft ||
           current.quickRecipeId ||
@@ -851,6 +876,12 @@ export default function App() {
             onModelStep={requestModelStep}
           />
         </Suspense>
+        <DownloadConfirm
+          open={downloadConfirm}
+          model={rawModelApi.model}
+          onCancel={() => setDownloadConfirm(false)}
+          onConfirm={startDownloadNow}
+        />
         {updating && <UpdatingScreen progress={updateProgress} />}
       </>
     );
@@ -881,16 +912,29 @@ export default function App() {
                 className={`text-sm font-semibold ${updateError ? 'text-cream-soft' : ''}`}
                 role={updateError ? 'alert' : undefined}
               >
-                {updateError || 'A new version of Tomo is ready.'}
+                {updateError ||
+                  (updateInfo?.needsApk
+                    ? 'A new Android app version is ready.'
+                    : 'A new version of Tomo is ready.')}
               </p>
               <div className="flex flex-none items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleApplyUpdate}
-                  className="min-h-11 rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
-                >
-                  Update now
-                </button>
+                {updateInfo?.needsApk ? (
+                  <a
+                    href={updateInfo.apkUrl}
+                    download
+                    className="inline-flex min-h-11 items-center rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
+                  >
+                    Get APK
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleApplyUpdate}
+                    className="min-h-11 rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
+                  >
+                    Update now
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setUpdateInfo(null)}
@@ -1231,12 +1275,19 @@ export default function App() {
         />
       )}
 
-      <OfflineDialog
-        open={offlineOpen}
-        modelApi={modelApi}
-        onClose={() => setOfflineOpen(false)}
-      />
-      </Suspense>
+                <OfflineDialog
+            open={offlineOpen}
+            modelApi={modelApi}
+            onClose={() => setOfflineOpen(false)}
+          />
+          </Suspense>
+
+          <DownloadConfirm
+            open={downloadConfirm}
+            model={rawModelApi.model}
+            onCancel={() => setDownloadConfirm(false)}
+            onConfirm={startDownloadNow}
+          />
 
       {updating && <UpdatingScreen progress={updateProgress} />}
     </div>

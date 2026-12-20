@@ -152,7 +152,10 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   and the WebLLM chunk and model weights are not precached and never deleted
   by an app update. The app checks `/version.json` for a newer version number
   and, in the Android app, syncs the new web bundle through the updater
-  plugin.
+  plugin. When a release needs new Android native code (`nativeMin`), the app
+  asks the cook to install the new APK instead. Before the offline model
+  downloads on Android, a confirm dialog shows whether notifications are on
+  or off and lets the cook allow them.
 - Offline check dialog: tests installed-app mode, saved files, Tomo Model
   availability and connection status, and lists install steps for Android
   (Chrome) and iPhone/iPad (Safari).

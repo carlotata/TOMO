@@ -24,6 +24,20 @@ export function getCurrentVersion() {
   return CURRENT_VERSION;
 }
 
+let nativeVersionPromise = null;
+
+// Installed APK version from the native shell (TomoUpdater.getAppVersion).
+// Older APKs without that method return '0.0.0' so they get the APK prompt.
+async function getNativeVersion() {
+  if (!isNativeApp()) return '';
+  if (!nativeVersionPromise) {
+    nativeVersionPromise = TomoUpdater.getAppVersion()
+      .then((result) => String(result?.version || '0.0.0'))
+      .catch(() => '0.0.0');
+  }
+  return nativeVersionPromise;
+}
+
 // Compares dotted version numbers like 1.2.0 and 1.10.0. Returns -1, 0 or 1.
 export function compareVersions(a, b) {
   const left = String(a || '').split(/[^0-9]+/).filter(Boolean).slice(0, 4).map(Number);
@@ -52,14 +66,32 @@ export async function checkForUpdate() {
     const remoteBuild = String(data?.build || '');
     const remoteTime = Number(data?.buildTime || 0);
     const remoteVersion = String(data?.version || '');
+    const remoteNativeMin = String(data?.nativeMin || '');
     const apkUrl = data?.apkUrl || `${LIVE_ORIGIN}/tomo.apk`;
+    // Android over-the-air sync only replaces web files. If this bundle needs
+    // a newer APK shell, ask the cook to install the APK instead.
+    let needsApk = false;
+    if (isNativeApp() && remoteNativeMin) {
+      const nativeVersion = await getNativeVersion();
+      needsApk =
+        !nativeVersion || compareVersions(nativeVersion, remoteNativeMin) < 0;
+    }
     // Compare app version numbers first, so a fresh deploy with no version
     // change does not keep the update notice on screen.
     if (remoteVersion) {
       if (compareVersions(remoteVersion, CURRENT_VERSION) <= 0) {
+        if (needsApk) {
+          return {
+            available: true,
+            needsApk: true,
+            remoteVersion: CURRENT_VERSION,
+            remoteBuild,
+            apkUrl,
+          };
+        }
         return { available: false, remoteVersion: CURRENT_VERSION, reason: 'latest' };
       }
-      return { available: true, remoteVersion, remoteBuild, apkUrl };
+      return { available: true, needsApk, remoteVersion, remoteBuild, apkUrl };
     }
     // Older manifests without a version field: fall back to the build stamp.
     if (!remoteBuild || remoteBuild === CURRENT_BUILD) {

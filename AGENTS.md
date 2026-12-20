@@ -217,7 +217,12 @@ or `src/lib/scoreRecipes.js` changes.
   fetch and stop cache writes. A new load or delete waits for an abandoned
   load to settle first. The download timer is 15 minutes without progress (not
   60s) because WebLLM reports progress per shard. Delete unloads the engine and
-  refuses only while a real download is running.
+  refuses only while a real download is running. On Android, every download
+  first opens `src/components/DownloadConfirm.jsx`. It checks the real
+  notification permission (`getDownloadNotificationPermission()`), shows
+  whether notifications are on or off, and offers Allow notifications / Open
+  settings (`TomoReminders.openNotificationSettings`) plus Start download. On
+  web the download starts at once.
   The WebLLM chunk is lazy and not
   precached by the service worker.
 - Social preview: `index.html` carries the Open Graph and Twitter tags for
@@ -230,10 +235,15 @@ or `src/lib/scoreRecipes.js` changes.
   app shell (static import closure of the entry and workspace `App` chunks),
   fonts by the `tomo-sw` Vite plugin during
   build and emitted as `dist/sw.js`, with `dist/version.json` (`version`,
-  `build`, `buildTime`, `apkUrl`, full asset `files`). `version` and
-  `__APP_VERSION__` come from `package.json` `version`. Bump the
-  `package.json` version (and the Android `versionName` / `versionCode`) for a
-  release so users get the update notice only for a real new version. Precache includes `/`,
+  `nativeMin`, `build`, `buildTime`, `apkUrl`, full asset `files`). `version`
+  and `__APP_VERSION__` come from `package.json` `version`; `nativeMin` comes
+  from `package.json` `nativeMin` (defaults to `version`). Bump `version` (and
+  the Android `versionName` / `versionCode`) for a release so users get the
+  update notice only for a real new version. Raise `nativeMin` when a change
+  needs new Android native code; old APKs then get the APK prompt instead of
+  an over-the-air web bundle. `version.json` `files` lists every built JS/CSS
+  asset, including the lazy WebLLM `lib-*.js` chunk (the Android OTA serves
+  only the downloaded bundle, so a missing chunk breaks offline mode). Precache includes `/`,
   `/index.html`, icons, manifest, Nib portrait and shell assets. Lazy
   route and panel chunks (Landing, Terms, Onboarding, KitchenPanel, RecipeList,
   overlays), the WebLLM library and the `/ingredients/*.svg` pictures are not
@@ -252,7 +262,12 @@ or `src/lib/scoreRecipes.js` changes.
   `version` in `/version.json` (live origin in the APK). A newer version
   shows the update notice; the same version does not, even after a new deploy
   with a new build stamp. If a manifest has no `version` field, the old
-  `build` / `buildTime` compare is used. Menu > About Tomo shows the current
+  `build` / `buildTime` compare is used. On Android the app also reads the
+  installed APK version with `TomoUpdater.getAppVersion` and compares it with
+  `nativeMin`; when the APK is too old (or has no `getAppVersion` method), the
+  notice and Menu show a **Get APK** / **Download new Android app** link
+  instead of **Update now**, because an over-the-air sync only replaces web
+  files and cannot add native code. Menu > About Tomo shows the current
   version. Web updates the service worker and removes
   `tomo-*` caches before reload. Android first clears any `tomo-*` cache and
   unregisters old service workers. That worker was the real update bug: old
@@ -267,7 +282,9 @@ or `src/lib/scoreRecipes.js` changes.
   percentage; the manifest phase is indeterminate. Before a bundle replaces
   the active one, `isCompleteBundle` checks the manifest build/time, that
   every listed file exists, that every asset `index.html` points at is in the
-  manifest, and that a JS chunk contains the manifest build. A bundle that
+  manifest, that every relative JS chunk import (`./name.js`, for example the
+  WebLLM `lib-*.js` chunk) exists, and that a JS chunk contains the manifest
+  build. A bundle that
   fails (for example, downloaded while the live site redeployed) stays out and
   the sync shows an error. Boot re-checks the active bundle and falls back to
   the bundled assets if it is missing or mismatched, so a broken OTA cannot

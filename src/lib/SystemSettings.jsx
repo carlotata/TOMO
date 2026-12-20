@@ -178,7 +178,11 @@ export default function SystemSettings({
     setCheckingUpdate(false);
     if (result.available) {
       onUpdateFound?.(result);
-      setUpdateStatus('A new version of Tomo is ready.');
+      setUpdateStatus(
+        result.needsApk
+          ? 'A new Android app version is ready. Download and install the APK.'
+          : 'A new version of Tomo is ready.'
+      );
     } else if (result.reason === 'offline') {
       setUpdateStatus('Could not check while offline.');
     } else if (result.reason === 'dev') {
@@ -595,15 +599,33 @@ export default function SystemSettings({
           <section className="space-y-2 border-t border-line pt-4">
             <h3 className="text-body font-semibold text-ink">App updates</h3>
             {updateInfo?.available ? (
-              <button
-                type="button"
-                disabled={applyingUpdate}
-                onClick={handleApplyUpdate}
-                className="ui-btn-primary w-full disabled:opacity-60"
-              >
-                {applyingUpdate && <span className="ui-spinner" aria-hidden="true" />}
-                {applyingUpdate ? 'Updating…' : 'Update now'}
-              </button>
+              updateInfo.needsApk ? (
+                <>
+                  <a
+                    href={updateInfo.apkUrl || APK_URL}
+                    download
+                    className="ui-btn-primary w-full"
+                  >
+                    <IconDownload width={16} height={16} />
+                    Download new Android app
+                  </a>
+                  <p className="text-sm text-ink-mute text-pretty">
+                    This update needs Android app changes that cannot be sent
+                    over the air. Install the new APK to apply them. Your
+                    kitchen, recipes and model stay on this device.
+                  </p>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={applyingUpdate}
+                  onClick={handleApplyUpdate}
+                  className="ui-btn-primary w-full disabled:opacity-60"
+                >
+                  {applyingUpdate && <span className="ui-spinner" aria-hidden="true" />}
+                  {applyingUpdate ? 'Updating…' : 'Update now'}
+                </button>
+              )
             ) : (
               <button
                 type="button"

@@ -347,7 +347,10 @@ first; see `SECURITY.md`.
   pictures are not precached; the fetch handler caches them on first use, so
   the kitchen caches the pictures when it first opens. `version.json` still
   lists every built asset, and the `/ingredients/*.svg` pictures, for Android
-  updates. `version.json` also carries `version`, read from `package.json`.
+  updates. `version.json` also carries `version` and `nativeMin`, read from
+  `package.json`, and lists every built JS/CSS asset including the lazy WebLLM
+  `lib-*.js` chunk (the Android OTA local server serves only the downloaded
+  bundle, so a missing chunk would break offline mode after an update).
 - On activate, the worker deletes only older `tomo-*` caches, so downloaded
   `webllm/*` model files stay.
 - The worker is registered only in production on the web / installed PWA
@@ -367,8 +370,13 @@ first; see `SECURITY.md`.
   from `package.json` `version`) with `version` in `/version.json` (or the live
   origin in the native app). The update notice shows only when the published
   version number is newer; a new deploy with the same version does not show
-  it. Manifests without `version` fall back to the old `build` / `buildTime`
-  compare. Menu > About Tomo shows the current version number. On the web it updates and unregisters
+  it. Native builds also call `TomoUpdater.getAppVersion()` and compare the
+  installed APK version with `nativeMin` in `version.json`. If the APK is
+  older than `nativeMin` (or does not expose `getAppVersion`), the update
+  notice and Menu show **Get APK** / **Download new Android app** instead of
+  the over-the-air **Update now**, because OTA sync cannot add native plugins
+  or permissions. Manifests without `version` fall back to the old `build` /
+  `buildTime` compare. Menu > About Tomo shows the current version number. On the web it updates and unregisters
   the service worker and deletes only `tomo-*` caches before reload. On
   Android it runs the same cache/worker cleanup first, then calls
   `TomoUpdater.syncUpdate({ origin: 'https://tomokitchen.vercel.app' })`.
@@ -397,7 +405,9 @@ first; see `SECURITY.md`.
 - Bundle validation: after staging, `isCompleteBundle` requires the manifest
   build/time to match, every listed file to exist and be non-empty, every
   `index.html` asset reference (including the inline App preload) to be in the
-  manifest, and a JS chunk to contain the manifest build string. A failure
+  manifest, that every relative JS chunk import (`./name.js`, such as the
+  WebLLM `lib-*.js` chunk) exists, and that a JS chunk to contain the manifest
+  build string. A failure
   rejects the sync and keeps the old bundle, which covers a download that
   overlaps a live redeploy. `resolveActiveOtaDir` runs the same check on every
   cold start and deletes the stored bundle on failure, falling back to the
@@ -413,7 +423,8 @@ first; see `SECURITY.md`.
     light status bar off.
   - `TomoRemindersPlugin.java` + `TomoReminderReceiver.java`: local reminders
     through `AlarmManager`. Actions schedule and cancel meal reminders (8:00,
-    12:30, 18:30) and one cooking timer, request notification permission, and
+    12:30, 18:30) and one cooking timer, request notification permission,
+    open the app notification settings (`openNotificationSettings`), and
     reschedule meal alarms after boot (`RECEIVE_BOOT_COMPLETED`). Manifest adds
     `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`; the plugin is registered
     in `MainActivity`.

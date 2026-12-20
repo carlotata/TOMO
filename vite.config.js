@@ -9,9 +9,14 @@ const BUILD_ID = new Date().toISOString().replace(/[:.]/g, '-');
 const BUILD_TIME = Date.now();
 // App version comes from package.json. Bump it for a release so installed
 // apps show the update notice only for a real new version, not every deploy.
-const APP_VERSION = JSON.parse(
+// nativeMin is the oldest APK shell that can run this web bundle. When a
+// change needs a new native plugin or permission, raise nativeMin so older
+// APKs are asked to install the APK instead of syncing over the air.
+const PACKAGE_JSON = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8')
-).version;
+);
+const APP_VERSION = PACKAGE_JSON.version;
+const NATIVE_MIN = PACKAGE_JSON.nativeMin || APP_VERSION;
 
 const WEBLLM_HINT = '@mlc-ai/web-llm';
 
@@ -124,7 +129,10 @@ function tomoServiceWorker() {
           '/nib.png',
           ...precacheBuilt,
           ...ingredientAssets,
-          ...allBuilt.filter((file) => file !== '/sw.js' && !/(^|\/)lib-/.test(file)),
+          // Every built JS/CSS asset, including the lazy WebLLM library chunk.
+          // The Android OTA app serves only the downloaded bundle, so a
+          // missing chunk would make the offline model fail after an update.
+          ...allBuilt.filter((file) => file !== '/sw.js'),
         ]),
       ];
       this.emitFile({
@@ -133,6 +141,7 @@ function tomoServiceWorker() {
         source: JSON.stringify(
           {
             version: APP_VERSION,
+            nativeMin: NATIVE_MIN,
             build: BUILD_ID,
             buildTime: BUILD_TIME,
             apkUrl: 'https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk',

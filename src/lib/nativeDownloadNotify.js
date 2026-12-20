@@ -5,6 +5,17 @@ import { isNativeApp } from './platform.js';
 const TomoDownload = registerPlugin('TomoDownload');
 const TomoReminders = registerPlugin('TomoReminders');
 
+// Returns 'granted', 'denied' or 'unknown' for Android notifications.
+export async function getDownloadNotificationPermission() {
+  if (!isNativeApp()) return 'granted';
+  try {
+    const check = await TomoReminders.checkPermission();
+    return check?.granted ? 'granted' : 'denied';
+  } catch {
+    return 'unknown';
+  }
+}
+
 export async function requestDownloadNotificationPermission() {
   if (!isNativeApp()) return true;
   try {
@@ -12,6 +23,16 @@ export async function requestDownloadNotificationPermission() {
     if (check?.granted) return true;
     const req = await TomoReminders.requestPermission();
     return Boolean(req?.granted);
+  } catch {
+    return false;
+  }
+}
+
+export async function openDownloadNotificationSettings() {
+  if (!isNativeApp()) return false;
+  try {
+    await TomoReminders.openNotificationSettings();
+    return true;
   } catch {
     return false;
   }

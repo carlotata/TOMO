@@ -300,7 +300,8 @@ ready stamp and count badges; 2px on tally blocks. Pills are not used.
 - **Offline check dialog:** opened from the Settings sheet. Four status rows (installed app, saved for offline, Tomo Model, connection), a verdict block (basil tint when ready, sage panel otherwise), a "Run check again" button, and install steps for Android (Chrome) and iPhone and iPad (Safari).
 - **Loading state:** full-screen boot splash with animated Nib sprite, wordmark, and six tally blocks filling in sequence while fonts load. Route and panel Suspense fallbacks are full-size layout skeletons that match the real containers: page header/hero for Landing, Kitchen panel layout, Recipes ideas rail and rows, and ideas rail cards.
 - **Bottom navigation (phones):** three 56px buttons, active item in tomato, `aria-current="page"`.
-- **Update toast:** cream/ink bar with "Update now" and dismiss, shown when `/version.json` reports a newer app version. Menu > About Tomo shows "Tomo version X.Y.Z".
+- **Update toast:** cream/ink bar with "Update now" and dismiss, shown when `/version.json` reports a newer app version. When the installed APK is older than `nativeMin`, it shows "Get APK" instead. Menu > About Tomo shows "Tomo version X.Y.Z".
+- **Download confirm dialog:** shown on Android before an offline model download starts. It checks the notification permission and shows "Notifications are on" (basil) or "Notifications are off" with Allow notifications / Open settings buttons, a short note about background activity on some phones, and Cancel / Start download.
 - **Icons:** one inline SVG set (`src/lib/icons.jsx`), 20px grid, 1.8 stroke. The mascot is a pixel-grid SVG (`src/lib/Nib.jsx`) plus one transparent RGBA PNG export of the same grid (`public/nib.png`, built by `scripts/make-icons.mjs`).
 
 ## Motion

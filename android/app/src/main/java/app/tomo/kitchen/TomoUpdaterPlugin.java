@@ -1,7 +1,9 @@
 package app.tomo.kitchen;
 
 import android.content.Context;
+import android.os.Build;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -43,6 +45,9 @@ public class TomoUpdaterPlugin extends Plugin {
         Pattern.compile("/assets/[A-Za-z0-9_.-]+");
     private static final Pattern REF_ATTR =
         Pattern.compile("(?:src|href)=\"(/[^\"?#]+)\"");
+    private static final Pattern REL_JS_IMPORT =
+        Pattern.compile("[\"'`]\\./([A-Za-z0-9_.-]+\\.js)[\"'`]");
+    private static final long MAX_VALIDATE_JS_BYTES = 4L * 1024L * 1024L;
     private static final AtomicBoolean SYNCING = new AtomicBoolean(false);
 
     // Live progress for the updating screen. getProgress() reads these while
@@ -122,11 +127,18 @@ public class TomoUpdaterPlugin extends Plugin {
             for (String rel : relSet) {
                 if (!rel.endsWith(".js")) continue;
                 File file = new File(dir, rel);
-                if (file.length() > MAX_FILE_BYTES) continue;
-                if (readFileText(file).contains(build)) {
-                    buildFound = true;
-                    break;
+                if ((long) file.length() > MAX_VALIDATE_JS_BYTES) continue;
+                String js = readFileText(file);
+                // Every relative JS import (for example the lazy WebLLM
+                // library chunk) must be part of the bundle.
+                Matcher importMatcher = REL_JS_IMPORT.matcher(js);
+                while (importMatcher.find()) {
+                    String imported = importMatcher.group(1);
+                    int slash = rel.lastIndexOf('/');
+                    String sibling = slash >= 0 ? rel.substring(0, slash + 1) + imported : imported;
+                    if (!relSet.contains(sibling)) return false;
                 }
+                if (!buildFound && js.contains(build)) buildFound = true;
             }
             return buildFound;
         } catch (Exception ignored) {
@@ -291,6 +303,20 @@ public class TomoUpdaterPlugin extends Plugin {
             throw new Exception("Invalid file path: " + relPath);
         }
         return clean;
+    }
+
+    @PluginMethod
+    public void getAppVersion(PluginCall call) {
+        try {
+            PackageInfo info = getContext().getPackageManager()
+                .getPackageInfo(getContext().getPackageName(), 0);
+            JSObject ret = new JSObject();
+            ret.put("version", info.versionName != null ? info.versionName : "0.0.0");
+            ret.put("code", Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode);
+            call.resolve(ret);
+        } catch (Exception error) {
+            call.reject(error.getMessage() != null ? error.getMessage() : "Could not read app version");
+        }
     }
 
     @PluginMethod

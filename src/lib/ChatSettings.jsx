@@ -223,7 +223,6 @@ export default function ChatSettings({
                   <button
                     type="button"
                     onClick={download}
-                    disabled={!online}
                     className="ui-btn-primary"
                   >
                     <IconDownload width={16} height={16} />
