@@ -7,8 +7,10 @@ import ServingsStepper from '../components/ServingsStepper.jsx';
 import { clampServings } from './servings.js';
 import { MODEL_TIERS } from './localModel.js';
 import {
+  canScheduleExactAlarms,
   checkNativeNotificationPermission,
   notificationPermission,
+  openExactAlarmSettings,
   requestNotificationPermission,
 } from './reminders.js';
 import { applyAppUpdate, checkForUpdate } from './updater.js';
@@ -71,6 +73,7 @@ export default function SystemSettings({
 
   const [draft, setDraft] = useState(() => pickDraft(prefs));
   const [permission, setPermission] = useState(() => notificationPermission());
+  const [exactAlarmGranted, setExactAlarmGranted] = useState(true);
   const [updateStatus, setUpdateStatus] = useState('');
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
@@ -86,13 +89,28 @@ export default function SystemSettings({
   useEffect(() => {
     if (!native) return;
     let alive = true;
-    checkNativeNotificationPermission().then((result) => {
-      if (alive) setPermission(result);
-    });
+    const refresh = () => {
+      checkNativeNotificationPermission().then((result) => {
+        if (alive) setPermission(result);
+      });
+      if (draft.mealReminders) {
+        canScheduleExactAlarms().then((granted) => {
+          if (alive) setExactAlarmGranted(granted);
+        });
+      } else {
+        setExactAlarmGranted(true);
+      }
+    };
+    refresh();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [native]);
+  }, [native, draft.mealReminders]);
   const set = (patch) => {
     setSaveError('');
     setDraft((previous) => ({ ...previous, ...patch }));
@@ -148,6 +166,7 @@ export default function SystemSettings({
         );
         return;
       }
+      setExactAlarmGranted(await canScheduleExactAlarms());
     }
     set({ mealReminders: next });
   };
@@ -509,6 +528,25 @@ export default function SystemSettings({
             onChange={toggleReminders}
             disabled={permission === 'unsupported'}
           />
+
+          {native && draft.mealReminders && !exactAlarmGranted && (
+            <div role="alert" className="rounded-lg border border-tomato bg-tomato/5 px-3 py-2.5">
+              <p className="text-sm font-semibold text-tomato-deep">
+                Meal alarms may fire late on this phone.
+              </p>
+              <p className="mt-0.5 text-sm text-ink-soft text-pretty">
+                Allow Tomo to set exact alarms so breakfast, lunch and dinner
+                notify on time.
+              </p>
+              <button
+                type="button"
+                onClick={openExactAlarmSettings}
+                className="ui-btn-secondary mt-2.5"
+              >
+                Open alarm setting
+              </button>
+            </div>
+          )}
 
           {!native && (
             <section className="space-y-2 border-t border-line pt-4">

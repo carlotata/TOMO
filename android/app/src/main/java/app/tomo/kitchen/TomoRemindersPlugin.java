@@ -1,7 +1,12 @@
 package app.tomo.kitchen;
 
 import android.Manifest;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
+import android.app.AlarmManager;
 import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -55,6 +60,33 @@ public class TomoRemindersPlugin extends Plugin {
         }
         ret.put("granted", granted);
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void canScheduleExact(PluginCall call) {
+        JSObject ret = new JSObject();
+        boolean granted = true;
+        if (Build.VERSION.SDK_INT >= 31) {
+            AlarmManager alarm = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
+            granted = alarm != null && alarm.canScheduleExactAlarms();
+        }
+        ret.put("granted", granted);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openExactAlarmSettings(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                intent.setData(Uri.parse("package:" + getContext().getPackageName()));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(intent);
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
     }
 
     @PluginMethod

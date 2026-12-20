@@ -159,6 +159,25 @@ function startWebTimer() {
   document.addEventListener('visibilitychange', checkMeals);
 }
 
+export async function canScheduleExactAlarms() {
+  if (!isNativeApp()) return true;
+  try {
+    const result = await TomoReminders.canScheduleExact();
+    return Boolean(result?.granted);
+  } catch {
+    return true;
+  }
+}
+
+export async function openExactAlarmSettings() {
+  if (!isNativeApp()) return;
+  try {
+    await TomoReminders.openExactAlarmSettings();
+  } catch {
+    // Older APK without the method: nothing to open.
+  }
+}
+
 export async function scheduleMealReminders(enabled) {
   stopWebTimer();
   if (isNativeApp()) {
