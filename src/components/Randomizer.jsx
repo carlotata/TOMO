@@ -21,8 +21,8 @@ export default function Randomizer({
   const closeRef = useRef(null);
   const { mounted, closing } = useClosing(open, 200);
   useFocusTrap(panelRef, mounted, closeRef);
-  if (!mounted) return null;
   const [text, setText] = useState('');
+  if (!mounted) return null;
   const savedTotal = savedRecipes.length;
 
   const submit = (event) => {

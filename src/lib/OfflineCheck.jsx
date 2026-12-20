@@ -71,11 +71,12 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
   const closeRef = useRef(null);
   const { mounted, closing } = useClosing(open, 200);
   useFocusTrap(panelRef, mounted, closeRef);
-  if (!mounted) return null;
   const online = useOnlineStatus();
 
   const [result, setResult] = useState(null);
   const [checking, setChecking] = useState(true);
+
+  if (!mounted) return null;
 
   const run = () => {
     setChecking(true);

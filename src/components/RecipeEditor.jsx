@@ -164,7 +164,6 @@ export default function RecipeEditor({ open = true, draft, isExisting, customIte
   if (draft) setLastDraft(draft);
   const workingDraft = draft || lastDraft || {};
   useFocusTrap(panelRef, trapFocus && mounted, closeRef);
-  if (!mounted) return null;
 
   const [form, setForm] = useState(() => ({
     title: workingDraft.title || '',
@@ -272,6 +271,8 @@ export default function RecipeEditor({ open = true, draft, isExisting, customIte
     }
     return [...groups.entries()];
   }, [filteredIngredients]);
+
+  if (!mounted) return null;
 
   const categoryIsCustom = !RECIPE_CATEGORIES.includes(form.category);
   const categorySelectValue = categoryIsCustom ? '__custom__' : form.category || 'Quick bite';
