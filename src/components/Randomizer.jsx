@@ -131,7 +131,7 @@ export default function Randomizer({
           </p>
         </div>
 
-        <div className="flex flex-none flex-col-reverse gap-2 border-t border-line px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:px-5">
+        <div className="flex flex-none flex-col-reverse gap-2 border-t border-line px-4 py-3 pb-[max(0.75rem,var(--sa-bottom))] sm:flex-row sm:justify-end sm:px-5">
           <button type="button" onClick={onClose} className="ui-btn-secondary">
             Cancel
           </button>

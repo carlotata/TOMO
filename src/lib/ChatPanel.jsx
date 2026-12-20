@@ -105,7 +105,7 @@ export default function ChatPanel({
         aria-labelledby="chat-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="flex flex-none items-center gap-3 border-b border-line bg-panel px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-3">
+        <header className="flex flex-none items-center gap-3 border-b border-line bg-panel px-4 py-3 pt-[max(0.75rem,var(--sa-top))] sm:pt-3">
           <span className="ui-avatar size-10">
             <Nib size={32} mood={busy ? 'think' : 'idle'} />
           </span>
@@ -351,7 +351,7 @@ export default function ChatPanel({
 
         <form
           onSubmit={handleSubmit}
-          className="flex flex-none items-center gap-2 border-t border-line bg-paper px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          className="flex flex-none items-center gap-2 border-t border-line bg-paper px-4 pt-3 pb-[max(0.75rem,var(--sa-bottom))]"
         >
           <label htmlFor="chat-input" className="sr-only">
             Ask Nib about cooking

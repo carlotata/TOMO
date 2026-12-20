@@ -868,7 +868,7 @@ export default function App() {
 
         {updateInfo?.available && (
           <div
-            className="fixed inset-x-0 bottom-0 z-40 mb-16 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 lg:mb-0 lg:pb-4"
+            className="fixed inset-x-0 bottom-0 z-40 mb-16 px-4 pb-[max(0.75rem,var(--sa-bottom))] pt-2 lg:mb-0 lg:pb-4"
             role="status"
           >
             <div className="mx-auto flex max-w-md flex-col gap-2 rounded-xl bg-ink px-4 py-3 text-cream shadow-drawer sm:flex-row sm:items-center sm:justify-between sm:gap-3">
@@ -992,7 +992,7 @@ export default function App() {
           </p>
         </header>
 
-        <main className="ui-page grid grid-cols-1 gap-6 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-5 sm:pt-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[360px_minmax(0,1fr)] lg:grid-rows-1 lg:items-stretch lg:gap-8 lg:overflow-hidden lg:pb-4 lg:pt-7">
+        <main className="ui-page grid grid-cols-1 gap-6 pb-[calc(9rem+var(--sa-bottom))] pt-5 sm:pt-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[360px_minmax(0,1fr)] lg:grid-rows-1 lg:items-stretch lg:gap-8 lg:overflow-hidden lg:pb-4 lg:pt-7">
           <aside
             className={`ui-panel min-w-0 flex-col lg:flex lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain ${
               mobileTab === 'kitchen' ? 'flex' : 'hidden'
@@ -1048,7 +1048,7 @@ export default function App() {
         </main>
 
         {mobileTab === 'kitchen' && hasAnything && (
-          <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-line-strong bg-paper px-4 py-2.5 lg:hidden">
+          <div className="fixed inset-x-0 bottom-[calc(4rem+var(--sa-bottom))] z-20 border-t border-line-strong bg-paper px-4 py-2.5 lg:hidden">
             <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-3">
               <p className="min-w-0 truncate text-sm font-semibold text-ink">
                 {have.size} {have.size === 1 ? 'item' : 'items'} ready for Nib

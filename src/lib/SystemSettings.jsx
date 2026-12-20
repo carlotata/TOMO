@@ -620,7 +620,7 @@ export default function SystemSettings({
           </p>
         </div>
 
-        <footer className="flex flex-none flex-col gap-2 border-t border-line bg-paper px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <footer className="flex flex-none flex-col gap-2 border-t border-line bg-paper px-4 pt-3 pb-[max(0.75rem,var(--sa-bottom))]">
           {saveError && (
             <p className="text-sm font-semibold text-tomato-deep text-pretty" role="alert">
               {saveError}

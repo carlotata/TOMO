@@ -471,7 +471,7 @@ export default function Landing() {
             </ul>
           </nav>
 
-          <div className="landing-menu-foot ui-page flex flex-none flex-wrap items-center justify-between gap-3 border-t border-cream/20 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="landing-menu-foot ui-page flex flex-none flex-wrap items-center justify-between gap-3 border-t border-cream/20 py-4 pb-[max(1rem,var(--sa-bottom))]">
             <p className="text-meta font-semibold text-cream-soft">
               Cook from what you have.
             </p>

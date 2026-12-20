@@ -625,7 +625,7 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
         </div>
       </div>
 
-      <footer className="flex-none border-t border-line bg-paper px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <footer className="flex-none border-t border-line bg-paper px-4 pt-3 pb-[max(0.75rem,var(--sa-bottom))]">
         <div className="mx-auto flex max-w-[620px] items-center gap-2">
           {step > 0 && (
             <button type="button" onClick={back} className="ui-btn-secondary flex-none">
