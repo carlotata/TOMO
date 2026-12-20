@@ -41,8 +41,10 @@ Main state:
   no `src/data/recipes.js`.
 - `prefs`: loaded from IndexedDB and cleaned by `normalizePrefs()`. Shape:
   `{ chatEngine: 'online' | 'offline', chatStyle: 'bubble' | 'plain',
-  kitchenStyle: 'accordion' | 'images', country, profileName, learnRecipes,
-  mealReminders, modelTier: 'lite' | 'full', onboarded, onboardingVersion }`.
+  kitchenStyle: 'accordion' | 'images', country, profileName, servings,
+  learnRecipes, mealReminders, modelTier: 'lite' | 'full', onboarded,
+  onboardingVersion }`. `servings` (1 to 12, default 2) is the cook's usual
+  number of people and sets the default servings in every prompt.
   Old keys (`forceOffline`, `aiEnabled`, `chatEngine: 'local'`) are only read
   for migration to the two current modes.
 - `messages`, `input`, `generating`: chat state. Chat is one local thread.
@@ -97,9 +99,10 @@ Onboarding (`src/Onboarding.jsx`) is a four-step flow that shows once per
 when `prefs.onboardingVersion !== ONBOARDING_VERSION || !prefs.onboarded`.
 Existing local profiles therefore see the new guide once.
 
-1. **Kitchen:** optional name, plus tappable ingredient picture tiles (eggs,
-   rice, onion, garlic, tomato, chicken, soy sauce, cooking oil, vinegar).
-   Picked items are merged into the pantry on finish.
+1. **Kitchen:** optional name, a servings stepper (people you cook for, 1 to
+   12), plus tappable ingredient picture tiles (eggs, rice, onion, garlic,
+   tomato, chicken, soy sauce, cooking oil, vinegar). Picked items are merged
+   into the pantry on finish and `servings` saves with the other prefs.
 2. **Country:** searchable `SelectMenu` from `COUNTRIES` (guessed with
    `guessCountry()`) and a "What changes" panel.
 3. **Style:** `KitchenStylePicker` with two live sample cards (Accordion and

@@ -3,26 +3,29 @@
 // Tomo Model (Offline mode). There is no local recipe-retrieval fallback.
 
 import { INGREDIENT_MAP } from './ingredients.js';
+import { clampServings, DEFAULT_SERVINGS } from './servings.js';
 
 const LEARN_FORMAT =
   'LEARN: {"title":"Tomato Egg Skillet","time":15,"serves":2,"level":"Easy","category":"Quick bite","ingredients":["egg","tomato","cooking oil"],"steps":["Beat 3 eggs with a pinch of salt.","Heat 1 tbsp oil in a pan over medium heat, about 1 minute.","Cook the tomato for 3 minutes until soft, then add the egg and stir for 2 minutes until just set."],"description":"One short sentence."}';
 
 const RECIPE_RULES =
   'When you give a recipe or suggest a meal, always make it detailed and practical: ' +
-  'state how many people it serves (choose a sensible number yourself, or use the number the cook gives you; adjust amounts if the number changes), ' +
+  'state how many people it serves (usually the cook\'s usual number of people, unless the cook names another number; adjust amounts to that number), ' +
   'total time in minutes, heat level, approximate amounts (for example 1 cup rice, 1 tbsp oil, a pinch of salt, 1/4 tsp pepper, 1 clove garlic), ' +
   'and numbered steps that say how long to cook or boil and what to look for (colour, smell, texture, "until soft", "until the egg is set", "until piping hot"). ' +
   'Include a short "Look out for" tip when useful (for example do not let garlic burn, cook chicken until no pink remains, taste before adding more salt). ' +
   'Use 3 to 6 short numbered steps. Keep it warm and clear, never stiff. Keep the whole visible answer under 220 words so the hidden LEARN line always fits. ' +
   'Always finish the answer completely. Use only water, salt, pepper and other basics that are in the kitchen list, or say plainly when something is missing. Never claim the kitchen is missing ingredients that are on the list.';
 
-export function systemPrompt({ country = '' } = {}) {
+export function systemPrompt({ country = '', servings = DEFAULT_SERVINGS } = {}) {
+  const people = clampServings(servings);
   const place = country
     ? `The cook is in ${country}. Adjust meal ideas, seasonings and cooking style to home cooking from ${country} when it fits the ingredients.`
     : 'The cook has not set a country yet. Ask or pick a cooking style that fits the ingredients.';
   return (
     'You are Nib, the warm, upbeat cooking helper inside Tomo. Chat like a friendly kitchen friend: short, clear, practical, never stiff or robotic. ' +
     `${place} ` +
+    `The cook usually cooks for ${people} ${people === 1 ? 'person' : 'people'}; make that the default servings and scale every amount to it unless the cook asks for another number. ` +
     'To match recipes against the kitchen, ticked ingredients count as at home. If the cook asks what to cook with specific ingredients, treat those ingredients as available. Treat other ingredients as missing unless they are in the kitchen list. ' +
     'Answer any cooking question: what to cook now, swaps, timing, meal ideas, or how to cook a dish. ' +
     'For a quick meal idea, name the dish, say in one line why it works and who it serves, then give the detailed numbered steps. ' +
@@ -40,15 +43,17 @@ export const SYSTEM_PROMPT = systemPrompt();
 // Short, direct system prompt for the on-device Tomo Model. Small models lose
 // the recipe shape and the hidden LEARN line when the prompt is long, so this
 // keeps the rules in a few lines and repeats the LEARN format at the end.
-export function localSystemPrompt({ country = '' } = {}) {
+export function localSystemPrompt({ country = '', servings = DEFAULT_SERVINGS } = {}) {
+  const people = clampServings(servings);
   const place = country
     ? `The cook is in ${country}. Use home cooking from ${country} when it fits.`
     : 'Use the cook\'s kitchen and a fitting cooking style.';
   return (
     'You are Nib, a warm cooking helper in Tomo. ' +
     `${place} ` +
+    `The cook usually cooks for ${people} ${people === 1 ? 'person' : 'people'}. ` +
     'Always answer with a complete recipe, never just a list of ideas. ' +
-    'Start with the dish name, then "Serves: N". ' +
+    `Start with the dish name, then "Serves: ${people}" and scale the amounts to that. ` +
     'Give 3 to 6 numbered steps. Every step names an amount and a time (for example 1 tbsp oil, cook 3 minutes). ' +
     'Add one short "Look out for:" line. Keep the visible answer under 150 words. No markdown, no asterisks. ' +
     'Use the ingredients from the kitchen list first. ' +
@@ -86,11 +91,16 @@ export function buildPrompt({
   customItems = [],
   history = [],
   country = '',
+  servings = DEFAULT_SERVINGS,
   randomStyle = '',
   nameOf = defaultNameOf,
 }) {
   const lines = [];
+  const people = clampServings(servings);
   if (country) lines.push(`Cook's country: ${country}.`);
+  lines.push(
+    `Cooking for: ${people} ${people === 1 ? 'person' : 'people'}. Set servings to ${people} and scale the amounts unless the cook says otherwise.`
+  );
   const haveNames = [...have].map((id) => nameOf(id, customItems));
   lines.push(
     `Kitchen: ${haveNames.length ? haveNames.join(', ') : 'nothing ticked yet'}.`
@@ -202,14 +212,17 @@ export function buildIdeasPrompt({
   have,
   customItems = [],
   country = '',
+  servings = DEFAULT_SERVINGS,
   nameOf = defaultNameOf,
   hour = new Date().getHours(),
 }) {
+  const people = clampServings(servings);
   const haveNames = [...have].map((id) => nameOf(id, customItems));
   const daypart =
     hour < 11 ? 'breakfast' : hour < 15 ? 'lunch' : hour < 21 ? 'dinner' : 'a late snack';
   return [
     country ? `Cook's country: ${country}.` : 'Country not set.',
+    `Cooking for: ${people} ${people === 1 ? 'person' : 'people'}.`,
     `It is ${daypart} for the cook.`,
     `Kitchen: ${haveNames.length ? haveNames.join(', ') : 'nothing ticked yet'}.`,
     'Suggest 5 simple meals for today. Return only the JSON array.',

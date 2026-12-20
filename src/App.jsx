@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { INGREDIENT_MAP } from './lib/ingredients.js';
+import { clampServings } from './lib/servings.js';
 import { applyAppUpdate, checkForUpdate } from './lib/updater.js';
 import {
   deleteLearnedRecipe,
@@ -556,6 +557,7 @@ export default function App() {
 
   const finishOnboarding = ({
     profileName,
+    servings,
     country,
     chatEngine,
     kitchenStyle,
@@ -567,6 +569,7 @@ export default function App() {
   }) => {
     updatePrefs({
       profileName,
+      servings: clampServings(servings),
       country,
       chatEngine,
       kitchenStyle: kitchenStyle === 'images' ? 'images' : 'accordion',

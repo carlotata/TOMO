@@ -145,6 +145,7 @@ export function useNibChat({
       customItems: customNow,
       history,
       country: prefsNow.country,
+      servings: prefsNow.servings,
       randomStyle,
       nameOf,
     });
@@ -175,8 +176,8 @@ export function useNibChat({
       const request = {
         system:
           provider === 'local'
-            ? localSystemPrompt({ country: prefsNow.country })
-            : systemPrompt({ country: prefsNow.country }),
+            ? localSystemPrompt({ country: prefsNow.country, servings: prefsNow.servings })
+            : systemPrompt({ country: prefsNow.country, servings: prefsNow.servings }),
         user: prompt,
         onToken,
         signal: controller.signal,

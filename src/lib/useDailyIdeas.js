@@ -70,6 +70,7 @@ export function useDailyIdeas({
         have: new Set(haveRef.current),
         customItems: customItemsRef.current,
         country: prefsNow.country,
+        servings: prefsNow.servings,
         nameOf,
         hour: new Date().getHours(),
       });

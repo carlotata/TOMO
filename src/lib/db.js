@@ -3,6 +3,7 @@
 // works with no internet.
 
 import Dexie from 'dexie';
+import { clampServings, DEFAULT_SERVINGS } from './servings.js';
 
 export const db = new Dexie('tomo');
 
@@ -33,6 +34,7 @@ export const DEFAULT_PREFS = {
   kitchenStyle: 'accordion', // 'accordion' | 'images'
   country: '',
   profileName: '',
+  servings: DEFAULT_SERVINGS, // usual number of people the cook feeds; 1 to 12
   learnRecipes: true, // save recipes Nib writes into the local cookbook
   mealReminders: false, // notify at breakfast, lunch and dinner
   onboarded: false,
@@ -63,6 +65,7 @@ export function normalizePrefs(stored) {
       typeof stored.profileName === 'string'
         ? stored.profileName.slice(0, 30)
         : '',
+    servings: clampServings(stored.servings),
     learnRecipes: stored.learnRecipes !== false,
     mealReminders: stored.mealReminders === true,
     onboarded: legacyOnboarded,

@@ -89,7 +89,9 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   prompt; nothing downloads until the cook confirms, and a
   download can be cancelled. Answers give servings, amounts, timed steps and
   what to look out for, and end with a hidden `LEARN:` recipe line. The prompt
-  carries the kitchen list, country, recent chat and optional randomizer style.
+  carries the kitchen list, country, usual servings, recent chat and optional
+  randomizer style. Every recipe defaults to the cook's usual number of people
+  and the amounts scale to it.
   There is **no local RAG or templated answer fallback**: when the selected
   mode cannot answer (offline, no WebGPU, model missing, API error), Nib writes
   a short note that says why and how to fix it. Chat history and settings are
@@ -104,7 +106,7 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
 - **Menu:** borderless two-line hamburger in the top right of the header
   morphs into an X and opens a top drop-down flush under the header stats
   line. On desktop the app fills the viewport with no page scrollbar; the
-  kitchen and recipe panes scroll on their own. It holds profile name, country, kitchen
+  kitchen and recipe panes scroll on their own. It holds profile name, usual servings, country, kitchen
   style samples, answer mode, Tomo Model size with download/cancel/delete,
   save recipes, meal reminders, Android APK, offline check, app updates, About
   Tomo and Terms. Changes are held as a draft and applied only with **Save
@@ -118,8 +120,9 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   to the bundled app if it is incomplete, and a render or chunk failure shows a
   paper recovery card with Reload Tomo instead of a white screen.
 - **Onboarding:** a four-step one-time guide, versioned so returning cooks
-  see the new flow once. Step 1: optional name and tappable ingredient
-  pictures that seed the kitchen. Step 2: country select. Step 3: kitchen
+  see the new flow once. Step 1: optional name, a servings stepper (how many
+  people you usually cook for) and tappable ingredient pictures that seed the
+  kitchen. Step 2: country select. Step 3: kitchen
   style with live Accordion / Images sample cards. Step 4: exactly two mode
   cards, model size, a device-check loader with progress, and the save-recipe
   and meal-reminder toggles. There is no "no AI" option. Skip is always

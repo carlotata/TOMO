@@ -87,9 +87,9 @@ Android code changes.
 - **Local-only data:** there is no account and no server sync. Kitchen,
   saved recipes, settings, cooked log, cooking timer, daily ideas and chat live
   in `localStorage` and IndexedDB on the device. Online mode sends the message,
-  kitchen list, country, recent chat and randomizer style to the server and
-  Gemini when the cook sends it; Today's ideas sends the kitchen, country and
-  time of day once per day.
+  kitchen list, country, usual servings, recent chat and randomizer style to the
+  server and Gemini when the cook sends it; Today's ideas sends the kitchen,
+  country, usual servings and time of day once per day.
 - **Dependencies:** `motion` and the Supabase packages were removed;
   `npm audit --omit=dev` reported 0 vulnerabilities at the last check.
 

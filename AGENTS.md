@@ -65,7 +65,7 @@ or `src/lib/scoreRecipes.js` changes.
    needs either a connection (Online mode) or the downloaded Tomo Model
    (Offline mode).
 4. **Nib talks directly to the model.** `src/lib/ai.js` builds the system and
-   user prompt from the cook's kitchen, country, recent chat and optional
+   user prompt from the cook's kitchen, country, usual servings, recent chat and optional
    randomizer style. Tomo Cloud (online) and the Tomo Model (on-device) write
    the answer. Do not add a local, templated or keyword answer fallback. If
    the selected mode cannot answer (offline, no WebGPU, model missing, API
@@ -125,8 +125,9 @@ or `src/lib/scoreRecipes.js` changes.
 - Onboarding (`src/Onboarding.jsx`): a four-step one-time flow, versioned by
   `ONBOARDING_VERSION` in `src/lib/db.js` (currently 3). A cook sees it when
   `prefs.onboardingVersion !== ONBOARDING_VERSION` or `!prefs.onboarded`, so
-  existing local profiles see the new guide once. Step 1: optional name and
-  tappable ingredient picture picks that seed the kitchen. Step 2: country
+     existing local profiles see the new guide once. Step 1: optional name, a
+   servings stepper (people you cook for, 1 to 12) and tappable ingredient
+   picture picks that seed the kitchen. Step 2: country
   (guessed from the browser language) with a custom SelectMenu. Step 3:
   kitchen style with two live sample cards (Accordion / Images). Step 4: only
   "Online mode only" / "Download offline Tomo Model", model size (Lite / Full),
@@ -186,7 +187,7 @@ or `src/lib/scoreRecipes.js` changes.
 - Ask Nib flow: pick the provider from `prefs.chatEngine`. Online mode uses
   Tomo Cloud when the browser is online; Offline mode uses the Tomo Model when
   WebGPU is available and the model is cached. Prompt includes kitchen names,
-  country, recent messages and randomizer style. Recipe answers state servings
+     country, usual servings, recent messages and randomizer style. Recipe answers state servings
   and detailed steps with times, amounts, heat, doneness and what to look out
   for. Messages save to IndexedDB only. Nib may add up to 2 hidden `LEARN:`
   recipes in an answer; `splitAnswer()` hides them from the first LEARN marker
@@ -305,8 +306,11 @@ or `src/lib/scoreRecipes.js` changes.
   (`id, createdAt, synced, threadId`), `threads` (`id, updatedAt`, legacy),
   `learned` (`id, createdAt`) and `settings` (`key`). Settings key `prefs`
   shape: `{ chatEngine, chatStyle, kitchenStyle, country, profileName,
-  learnRecipes, mealReminders, modelTier, onboarded, onboardingVersion }`.
-  `modelTier` is `'lite'` or `'full'`. Chat is a single local thread
+  servings, learnRecipes, mealReminders, modelTier, onboarded,
+  onboardingVersion }`. `modelTier` is `'lite'` or `'full'`. `servings` is the
+  cook's usual number of people (1 to 12, default 2), cleaned by
+  `clampServings()` in `src/lib/servings.js`, and it sets the default servings
+  in every prompt. Chat is a single local thread
   (`threadId: 'main'`); Clear chat history removes every saved message. Chat
   settings open in a sheet inside the chat panel.
 - `localStorage` keys: `cook-from-what-you-have:pantry`,

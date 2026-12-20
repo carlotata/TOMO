@@ -4,6 +4,8 @@ import { INGREDIENT_MAP, ingredientImage } from './lib/ingredients.js';
 import { MODEL_TIERS } from './lib/localModel.js';
 import { requestNotificationPermission } from './lib/reminders.js';
 import KitchenStylePicker from './components/KitchenStylePicker.jsx';
+import ServingsStepper from './components/ServingsStepper.jsx';
+import { DEFAULT_SERVINGS } from './lib/servings.js';
 import SelectMenu from './components/SelectMenu.jsx';
 import Nib from './lib/Nib.jsx';
 import { useFocusTrap } from './lib/useFocusTrap.js';
@@ -78,6 +80,7 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
   const { support, model, cached } = modelApi;
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
+  const [servings, setServings] = useState(DEFAULT_SERVINGS);
   const [country, setCountry] = useState(() => guessCountry());
   const [picked, setPicked] = useState(() => new Set());
   const [kitchenStyle, setKitchenStyle] = useState('accordion');
@@ -182,6 +185,7 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
     const wantsOffline = mode === 'offline' && offlineSupported;
     onFinish({
       profileName: cleanName,
+      servings,
       country,
       chatEngine: wantsOffline ? 'offline' : 'online',
       kitchenStyle,
@@ -280,6 +284,10 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
                   placeholder="For example: Alex"
                   className="ui-input mt-1.5"
                 />
+              </div>
+
+              <div className="mt-5">
+                <ServingsStepper value={servings} onChange={setServings} />
               </div>
 
               <fieldset className="mt-5 border-0 p-0">

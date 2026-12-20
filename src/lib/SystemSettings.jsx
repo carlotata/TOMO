@@ -3,6 +3,8 @@ import { COUNTRIES } from './countries.js';
 import { useFocusTrap } from './useFocusTrap.js';
 import SelectMenu from '../components/SelectMenu.jsx';
 import KitchenStylePicker from '../components/KitchenStylePicker.jsx';
+import ServingsStepper from '../components/ServingsStepper.jsx';
+import { clampServings } from './servings.js';
 import { MODEL_TIERS } from './localModel.js';
 import {
   notificationPermission,
@@ -24,6 +26,7 @@ const APK_URL =
 
 const DRAFT_KEYS = [
   'profileName',
+  'servings',
   'country',
   'kitchenStyle',
   'chatEngine',
@@ -92,6 +95,7 @@ export default function SystemSettings({
     const next = {
       ...draft,
       profileName: String(draft.profileName || '').trim().slice(0, 30),
+      servings: clampServings(draft.servings),
     };
     if (next.mealReminders && !prefs.mealReminders) {
       const result = await requestNotificationPermission();
@@ -239,6 +243,13 @@ export default function SystemSettings({
             <p className="mt-1.5 text-sm text-ink-mute text-pretty">
               Used in Nib&apos;s greeting. Saved only on this device.
             </p>
+          </section>
+
+          <section className="border-t border-line pt-4">
+            <ServingsStepper
+              value={draft.servings}
+              onChange={(servings) => set({ servings })}
+            />
           </section>
 
           <section className="border-t border-line pt-4">
