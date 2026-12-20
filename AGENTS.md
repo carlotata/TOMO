@@ -300,8 +300,9 @@ or `src/lib/scoreRecipes.js` changes.
 The 30-second vertical promo lives in `video/` and is separate from the app.
 It uses Remotion and Tailwind: scenes in `video/src/scenes/`, colours and type
 in `video/src/theme.ts`, audio cues in `video/src/AudioTrack.tsx`. The voice
-over, sound effects and music come from `video/scripts/make-audio.mjs` (Windows
-speech for the voice). Render with `cd video && npm run render`; the result is
+over, sound effects and music come from `video/scripts/make-audio.mjs` and
+`video/scripts/make-vo.mjs` (Google speech voice for the voice-over; no key).
+Render with `cd video && npm run render`; the result is
 `video/out/tomo-promo.mp4`. `video/scripts/capture-screens.mjs` makes the README
 screenshots from the running dev server. The video copies of `nib.png`, the
 fonts and ingredient pictures are static snapshots, so update them by hand if

@@ -55,8 +55,9 @@ npm run dev     # open Remotion Studio
 npm run render  # write out/tomo-promo.mp4
 ```
 
-The voice-over is made with the Windows speech voice, so run `npm run audio`
-on Windows after you change the script lines in `video/scripts/make-audio.mjs`.
+`npm run audio` rebuilds the voice-over (`video/scripts/make-vo.mjs`, Google
+speech voice, no key), the sound effects and the music bed. It needs a network
+connection for the voice.
 
 ## At a glance
 

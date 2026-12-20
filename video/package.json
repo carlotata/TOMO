@@ -7,7 +7,7 @@
     "dev": "remotion studio",
     "render": "remotion render TomoPromo out/tomo-promo.mp4",
     "typecheck": "tsc --noEmit",
-    "audio": "node scripts/make-audio.mjs"
+    "audio": "node scripts/make-audio.mjs && node scripts/make-vo.mjs"
   },
   "dependencies": {
     "@remotion/cli": "4.0.409",

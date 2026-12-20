@@ -1,7 +1,7 @@
-// Builds the promo audio: procedural BGM and SFX, plus Windows SAPI voice-over.
+// Builds the procedural music bed and sound effects. The voice-over is made
+// separately by scripts/make-vo.mjs.
 // Run with: node scripts/make-audio.mjs
-import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -178,36 +178,4 @@ writeWav(join(outDir, "whoosh.wav"), [makeWhoosh()]);
 writeWav(join(outDir, "chime.wav"), [makeChime()]);
 writeWav(join(outDir, "lock.wav"), [makeLock()]);
 writeWav(join(outDir, "bgm.wav"), makeBgm());
-
-// Voice-over through Windows speech. The SAPI voice ships with Windows, so
-// there is no extra service or key.
-const LINES = [
-  ["vo-1", "Half-empty fridge? Tomo starts with what you have."],
-  ["vo-2", "Tick your kitchen. Seventy-seven ingredients, saved on your device."],
-  ["vo-3", "Roll a cooking style. Nib writes one meal, with amounts and timings."],
-  ["vo-4", "No account. Works offline. A cook timer is built in."],
-  ["vo-5", "Tomo. Cook from what you have. Free on web and Android."],
-];
-
-const isWindows = process.platform === "win32";
-if (isWindows) {
-  const psLines = LINES.map(([name, text]) => {
-    const path = join(outDir, `${name}.wav`).replace(/'/g, "''");
-    const safe = text.replace(/'/g, "''");
-    return `Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SelectVoice('Microsoft Zira Desktop'); $s.Rate = 2; $s.Volume = 100; $s.SetOutputToWaveFile('${path}'); $s.Speak('${safe}'); $s.Dispose();`;
-  }).join("\n");
-  const scriptPath = join(root, "scripts", "make-vo.ps1");
-  writeFileSync(scriptPath, `${psLines}\n`, "utf8");
-  execFileSync(
-    "powershell.exe",
-    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath],
-    { stdio: "inherit" }
-  );
-  for (const [name] of LINES) {
-    const path = join(outDir, `${name}.wav`);
-    const ok = existsSync(path) && readFileSync(path).length > 44;
-    console.log(`${ok ? "ok" : "MISSING"} ${path}`);
-  }
-} else {
-  console.warn("Voice-over uses Windows speech. Run this script on Windows to make the VO files.");
-}
+console.log("Wrote bgm.wav and the sound effects. Run make-vo.mjs for the voice.");
