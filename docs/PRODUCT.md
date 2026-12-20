@@ -172,8 +172,11 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
 
 - Name: Tomo. Short, punchy, not literal; the meaning is the product, not the
   word.
-- Mascot: Nib, a tomato-red pixel sprite with a green sprout, shown in the
-  masthead, loading splash, welcome chat card, and the chat avatar.
+- Mascots: Nib, a tomato-red pixel sprite with a green sprout, shown in the
+  masthead, loading splash, welcome chat card, and the Online chat avatar.
+  Offline Lite uses Pip, a green pea sprite, and Offline Full uses Pom, a
+  tomato-red pumpkin chef sprite. The chat header, avatars, greeting, thinking
+  state, source lines and prompts use the active sprite name for the mode.
 - The tagline is "Cook from what you have".
 
 ## Evidence on Hand

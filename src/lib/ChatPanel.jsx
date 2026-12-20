@@ -4,6 +4,7 @@ import { useFocusTrap } from './useFocusTrap.js';
 import { useClosing } from './useClosing.js';
 import Nib from './Nib.jsx';
 import ChatSettings from './ChatSettings.jsx';
+import { nibCharacter, nibVariantFor, offlineVariantForTier } from './characters.js';
 import {
   IconArrow,
   IconCheck,
@@ -13,16 +14,18 @@ import {
   IconStop,
 } from './icons.jsx';
 
-function sourceLabel(source) {
-  if (source === 'local') return 'Tomo Model · on this device';
+function sourceLabel(source, offlineChar, tierLabel, activeName) {
+  if (source === 'local') {
+    return `${offlineChar.name} · Tomo Model ${tierLabel} · on this device`;
+  }
   if (source === 'online' || source === 'gemini') return 'Tomo Cloud · online';
-  if (source === 'system') return 'Nib';
+  if (source === 'system') return activeName;
   return 'Tomo Cloud · online';
 }
 
-function thinkingText(source) {
-  if (source === 'local') return 'Nib is waking the Tomo Model…';
-  if (source === 'system') return 'Nib is thinking…';
+function thinkingText(source, offlineChar, activeName) {
+  if (source === 'local') return `${offlineChar.name} is waking the Tomo Model…`;
+  if (source === 'system') return `${activeName} is thinking…`;
   return 'Nib is asking Tomo Cloud…';
 }
 
@@ -66,19 +69,24 @@ export default function ChatPanel({
   const { mounted: sheetMounted, closing: sheetClosing } = useClosing(Boolean(sheet), 200);
   const profileName = prefs.profileName || '';
   const mode = prefs.chatEngine === 'offline' ? 'offline' : 'online';
+  const offlineVariant = offlineVariantForTier(prefs.modelTier);
+  const offlineChar = nibCharacter(offlineVariant);
+  const activeVariant = nibVariantFor(prefs);
+  const activeChar = nibCharacter(activeVariant);
+  const tierLabel = prefs.modelTier === 'full' ? 'Full' : 'Lite';
   const { cached, downloadState: dl, support } = modelApi;
   const downloading = dl.phase === 'downloading';
   const pct = Math.round(Math.min(1, Math.max(0, dl.progress || 0)) * 100);
 
   const modeStatus = downloading
-    ? { label: `Downloading Tomo Model · ${pct}%`, dot: 'bg-basil animate-pulse' }
+    ? { label: `Downloading ${offlineChar.name} · ${pct}%`, dot: 'bg-basil animate-pulse' }
     : mode === 'online'
       ? online
         ? { label: 'Online mode · Tomo Cloud' }
         : { label: 'Online mode · no connection', dot: 'bg-tally' }
       : cached
-        ? { label: 'Offline mode · Tomo Model', dot: 'bg-basil' }
-        : { label: 'Offline mode · model not downloaded', dot: 'bg-tally' };
+        ? { label: `Offline mode · ${activeChar.name} · Tomo Model ${tierLabel}`, dot: 'bg-basil' }
+        : { label: `Offline mode · ${activeChar.name} · model not downloaded`, dot: 'bg-tally' };
 
   useEffect(() => {
     const node = scrollRef.current;
@@ -109,11 +117,11 @@ export default function ChatPanel({
       >
         <header className="flex flex-none items-center gap-3 border-b border-line bg-panel px-4 py-3 pt-[max(0.75rem,var(--sa-top))] sm:pt-3">
           <span className="ui-avatar size-10">
-            <Nib size={32} mood={busy ? 'think' : 'idle'} />
+            <Nib size={32} mood={busy ? 'think' : 'idle'} variant={activeVariant} />
           </span>
           <div className="min-w-0 flex-1">
             <h2 id="chat-title" className="ui-title text-lg sm:text-title">
-              Ask Nib
+              Ask {activeChar.name}
             </h2>
             <p className="mt-1 flex items-center gap-1.5 text-label font-semibold text-ink-mute">
               <span
@@ -153,7 +161,7 @@ export default function ChatPanel({
             <p className="mt-0.5 text-sm text-ink-soft text-pretty">
               {support.phase === 'unsupported'
                 ? 'Switch to Online mode in Chat settings to chat with Nib.'
-                : 'It downloads once, then works with no internet. Until then Nib asks you to download it or switch to Online mode.'}
+                : `It downloads once, then works with no internet. Until then ${activeChar.name} asks you to download it or switch to Online mode.`}
             </p>
             {support.phase !== 'unsupported' && (
               <button
@@ -175,16 +183,18 @@ export default function ChatPanel({
             <div className="flex flex-col gap-4">
               <div className="ui-panel flex flex-col items-center gap-3 text-center">
                 <span className="ui-avatar size-20 rounded-2xl">
-                  <Nib size={64} mood="happy" />
+                  <Nib size={64} mood="happy" variant={activeVariant} />
                 </span>
                 <div>
                   <p className="ui-title text-lg">
-                    {profileName ? `Hi, ${profileName}. I am Nib` : 'Hi, I am Nib'}
+                    {profileName
+                      ? `Hi, ${profileName}. I am ${activeChar.name}`
+                      : `Hi, I am ${activeChar.name}`}
                   </p>
                   <p className="mx-auto mt-2 max-w-[36ch] text-sm leading-normal text-ink-soft text-pretty">
-                    Your kitchen helper. Tell me what you have, or ask me
-                    anything about cooking. I adapt ideas to your country and
-                    your kitchen.
+                    {mode === 'offline'
+                      ? `Your kitchen helper on this device with Tomo Model ${tierLabel}. Tell me what you have, or ask me anything about cooking.`
+                      : 'Your kitchen helper. Tell me what you have, or ask me anything about cooking. I adapt ideas to your country and your kitchen.'}
                   </p>
                 </div>
               </div>
@@ -229,11 +239,13 @@ export default function ChatPanel({
             const hasText = paragraphs.some((part) => part && part.trim());
             const streaming = Boolean(message.streaming);
             const shown = paragraphs;
+            const messageVariant = message.source === 'local' ? offlineVariant : 'online';
+            const messageChar = nibCharacter(messageVariant);
 
             return (
               <div key={message.id} className="flex animate-msg-in items-start gap-2.5">
                 <span className="ui-avatar mt-0.5 size-8 rounded-md">
-                  <Nib size={24} mood={streaming ? 'think' : 'idle'} />
+                  <Nib size={24} mood={streaming ? 'think' : 'idle'} variant={messageVariant} />
                 </span>
                 <div className="min-w-0 flex-1 space-y-2">
                   {streaming && !hasText ? (
@@ -241,7 +253,7 @@ export default function ChatPanel({
                       className="rounded-xl rounded-tl-sm border border-line bg-panel px-3.5 py-2.5 text-sm font-semibold text-ink-soft"
                       role="status"
                     >
-                      {thinkingText(message.source)}
+                      {thinkingText(message.source, offlineChar, activeChar.name)}
                     </p>
                   ) : (
                     <div
@@ -268,7 +280,9 @@ export default function ChatPanel({
 
                   {!streaming && (
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-0.5 text-label font-semibold text-ink-mute">
-                      <span>{sourceLabel(message.source)}</span>
+                      <span>
+                        {sourceLabel(message.source, offlineChar, tierLabel, activeChar.name)}
+                      </span>
                     </div>
                   )}
 
@@ -285,7 +299,7 @@ export default function ChatPanel({
                     message.generated &&
                     message.generated.length > 0 && (
                       <div className="space-y-1.5">
-                        <p className="ui-label">Fresh recipe from Nib</p>
+                        <p className="ui-label">Fresh recipe from {messageChar.name}</p>
                         <ul className="list-none space-y-1.5 p-0">
                           {message.generated.map((recipe) => {
                             const saved = savedIds?.has(recipe.id);
@@ -342,10 +356,10 @@ export default function ChatPanel({
           {busy && !messages.some((message) => message.id === generating) && (
             <div className="flex animate-msg-in items-start gap-2.5" role="status">
               <span className="ui-avatar mt-0.5 size-8 rounded-md">
-                <Nib size={24} mood="think" />
+                <Nib size={24} mood="think" variant={activeVariant} />
               </span>
               <p className="rounded-xl rounded-tl-sm border border-line bg-panel px-3.5 py-2.5 text-sm font-semibold text-ink-soft">
-                Nib is thinking…
+                {activeChar.name} is thinking…
               </p>
             </div>
           )}
@@ -356,7 +370,7 @@ export default function ChatPanel({
           className="flex flex-none items-center gap-2 border-t border-line bg-paper px-4 pt-3 pb-[max(0.75rem,var(--sa-bottom))]"
         >
           <label htmlFor="chat-input" className="sr-only">
-            Ask Nib about cooking
+            Ask {activeChar.name} about cooking
           </label>
           <input
             ref={inputRef}
@@ -366,7 +380,7 @@ export default function ChatPanel({
             maxLength={500}
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="Ask Nib about cooking"
+            placeholder={`Ask ${activeChar.name} about cooking`}
             className="ui-input min-w-0 flex-1"
           />
           {generating !== null ? (

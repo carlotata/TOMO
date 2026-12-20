@@ -179,8 +179,9 @@ There is no local retrieval helper and no bundled recipe set. Removed files:
 - `buildPrompt({ text, have, customItems, history, country, randomStyle,
   nameOf })` adds the country, kitchen names, optional randomizer style, up to
   8 recent messages and the cook's message for Online mode.
-- `localSystemPrompt({ country, servings, kitchen, randomStyle })` keeps
-  the short offline rules and hidden `LEARN:` shape. `buildLocalMessages()` builds real
+- `localSystemPrompt({ country, servings, kitchen, randomStyle, name })` keeps
+  the short offline rules and hidden `LEARN:` shape, with the active sprite
+  name (Nib online, Pip Lite, Pom Full). `buildLocalMessages()` builds real
   multi-turn messages for WebLLM: system prompt, up to 4 recent exchanges and
   the new user text. Assistant history uses the exact raw reply stored in
   `message.raw`, so WebLLM matches the previous conversation and reuses its KV
@@ -383,6 +384,10 @@ first; see `SECURITY.md`.
   and a worker that runs on `localhost` (the Capacitor origin) clears its
   `tomo-*` caches, unregisters itself and does not intercept fetch. This stops
   a cached `/` from an older APK from hiding an OTA update.
+- `src/lib/characters.js` names the mode sprites: Nib (Online), Pip (Offline
+  Lite), Pom (Offline Full). `src/lib/Nib.jsx` draws each 14×14 pixel sprite by
+  `variant`; `ChatPanel.jsx`, `ChatSettings.jsx`, `OfflineCheck.jsx` and the
+  local prompt use the active character name.
 - `src/lib/OfflineCheck.jsx` tests installed-app mode (including
   `isNativeApp()`), saved files, Tomo Model availability and connection status,
   and gives Android/iPhone install steps. It opens from Settings.

@@ -8,7 +8,7 @@ runtime behaviour.
 ## Project identity
 
 - Product name: **Tomo**. Tagline: "Cook from what you have".
-- Mascot and chat helper: **Nib**, a tomato-red pixel kitchen sprite.
+- Mascot and chat helper: **Nib**, a tomato-red pixel kitchen sprite. Each answer mode has its own sprite: **Nib** (Online), **Pip** (Offline Lite, green pea) and **Pom** (Offline Full, pumpkin chef). Names and variant helpers live in `src/lib/characters.js`; `Nib.jsx` accepts `variant` (`online` default, `lite`, `full`).
 - App: React 19 + Vite 6 + Tailwind CSS 4 (`@tailwindcss/vite`). Plain
   JavaScript/JSX, no TypeScript. ES modules.
 - No backend of our own except one Vercel serverless function: `api/chat.js`.
@@ -186,7 +186,9 @@ or `src/lib/scoreRecipes.js` changes.
 - Ask Nib flow: pick the provider from `prefs.chatEngine`. Online mode uses
   Tomo Cloud when the browser is online; Offline mode uses the Tomo Model when
   WebGPU is available and the model is cached. Prompt includes kitchen names,
-     country, usual servings, recent messages and randomizer style. Recipe answers state servings
+     country, usual servings, recent messages and randomizer style. The chat
+  UI uses the matching sprite and name for the mode: Nib online, Pip for
+  Offline Lite and Pom for Offline Full. Recipe answers state servings
   and detailed steps with times, amounts, heat, doneness and what to look out
   for. Messages save to IndexedDB only. Nib may add up to 2 hidden `LEARN:`
   recipes in an answer; `splitAnswer()` hides them from the first LEARN marker

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { IconCheck, IconCloud, IconCpu, IconDownload, IconTrash } from './icons.jsx';
 import { MODEL_TIERS } from './localModel.js';
+import { nibCharacter, offlineVariantForTier } from './characters.js';
 
 const SUPPORT_COPY = {
   'no-webgpu': 'This browser cannot run the Tomo Model. It needs WebGPU.',
@@ -55,6 +56,7 @@ export default function ChatSettings({
   const { support, model, cached, downloadState: dl, download, cancel, remove, release } = modelApi;
 
   const mode = prefs.chatEngine === 'offline' ? 'offline' : 'online';
+  const offlineChar = nibCharacter(offlineVariantForTier(prefs.modelTier));
   const downloading = dl.phase === 'downloading';
   const failed = dl.phase === 'error' && !cached;
   const pct = Math.round(Math.min(1, Math.max(0, dl.progress || 0)) * 100);
@@ -70,8 +72,8 @@ export default function ChatSettings({
         ? 'Active: Online mode. Nib asks Tomo Cloud when you send a message.'
         : 'Active: Online mode, but this device is offline. Connect to the internet, or switch to Offline mode with the Tomo Model.'
       : cached
-        ? 'Active: Offline mode. Nib uses the Tomo Model on this device. Works with no internet.'
-        : 'Active: Offline mode. Download the Tomo Model below for answers with no internet. Until then switch to Online mode to chat.';
+        ? `Active: Offline mode. ${offlineChar.name} uses ${offlineChar.modelLabel} on this device. Works with no internet.`
+        : `Active: Offline mode. Download ${offlineChar.name} (${offlineChar.modelLabel}) below for answers with no internet. Until then switch to Online mode to chat.`;
 
   return (
     <div className="space-y-5 text-ink">
@@ -124,8 +126,8 @@ export default function ChatSettings({
 
         <div className="mt-3">
           <p className="mb-1.5 text-sm text-ink-mute text-pretty">
-            Model size. Lite is smaller and faster. Full is smarter but needs
-            more space.
+            Model size. Lite uses Pip and is smaller and faster. Full uses Pom
+            and is smarter but needs more space.
           </p>
           <Segmented
             label="Tomo Model size"

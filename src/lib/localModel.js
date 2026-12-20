@@ -49,14 +49,14 @@ export const MODEL_TIERS = [
     label: 'Lite',
     sizeText: LITE_MODEL.sizeText,
     description:
-      'About 380 MB. Faster answers and lighter on storage. Best for most phones.'
+      'Pip · About 380 MB. Faster answers and lighter on storage. Best for most phones.',
   },
   {
     id: 'full',
     label: 'Full',
     sizeText: FULL_MODEL.sizeText,
     description:
-      'About 1.6 GB. Better recipes and longer answers. Needs a strong phone or computer.'
+      'Pom · About 1.6 GB. Better recipes and longer answers. Needs a strong phone or computer.',
   },
 ];
 

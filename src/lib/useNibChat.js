@@ -8,6 +8,7 @@ import {
   splitAnswer,
   systemPrompt,
 } from './ai.js';
+import { nibCharacter, offlineVariantForTier } from './characters.js';
 import { generateOnline } from './gemini.js';
 import { checkWebGpu, generateLocal, modelCached, pickModel } from './localModel.js';
 import { clearMessages, newId, saveMessage } from './db.js';
@@ -139,6 +140,10 @@ export function useNibChat({
     const controller = new AbortController();
     abortRef.current = controller;
     const id = newId();
+    const character =
+      provider === 'local'
+        ? nibCharacter(offlineVariantForTier(prefsNow.modelTier))
+        : nibCharacter('online');
     const prompt = buildPrompt({
       text,
       have: haveNow,
@@ -160,6 +165,7 @@ export function useNibChat({
             servings: prefsNow.servings,
             randomStyle,
             nameOf,
+            character: character.name,
           })
         : null;
     const placeholder = {

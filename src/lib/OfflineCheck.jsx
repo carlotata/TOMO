@@ -4,6 +4,7 @@ import { useFocusTrap } from './useFocusTrap.js';
 import { useClosing } from './useClosing.js';
 import { useOnlineStatus } from './useOnlineStatus.js';
 import Nib from './Nib.jsx';
+import { nibCharacter, offlineVariantForTier } from './characters.js';
 import { IconCheck, IconClose } from './icons.jsx';
 
 const ANDROID_STEPS = [
@@ -114,6 +115,8 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
       'This is the dev server. Offline files are saved only in the built app and the installed app.';
   }
 
+  const offlineVariant = offlineVariantForTier(modelApi?.model?.tier);
+  const offlineChar = nibCharacter(offlineVariant);
   const modelCached = Boolean(modelApi?.cached);
   const modelText =
     modelApi?.support?.phase === 'unsupported'
@@ -140,7 +143,7 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
       >
         <header className="flex flex-none items-center gap-3 border-b border-line bg-panel px-4 py-3 sm:px-5">
           <span className="ui-avatar size-10">
-            <Nib size={32} />
+            <Nib size={32} variant={offlineVariant} title={`${offlineChar.name}, ${offlineChar.description}`} />
           </span>
           <h2 id="offline-title" className="ui-title min-w-0 flex-1">
             Offline check

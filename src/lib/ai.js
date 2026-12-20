@@ -48,6 +48,7 @@ export function localSystemPrompt({
   servings = DEFAULT_SERVINGS,
   kitchen = '',
   randomStyle = '',
+  name = 'Nib',
 } = {}) {
   const people = clampServings(servings);
   const place = country
@@ -58,7 +59,7 @@ export function localSystemPrompt({
     ? `Randomizer style: ${randomStyle}. Pick ONE meal in this style. Do not ask questions and do not give a menu. `
     : '';
   return (
-    'You are Nib, a warm cooking helper in Tomo. ' +
+    `You are ${name}, a warm cooking helper in Tomo. ` +
     `${place} ` +
     `The cook usually cooks for ${people} ${people === 1 ? 'person' : 'people'}. ` +
     kitchenLine +
@@ -148,6 +149,7 @@ export function buildLocalMessages({
   servings = DEFAULT_SERVINGS,
   randomStyle = '',
   nameOf = defaultNameOf,
+  character = 'Nib',
 }) {
   const people = clampServings(servings);
   const haveNames = [...have].map((id) => nameOf(id, customItems));
@@ -157,6 +159,7 @@ export function buildLocalMessages({
     servings: people,
     kitchen,
     randomStyle,
+    name: character,
   });
   const recent = Array.isArray(history)
     ? history.filter(
