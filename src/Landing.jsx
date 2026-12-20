@@ -365,7 +365,11 @@ export default function Landing() {
         }`}
       >
         <div className="ui-page flex items-center justify-between gap-x-6 gap-y-3 py-3.5 sm:py-4">
-          <a href="/landing" className="flex min-w-0 items-center gap-2.5">
+          <a
+            href={native ? '/app' : '/landing'}
+            onClick={native ? enterApp : undefined}
+            className="flex min-w-0 items-center gap-2.5"
+          >
             <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-11">
               <Nib size={34} title="Nib, the Tomo kitchen sprite" />
             </span>
@@ -380,7 +384,7 @@ export default function Landing() {
           </a>
           <nav aria-label="Landing links" className="hidden flex-none items-center gap-2 sm:flex">
             <a
-              href="/terms?from=landing"
+              href={native ? '/terms?from=app' : '/terms?from=landing'}
               className="min-h-11 px-2 py-2 text-sm font-semibold text-cream-soft hover:text-cream"
             >
               Terms
@@ -446,7 +450,7 @@ export default function Landing() {
                   style={{ '--i': index }}
                 >
                   <a
-                    href={link.href}
+                    href={native && link.href === '/terms?from=landing' ? '/terms?from=app' : link.href}
                     onClick={() => {
                       if (link.href === '/app') enterApp();
                       if (link.href.startsWith('#')) closeMenu({ restoreFocus: false });
@@ -523,14 +527,16 @@ export default function Landing() {
             <span className="text-meta font-medium text-ink-mute">
               Free. No account. Works offline.
             </span>
-            <a
-              href={RELEASE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-meta font-semibold text-tomato-deep underline underline-offset-[3px] hover:text-ink"
-            >
-              Download not starting? Open the release page
-            </a>
+            {!native && (
+              <a
+                href={RELEASE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-meta font-semibold text-tomato-deep underline underline-offset-[3px] hover:text-ink"
+              >
+                Download not starting? Open the release page
+              </a>
+            )}
             <button
               type="button"
               onClick={() => setVideoOpen(true)}
@@ -763,6 +769,7 @@ export default function Landing() {
           </div>
         </section>
 
+        {!native && (
         <section id="android" aria-labelledby="install-title" className="mt-9 scroll-mt-24 sm:mt-11">
           <div className="rounded-xl border border-line-strong bg-panel p-4 sm:p-5">
             <p className="ui-label">Android first</p>
@@ -811,6 +818,7 @@ export default function Landing() {
             </div>
           </div>
         </section>
+        )}
       </main>
 
       {videoOpen && (
@@ -850,7 +858,7 @@ export default function Landing() {
             <a href="/app" onClick={enterApp} className="ui-link">
               Open the app
             </a>
-            <a href="/terms?from=landing" className="ui-link">
+            <a href={native ? '/terms?from=app' : '/terms?from=landing'} className="ui-link">
               Terms and Services
             </a>
             <a
