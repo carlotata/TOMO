@@ -182,12 +182,17 @@ export async function modelCached(model) {
 let engine = null;
 let engineId = null;
 let loading = null;
+let activeDownload = false;
+let loadToken = 0;
 let progressHandler = null;
 let cancelRequested = false;
 const listeners = new Set();
+const LOAD_FROM_CACHE_TIMEOUT_MS = 90_000;
+const FIRST_TOKEN_TIMEOUT_MS = 120_000;
+const NEXT_TOKEN_TIMEOUT_MS = 60_000;
 
 let downloadState = {
-  phase: 'idle', // 'idle' | 'downloading' | 'ready' | 'error'
+  phase: 'idle', // 'idle' | 'loading' | 'downloading' | 'ready' | 'error'
   modelId: null,
   tier: null,
   progress: 0,
@@ -231,6 +236,40 @@ export function cancelDownload() {
   });
 }
 
+function withTimeout(promise, ms) {
+  if (!ms) return promise;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const err = new Error('The Tomo Model took too long to load.');
+      err.code = 'timeout';
+      reject(err);
+    }, ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
+// Removes the whole WebLLM OPFS scope so no leftover files stay on disk after
+// delete (WebLLM's per-model delete leaves tensor-cache.json behind).
+async function clearWebllmOpfs() {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory) return;
+    const root = await navigator.storage.getDirectory();
+    const store = await root.getDirectoryHandle('tvmjs-opfs-store', { create: false });
+    await store.removeEntry('webllm', { recursive: true });
+  } catch {
+    // Nothing to clear.
+  }
+}
+
 // Loads (and on first use, downloads) the model. Reports progress 0..1.
 // Tries the primary id first, then the q4f32 build, then the smaller model,
 // so a shader incompatibility on one build can still succeed on another.
@@ -240,11 +279,14 @@ export function ensureEngine(model) {
 
   cancelRequested = false;
   const ids = candidateIds(model);
+  const myToken = ++loadToken;
   loading = (async () => {
     let lastError = null;
     let lastNotifyProgress = -5;
-    // Ask the browser to keep the downloaded model (helps on Android where
-    // storage can be evicted).
+    // A ready marker means the weights are already on disk, so this is a
+    // cache load, not a download. Keep the two states separate so a slow or
+    // stuck load does not show as a download or block delete.
+    const alreadyCached = ids.some((id) => readReadyMarker(id));
     if (isNativeApp() && typeof navigator !== 'undefined' && navigator.storage?.persist) {
       try {
         await navigator.storage.persist();
@@ -252,54 +294,62 @@ export function ensureEngine(model) {
         // Ignore; persist is best-effort.
       }
     }
-    // Ask for notification permission so the Android download progress bar
-    // can show in the notification shade. Best-effort; download continues
-    // even if the user declines.
-    await requestDownloadNotificationPermission();
+    if (!alreadyCached) {
+      // Ask for notification permission so the Android download progress bar
+      // can show in the notification shade. Best-effort; download continues
+      // even if the user declines.
+      await requestDownloadNotificationPermission();
+    }
     for (let i = 0; i < ids.length; i += 1) {
-      if (cancelRequested) break;
+      if (cancelRequested || myToken !== loadToken) break;
       const id = ids[i];
       engineId = id;
+      activeDownload = !alreadyCached;
       setDownloadState({
-        phase: 'downloading',
+        phase: alreadyCached ? 'loading' : 'downloading',
         modelId: id,
         tier: model?.tier || null,
         progress: 0,
-        text: 'Starting download…',
+        text: alreadyCached ? 'Loading model…' : 'Starting download…',
         error: '',
       });
       try {
         const webllm = await loadWebllm();
         const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend(), opfsAccessMode: cacheAccessMode() };
-        const created = await webllm.CreateMLCEngine(id, {
-          appConfig,
-          initProgressCallback: (report) => {
-            if (cancelRequested) {
-              throw new Error('Download cancelled');
-            }
-            const progress = typeof report.progress === 'number' ? report.progress : 0;
-            const text = report.text || '';
-            setDownloadState({
-              phase: 'downloading',
-              modelId: id,
-              tier: model?.tier || null,
-              progress,
-              text,
-              error: '',
-            });
-            progressHandler?.({ progress, text });
-            const pct = Math.round(Math.min(1, Math.max(0, progress)) * 100);
-            if (pct - lastNotifyProgress >= 5 || pct === 0 || pct === 100) {
-              lastNotifyProgress = pct;
-              showDownloadProgress(
-                `${model?.label || 'Tomo Model'} downloading`,
-                pct,
-                pct === 0
-              );
-            }
-          },
-        });
-        if (cancelRequested) {
+        const created = await withTimeout(
+          webllm.CreateMLCEngine(id, {
+            appConfig,
+            initProgressCallback: (report) => {
+              if (cancelRequested || myToken !== loadToken) {
+                throw new Error('Download cancelled');
+              }
+              const progress = typeof report.progress === 'number' ? report.progress : 0;
+              const text = report.text || '';
+              setDownloadState({
+                phase: alreadyCached ? 'loading' : 'downloading',
+                modelId: id,
+                tier: model?.tier || null,
+                progress,
+                text,
+                error: '',
+              });
+              progressHandler?.({ progress, text });
+              if (!alreadyCached) {
+                const pct = Math.round(Math.min(1, Math.max(0, progress)) * 100);
+                if (pct - lastNotifyProgress >= 5 || pct === 0 || pct === 100) {
+                  lastNotifyProgress = pct;
+                  showDownloadProgress(
+                    `${model?.label || 'Tomo Model'} downloading`,
+                    pct,
+                    pct === 0
+                  );
+                }
+              }
+            },
+          }),
+          alreadyCached ? LOAD_FROM_CACHE_TIMEOUT_MS : 0
+        );
+        if (cancelRequested || myToken !== loadToken) {
           try {
             await created.unload?.();
           } catch {
@@ -308,11 +358,14 @@ export function ensureEngine(model) {
           break;
         }
         engine = created;
+        activeDownload = false;
         writeReadyMarker(id, true);
-        showDownloadComplete(
-          `${model?.label || 'Tomo Model'} ready`,
-          'Offline answers are now available.'
-        );
+        if (!alreadyCached) {
+          showDownloadComplete(
+            `${model?.label || 'Tomo Model'} ready`,
+            'Offline answers are now available.'
+          );
+        }
         setDownloadState({
           phase: 'ready',
           modelId: id,
@@ -324,13 +377,21 @@ export function ensureEngine(model) {
         return created;
       } catch (error) {
         lastError = error;
-        if (cancelRequested) break;
+        activeDownload = false;
+        if (cancelRequested || myToken !== loadToken) break;
         console.error('ensureEngine failed for', id, error);
         engine = null;
         engineId = null;
       }
     }
 
+    activeDownload = false;
+    if (myToken !== loadToken) {
+      // A newer load or a delete replaced this one. Drop it silently.
+      const stale = new Error('Superseded');
+      stale.code = 'superseded';
+      throw stale;
+    }
     engine = null;
     engineId = null;
     if (cancelRequested) {
@@ -363,11 +424,11 @@ export function ensureEngine(model) {
 
   return loading.then(
     (value) => {
-      loading = null;
+      if (myToken === loadToken) loading = null;
       return value;
     },
     (error) => {
-      loading = null;
+      if (myToken === loadToken) loading = null;
       throw error;
     }
   );
@@ -386,11 +447,24 @@ export function unloadEngine() {
   engineId = null;
 }
 
-// Removes the downloaded model files from this browser. Refuses while a
-// download is in progress so it cannot leave half-written files behind.
+// Removes the downloaded model files from this browser. Refuses only while a
+// real download is in progress; a stuck cache load is invalidated instead.
 export async function deleteLocalModel() {
-  if (loading || downloadState.phase === 'downloading') return false;
-  unloadEngine();
+  // Refuse only while weights are actually being downloaded.
+  if (activeDownload) return false;
+  // A cached-model load may still be running. Invalidate it so delete is
+  // never blocked by a stuck WebGPU load.
+  loadToken += 1;
+  loading = null;
+  cancelRequested = false;
+  activeDownload = false;
+  try {
+    engine?.unload?.();
+  } catch {
+    // Already unloaded.
+  }
+  engine = null;
+  engineId = null;
   clearAllReadyMarkers();
   setDownloadState({
     phase: 'idle',
@@ -412,36 +486,82 @@ export async function deleteLocalModel() {
         }
       }
     }
+    await clearWebllmOpfs();
     return true;
   } catch {
     return false;
   }
 }
 
+async function nextWithTimeout(iterator, ms) {
+  let timer;
+  try {
+    return await Promise.race([
+      iterator.next(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          const err = new Error('The Tomo Model stopped responding.');
+          err.code = 'timeout';
+          reject(err);
+        }, ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Streams an answer from the loaded on-device model.
 export async function generateLocal({ model, system, user, onToken, signal }) {
   const llm = await ensureEngine(model);
-  const chunks = await llm.chat.completions.create({
-    messages: [
-      { role: 'system', content: system },
-      { role: 'user', content: user },
-    ],
-    stream: true,
-    temperature: 0.8,
-    top_p: 0.95,
-    frequency_penalty: 0.25,
-    presence_penalty: 0.2,
-    // Enough room for the detailed steps plus the hidden LEARN recipe line.
-    // 650 tokens often cut the answer off before LEARN, so no recipe card
-    // appeared in Offline mode.
-    max_tokens: 1200,
-  });
-  for await (const chunk of chunks) {
-    if (signal?.aborted) {
+  if (signal?.aborted) return;
+  const stop = () => {
+    try {
       llm.interruptGenerate?.();
-      break;
+    } catch {
+      // Ignore.
     }
-    const token = chunk.choices?.[0]?.delta?.content;
-    if (token) onToken(token);
+  };
+  signal?.addEventListener('abort', stop, { once: true });
+  try {
+    const chunks = await llm.chat.completions.create({
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+      stream: true,
+      temperature: 0.8,
+      top_p: 0.95,
+      frequency_penalty: 0.25,
+      presence_penalty: 0.2,
+      // Enough room for the detailed steps plus the hidden LEARN recipe line.
+      // 650 tokens often cut the answer off before LEARN, so no recipe card
+      // appeared in Offline mode.
+      max_tokens: 1200,
+    });
+    const iterator = chunks[Symbol.asyncIterator]();
+    let first = true;
+    for (;;) {
+      if (signal?.aborted) {
+        stop();
+        break;
+      }
+      let result;
+      try {
+        result = await nextWithTimeout(
+          iterator,
+          first ? FIRST_TOKEN_TIMEOUT_MS : NEXT_TOKEN_TIMEOUT_MS
+        );
+      } catch (error) {
+        stop();
+        throw error;
+      }
+      first = false;
+      if (result.done) break;
+      const token = result.value.choices?.[0]?.delta?.content;
+      if (token) onToken(token);
+    }
+  } finally {
+    signal?.removeEventListener('abort', stop);
   }
 }
