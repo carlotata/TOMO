@@ -332,10 +332,15 @@ export async function modelCached(model) {
     for (const id of ids) {
       try {
         if (readReadyMarker(id)) {
-          if (verifiedCached.has(id) || (await cacheHasModel([id]))) {
-            verifiedCached.add(id);
-            return true;
+          // Trust the completion marker; verify the cache only when possible.
+          try {
+            if (verifiedCached.has(id) || (await cacheHasModel([id]))) {
+              verifiedCached.add(id);
+            }
+          } catch {
+            // Cache check failed; trust the marker anyway.
           }
+          return true;
         }
         const bundle = await getNativeModelBundle(id);
         if (bundle?.complete && Array.isArray(bundle.files) && bundle.files.length > 0) {
@@ -563,12 +568,37 @@ export function ensureEngine(model) {
       let cachedForId = anyCached;
       if (native) {
         cachedForId = false;
+        // Make sure a bundle finished in the background is imported and that
+        // the ready marker is set before deciding whether to download again.
         try {
-          if (
-            readReadyMarker(id) &&
-            (verifiedCached.has(id) || (await cacheHasModel([id])))
-          ) {
+          await modelCached(model);
+        } catch {
+          // Ignore; fall through to the checks below.
+        }
+        try {
+          if (readReadyMarker(id)) {
+            // Trust the completion marker; only verify the cache when possible.
             cachedForId = true;
+            try {
+              if (!(verifiedCached.has(id) || (await cacheHasModel([id])))) {
+                // Cache check failed; keep trusting the marker but try to import
+                // from a native bundle if one is still present.
+                const bundle = await getNativeModelBundle(id);
+                if (bundle?.complete && Array.isArray(bundle.files) && bundle.files.length > 0) {
+                  await importNativeBundle(model, id);
+                }
+              } else {
+                verifiedCached.add(id);
+              }
+            } catch {
+              // Keep the marker-based decision; do not trigger a re-download.
+            }
+          } else {
+            const bundle = await getNativeModelBundle(id);
+            if (bundle?.complete && Array.isArray(bundle.files) && bundle.files.length > 0) {
+              await importNativeBundle(model, id);
+              if (readReadyMarker(id)) cachedForId = true;
+            }
           }
         } catch {
           cachedForId = false;
