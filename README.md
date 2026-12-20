@@ -22,23 +22,13 @@ country. There is no bundled recipe catalogue and no local keyword search.
 
 ## Screens
 
-**Web (PWA):** the landing page, the two-pane workspace, and the phone views of
-Kitchen, Recipes and Ask Nib.
+**Web (PWA):** the two-pane workspace.
 
-| Landing | Workspace | Kitchen (phone) |
-| --- | --- | --- |
-| ![Tomo landing page on the web](docs/assets/screens/web-landing.png) | ![Tomo workspace on the web](docs/assets/screens/web-workspace.png) | ![Tomo kitchen on a phone](docs/assets/screens/web-kitchen-phone.png) |
+![Tomo workspace on the web](docs/assets/screens/web-workspace.png)
 
-| Recipes (phone) | Ask Nib (phone) |
-| --- | --- |
-| ![Saved AI recipes on a phone](docs/assets/screens/web-recipes-phone.png) | ![Ask Nib chat on a phone](docs/assets/screens/web-chat-phone.png) |
+**Android APK:** the same workspace in the installed app.
 
-**Android APK:** the same workspace in the installed app, with the native
-notification and update support.
-
-| My kitchen | All ingredients | Image tiles |
-| --- | --- | --- |
-| ![Android kitchen with ticked items](docs/assets/screens/android-kitchen.png) | ![Android full ingredient list](docs/assets/screens/android-all-ingredients.png) | ![Android image tile kitchen style](docs/assets/screens/android-images.png) |
+![Android kitchen with ticked items](docs/assets/screens/android-kitchen.png)
 
 ## Promo video
 
@@ -46,6 +36,10 @@ A 30-second vertical video (`1080x1920`, 30 fps, 900 frames) lives in
 [`video/out/tomo-promo.mp4`](video/out/tomo-promo.mp4). It uses the Remotion
 scenes in `video/src/scenes/`, the real Nib sprite and ingredient pictures, a
 voice-over, sound effects and a music bed.
+
+<video src="https://github.com/carlotata/TOMO/raw/main/video/out/tomo-promo.mp4" poster="docs/assets/screens/tomo-poster.png" controls width="320"></video>
+
+Download: [tomo-promo.mp4](https://github.com/carlotata/TOMO/raw/main/video/out/tomo-promo.mp4)
 
 ```bash
 cd video
