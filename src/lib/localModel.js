@@ -4,6 +4,11 @@
 // smarter and needs about 1.6 GB of memory. Nothing runs without WebGPU.
 
 import { isPhoneDevice, isNativeApp } from './platform.js';
+import {
+  showDownloadProgress,
+  showDownloadComplete,
+  dismissDownloadProgress,
+} from './nativeDownloadNotify.js';
 
 export const LITE_MODEL = {
   id: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
@@ -236,6 +241,7 @@ export function ensureEngine(model) {
   const ids = candidateIds(model);
   loading = (async () => {
     let lastError = null;
+    let lastNotifyProgress = -5;
     // Ask the browser to keep the downloaded model (helps on Android where
     // storage can be evicted).
     if (isNativeApp() && typeof navigator !== 'undefined' && navigator.storage?.persist) {
@@ -277,6 +283,15 @@ export function ensureEngine(model) {
               error: '',
             });
             progressHandler?.({ progress, text });
+            const pct = Math.round(Math.min(1, Math.max(0, progress)) * 100);
+            if (pct - lastNotifyProgress >= 5 || pct === 0 || pct === 100) {
+              lastNotifyProgress = pct;
+              showDownloadProgress(
+                `${model?.label || 'Tomo Model'} downloading`,
+                pct,
+                pct === 0
+              );
+            }
           },
         });
         if (cancelRequested) {
@@ -289,6 +304,10 @@ export function ensureEngine(model) {
         }
         engine = created;
         writeReadyMarker(id, true);
+        showDownloadComplete(
+          `${model?.label || 'Tomo Model'} ready`,
+          'Offline answers are now available.'
+        );
         setDownloadState({
           phase: 'ready',
           modelId: id,
@@ -311,6 +330,7 @@ export function ensureEngine(model) {
     engineId = null;
     if (cancelRequested) {
       cancelRequested = false;
+      dismissDownloadProgress();
       setDownloadState({
         phase: 'idle',
         modelId: null,
@@ -323,6 +343,7 @@ export function ensureEngine(model) {
       cancelled.code = 'cancelled';
       throw cancelled;
     }
+    dismissDownloadProgress();
     const message = String(lastError?.message || lastError || 'Download failed.');
     setDownloadState({
       phase: 'error',
