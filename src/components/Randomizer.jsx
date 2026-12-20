@@ -35,7 +35,7 @@ export default function Randomizer({
 
   return (
     <div
-      className="fixed inset-0 z-[65] flex items-end justify-center bg-scrim pb-[calc(0.75rem+var(--sa-bottom))] animate-scrim-in sm:items-center sm:p-6"
+      className="fixed inset-0 z-[65] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] animate-scrim-in sm:items-center sm:p-6"
       onClick={onClose}
     >
       <form

@@ -272,7 +272,7 @@ export default function RecipeEditor({ draft, isExisting, customItems, trapFocus
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-scrim pb-[calc(0.75rem+var(--sa-bottom))] animate-scrim-in sm:items-center sm:p-4"
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] animate-scrim-in sm:items-center sm:p-4"
       onClick={requestClose}
     >
       <div

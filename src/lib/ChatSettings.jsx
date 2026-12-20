@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { IconCheck, IconCloud, IconCpu, IconDownload, IconTrash } from './icons.jsx';
+import { MODEL_TIERS } from './localModel.js';
 
 const SUPPORT_COPY = {
   'no-webgpu': 'This browser cannot run the Tomo Model. It needs WebGPU.',
@@ -119,6 +120,22 @@ export default function ChatSettings({
                   ? 'Download failed'
                   : 'Not downloaded'}
           </span>
+        </div>
+
+        <div className="mt-3">
+          <p className="mb-1.5 text-sm text-ink-mute text-pretty">
+            Model size. Lite is smaller and faster. Full is smarter but needs
+            more space.
+          </p>
+          <Segmented
+            label="Tomo Model size"
+            value={prefs.modelTier === 'full' ? 'full' : 'lite'}
+            onChange={(value) => updatePrefs({ modelTier: value })}
+            options={MODEL_TIERS.map((tier) => ({
+              id: tier.id,
+              label: `${tier.label} · ${tier.sizeText}`,
+            }))}
+          />
         </div>
 
         {support.phase === 'checking' && (
