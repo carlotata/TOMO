@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Read this file before you change anything in Tomo. It is the operating guide
-for AI coding agents. Also read `PRODUCT.md`, `DESIGN.md` and
+for AI coding agents. Also read `docs/PRODUCT.md`, `docs/DESIGN.md` and
 `docs/ARCHITECTURE.md` when your change touches product, visual design or
 runtime behaviour.
 
@@ -95,13 +95,12 @@ or `src/lib/scoreRecipes.js` changes.
    `aria-modal`, Escape and Back to close, `inert` on the covered shell, and
    reduced-motion support. Use CSS motion only; do not add animation libraries.
 10. **Do not touch local tool state.** `.impeccable/questions/` is ignored local
-    state. `node_modules/`, `dist/`, `.env*` (except `.env.example`) and
-    `supabase/.temp/` stay ignored.
+    state. `node_modules/`, `dist/` and `.env*` (except `.env.example`) stay ignored.
 11. **Keep the docs in sync on every change.** When code, environment
     variables, routes, API limits, Android config or deploy config change,
     update the affected `.md` files in the same commit: `README.md`,
-    `docs/ARCHITECTURE.md`, `SECURITY.md`, `PRODUCT.md`, `DESIGN.md` and this
-    file. Do not let the docs describe an old state.
+    `docs/ARCHITECTURE.md`, `SECURITY.md`, `docs/PRODUCT.md`, `docs/DESIGN.md`
+    and this file. Do not let the docs describe an old state.
 
 ## App behaviour to preserve
 
@@ -332,10 +331,9 @@ the app assets change.
   `tomo:cook-timer`, `tomo:daily-ideas`, `tomo:meal-reminder-fired`,
   `tomo:entered-app`, and `tomo:model-ready:<modelId>` markers. Session keys
   (`sessionStorage`): `tomo:mobile-tab`, `tomo:chat-open`, `tomo:active-recipe`.
-- Supabase is not used by the app. `supabase/schema.sql` and
-  `supabase/migrations/` are legacy files from earlier backup and family work;
-  there is no `src/lib/sync.js` and no Supabase package. Do not reintroduce a
-  Supabase client without the user's request.
+- Supabase is not used by the app. There is no `src/lib/sync.js` and no
+  Supabase package; the legacy schema and migrations were removed. Do not
+  reintroduce a Supabase client without the user's request.
 - No account, no sign-in, no cloud backup. Do not add claims of sync or
   accounts to the UI or docs.
 
@@ -389,7 +387,7 @@ the app assets change.
 Read only what the current task requires:
 - New project or major requirements discovery: `PROJECT_DISCOVERY.md`
 - Existing project assessment: `PROJECT_AUDIT.md`
-- UI/UX/frontend: relevant sections of `DESIGN.md` and applicable installed design skills
+- UI/UX/frontend: relevant sections of `docs/DESIGN.md` and applicable installed design skills
 - Backend/API/database/security: relevant sections of `BACKEND.md`
 - Git operations: relevant sections of `GIT.md`
 - Specialist role prompts: read the relevant `agent-roles/*.md` only when using that role.

@@ -3,10 +3,12 @@ dist/
 .env
 .env.*
 !.env.example
-.freebuff/
-.agents/
-.impeccable/
 .DS_Store
 public/tomo.apk
 
 perf-reports/
+.vercel/
+android/local.properties
+*.keystore
+*.jks
+keystore.properties

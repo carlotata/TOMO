@@ -63,7 +63,7 @@ const SYNONYMS = {
   sesame: 'sesame oil',
 };
 
-// Only tints already in the locked palette (see DESIGN.md).
+// Only tints already in the locked palette (see docs/DESIGN.md).
 const ACCENTS = ['#ffe7da', '#eaf3ec', '#f2f4ef'];
 const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 

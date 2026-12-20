@@ -172,7 +172,6 @@ loads the page, so never put a secret key or database password in one.
 | `public/ingredients/` | Ingredient pictures (Twemoji CC-BY 4.0 + Tomo pictograms). |
 | `public/` | Manifest, icons, `favicon.ico`, `robots.txt`, Nib portrait. |
 | `android/` | Capacitor Android project. |
-| `supabase/` | Legacy SQL schema and migrations. The app does not use Supabase. |
 
 ## Android APK
 
@@ -197,12 +196,11 @@ Capacitor origins through CORS.
 ## Supabase status
 
 The app no longer uses Supabase: there is no account, sign-in, family kitchen
-or sync code, and the Supabase packages are removed. Earlier work created
-hosted tables and migrations (`supabase/migrations/`, `supabase/schema.sql`).
-Those objects may still exist in the hosted project
-`zztqyfpqgcquzeiwbyde` but the app does not read or write them. Do not store
-private data there; the old policies are public. Any hosted change needs the
-user's OK first. See `SECURITY.md`.
+or sync code, and the Supabase packages are removed. The legacy schema and
+migrations were removed from this repo. Hosted tables may still exist in the
+hosted project `zztqyfpqgcquzeiwbyde` but the app does not read or write them.
+Do not store private data there; the old policies are public. Any hosted
+change needs the user's OK first. See `SECURITY.md`.
 
 ## Security
 
@@ -219,9 +217,8 @@ user's OK first. See `SECURITY.md`.
 
 | File | For |
 | --- | --- |
-| `PRODUCT.md` | Product purpose, users, capabilities and brand rules. |
-| `DESIGN.md` | Locked colours, type, layout, components and motion. |
+| `docs/PRODUCT.md` | Product purpose, users, capabilities and brand rules. |
+| `docs/DESIGN.md` | Locked colours, type, layout, components and motion. |
 | `docs/ARCHITECTURE.md` | End-to-end runtime flows and integrations. |
 | `AGENTS.md` | Rules and handoff notes for AI coding agents. |
-| `CLAUDE.md` | Pointer to `AGENTS.md` for Claude-based agents. |
 | `SECURITY.md` | Security controls, secrets rules, known risks and next steps. |

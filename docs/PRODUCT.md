@@ -171,7 +171,7 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
 
 - `src/lib/ingredients.js` and `public/ingredients/`: the kitchen picture set.
 - `public/nib.png`: transparent RGBA export of the Nib pixel sprite, built from
-  `scripts/make-icons.mjs` (see `public/nib-provenance.txt`).
+  `scripts/make-icons.mjs` (see `docs/nib-provenance.txt`).
 - No photos or customer claims exist.
 
 ## Product Principles

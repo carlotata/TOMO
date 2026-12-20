@@ -188,7 +188,7 @@
   line-gap-override: 0%;
 }
 
-/* Fixed, locked palette and type ramp (see DESIGN.md). */
+/* Fixed, locked palette and type ramp (see docs/DESIGN.md). */
 @theme {
   --font-display: 'Big Shoulders Display', 'Big Shoulders Fallback',
     'Arial Narrow', 'Helvetica Neue', sans-serif;

@@ -16,7 +16,7 @@ behaviour.
 - Styling is Tailwind CSS 4 with tokens and shared `.ui-*` classes in
   `src/index.css`. Fonts are self-hosted WOFF2 files in `src/assets/fonts`,
   preloaded in `index.html` with metric-matched local fallback faces in
-  `src/index.css`. See `DESIGN.md` for locked visual rules.
+  `src/index.css`. See `docs/DESIGN.md` for locked visual rules.
 - In production, `src/main.jsx` registers `/sw.js` after page load and only
   when `import.meta.env.PROD`.
 
@@ -314,11 +314,10 @@ There is no server sync and no account. Data stays on the device.
 ### 6.2 Supabase (not used by the app)
 
 `@supabase/supabase-js` and the Supabase CLI are no longer dependencies, and
-`src/lib/sync.js` is gone. `supabase/schema.sql` and
-`supabase/migrations/` remain from earlier backup, chat and family work. The
-hosted project may still hold those tables with public RLS policies. The app
-does not touch them. Any hosted change needs the user's OK first; see
-`SECURITY.md`.
+`src/lib/sync.js` is gone. The legacy schema and migrations were removed from
+this repo. The hosted project may still hold those tables with public RLS
+policies. The app does not touch them. Any hosted change needs the user's OK
+first; see `SECURITY.md`.
 
 ## 7. Offline app shell (PWA)
 
@@ -458,7 +457,7 @@ does not touch them. Any hosted change needs the user's OK first; see
   It also redirects `/tomo.apk` to the `apk` release tag asset and sets CORS for
   `/version.json`, `/assets/*` and `/index.html` for the Android OTA sync.
 - Icons: regenerate with `node scripts/make-icons.mjs`; keep
-  `public/nib-provenance.txt` with the generated mascot portrait.
+  `docs/nib-provenance.txt` with the generated mascot portrait.
 
 ## 11. Security summary
 
