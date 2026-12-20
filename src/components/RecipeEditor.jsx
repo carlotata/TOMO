@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GROUPS, INGREDIENT_MAP, ingredientImage } from '../lib/ingredients.js';
 import { useFocusTrap } from '../lib/useFocusTrap.js';
+import { useClosing } from '../lib/useClosing.js';
 import SelectMenu from './SelectMenu.jsx';
 import { IconCheck, IconClose } from '../lib/icons.jsx';
 
@@ -155,22 +156,27 @@ function validateDraft(form, customItems, existingIds) {
   };
 }
 
-export default function RecipeEditor({ draft, isExisting, customItems, trapFocus, onClose, onSave }) {
+export default function RecipeEditor({ open = true, draft, isExisting, customItems, trapFocus, onClose, onSave }) {
   const panelRef = useRef(null);
   const closeRef = useRef(null);
-  useFocusTrap(panelRef, trapFocus, closeRef);
+  const { mounted, closing } = useClosing(open, 200);
+  const [lastDraft, setLastDraft] = useState(draft);
+  if (draft) setLastDraft(draft);
+  const workingDraft = draft || lastDraft || {};
+  useFocusTrap(panelRef, trapFocus && mounted, closeRef);
+  if (!mounted) return null;
 
   const [form, setForm] = useState(() => ({
-    title: draft.title || '',
-    description: draft.description || '',
-    time: draft.time ?? 20,
-    serves: draft.serves ?? 2,
-    level: draft.level || 'Easy',
-    category: draft.category || 'Quick bite',
-    ingredientsText: draft.ingredientsText || '',
-    stepsText: draft.stepsText || '',
+    title: workingDraft.title || '',
+    description: workingDraft.description || '',
+    time: workingDraft.time ?? 20,
+    serves: workingDraft.serves ?? 2,
+    level: workingDraft.level || 'Easy',
+    category: workingDraft.category || 'Quick bite',
+    ingredientsText: workingDraft.ingredientsText || '',
+    stepsText: workingDraft.stepsText || '',
   }));
-  const [selected, setSelected] = useState(() => new Set(draft.ingredients || []));
+  const [selected, setSelected] = useState(() => new Set(workingDraft.ingredients || []));
   const [ingredientQuery, setIngredientQuery] = useState('');
   const [errors, setErrors] = useState([]);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -205,7 +211,7 @@ export default function RecipeEditor({ draft, isExisting, customItems, trapFocus
   const submit = async (event) => {
     event.preventDefault();
     if (saving) return;
-    const result = validateDraft(form, customItems, draft.ingredients);
+    const result = validateDraft(form, customItems, workingDraft.ingredients);
     if (result.errors.length > 0) {
       setErrors(result.errors);
       setFieldErrors(result.fieldErrors);
@@ -222,12 +228,12 @@ export default function RecipeEditor({ draft, isExisting, customItems, trapFocus
     setSaving(true);
     try {
       await onSave({
-        id: draft.id,
+        id: workingDraft.id,
         ...result.value,
-        accent: draft.accent,
+        accent: workingDraft.accent,
         emoji: '',
-        source: draft.source === 'tomo' ? 'tomo' : 'own',
-        createdAt: draft.createdAt || new Date().toISOString(),
+        source: workingDraft.source === 'tomo' ? 'tomo' : 'own',
+        createdAt: workingDraft.createdAt || new Date().toISOString(),
       });
     } catch (error) {
       setErrors([error?.message || 'Could not save this recipe. Try again.']);
@@ -272,7 +278,7 @@ export default function RecipeEditor({ draft, isExisting, customItems, trapFocus
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] animate-scrim-in sm:items-center sm:p-4"
+      className={`fixed inset-0 z-[80] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] ${closing ? 'scrim-out' : 'animate-scrim-in'} sm:items-center sm:p-4`}
       onClick={requestClose}
     >
       <div
@@ -281,7 +287,7 @@ export default function RecipeEditor({ draft, isExisting, customItems, trapFocus
         role="dialog"
         aria-modal="true"
         aria-labelledby="recipe-editor-title"
-        className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-paper animate-sheet-in sm:max-h-[90dvh] sm:rounded-2xl"
+        className={`flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-paper ${closing ? 'sheet-out' : 'animate-sheet-in'} sm:max-h-[90dvh] sm:rounded-2xl`}
         onClick={(event) => event.stopPropagation()}
       >
         <header className="flex flex-none items-center gap-3 border-b border-line bg-panel px-4 py-3 sm:px-5">

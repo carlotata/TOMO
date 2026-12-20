@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useFocusTrap } from '../lib/useFocusTrap.js';
+import { useClosing } from '../lib/useClosing.js';
 import { IconClose, IconShuffle } from '../lib/icons.jsx';
 
 const MAX_LIST = 600;
@@ -8,6 +9,7 @@ const MAX_LIST = 600;
 // random cooking style for Nib or opens one of their saved recipes (theirs or
 // AI-saved) at random.
 export default function Randomizer({
+  open = true,
   pantryNames = [],
   country = '',
   savedRecipes = [],
@@ -17,7 +19,9 @@ export default function Randomizer({
 }) {
   const panelRef = useRef(null);
   const closeRef = useRef(null);
-  useFocusTrap(panelRef, true, closeRef);
+  const { mounted, closing } = useClosing(open, 200);
+  useFocusTrap(panelRef, mounted, closeRef);
+  if (!mounted) return null;
   const [text, setText] = useState('');
   const savedTotal = savedRecipes.length;
 
@@ -35,7 +39,7 @@ export default function Randomizer({
 
   return (
     <div
-      className="fixed inset-0 z-[65] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] animate-scrim-in sm:items-center sm:p-6"
+      className={`fixed inset-0 z-[65] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] ${closing ? 'scrim-out' : 'animate-scrim-in'} sm:items-center sm:p-6`}
       onClick={onClose}
     >
       <form
@@ -45,7 +49,7 @@ export default function Randomizer({
         aria-modal="true"
         aria-labelledby="randomizer-title"
         onSubmit={submit}
-        className="flex max-h-[92dvh] w-full max-w-[520px] flex-col overflow-hidden rounded-t-2xl bg-paper animate-sheet-in sm:rounded-2xl"
+        className={`flex max-h-[92dvh] w-full max-w-[520px] flex-col overflow-hidden rounded-t-2xl bg-paper ${closing ? 'sheet-out' : 'animate-sheet-in'} sm:rounded-2xl`}
         onClick={(event) => event.stopPropagation()}
       >
         <header className="flex flex-none items-center gap-3 border-b border-line bg-panel px-4 py-3 sm:px-5">

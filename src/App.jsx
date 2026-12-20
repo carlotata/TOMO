@@ -1132,20 +1132,19 @@ export default function App() {
         />
       )}
 
-      {randomizerOpen && (
-        <Randomizer
-          pantryNames={[...have].map((id) => nameOf(id))}
-          country={prefs.country}
-          savedRecipes={learned.map((recipe) => ({
-            id: recipe.id,
-            title: recipe.title,
-            source: recipe.source,
-          }))}
-          onClose={() => setRandomizerOpen(false)}
-          onSubmit={randomizeMeal}
-          onRandomSaved={randomizeSaved}
-        />
-      )}
+      <Randomizer
+        open={randomizerOpen}
+        pantryNames={[...have].map((id) => nameOf(id))}
+        country={prefs.country}
+        savedRecipes={learned.map((recipe) => ({
+          id: recipe.id,
+          title: recipe.title,
+          source: recipe.source,
+        }))}
+        onClose={() => setRandomizerOpen(false)}
+        onSubmit={randomizeMeal}
+        onRandomSaved={randomizeSaved}
+      />
 
       {active && (
         <RecipeDrawer
@@ -1176,23 +1175,21 @@ export default function App() {
         />
       )}
 
-      {recipeDraft && (
-        <RecipeEditor
-          key={recipeDraft.id}
-          draft={recipeDraft}
-          isExisting={editingExisting}
-          customItems={customItems}
-          trapFocus={!pendingDeleteId}
-          onClose={() => setRecipeDraft(null)}
-          onSave={saveRecipeFromEditor}
-        />
-      )}
+      <RecipeEditor
+        open={Boolean(recipeDraft)}
+        key={recipeDraft?.id || 'editor'}
+        draft={recipeDraft}
+        isExisting={editingExisting}
+        customItems={customItems}
+        trapFocus={!pendingDeleteId}
+        onClose={() => setRecipeDraft(null)}
+        onSave={saveRecipeFromEditor}
+      />
 
-      {quickRecipe && (
-        <QuickActions
-          recipe={quickRecipe}
-          cooked={Boolean(cookedLog[quickRecipe.id])}
-          onClose={() => setQuickRecipeId(null)}
+      <QuickActions
+        recipe={quickRecipe}
+        cooked={Boolean(quickRecipe && cookedLog[quickRecipe.id])}
+        onClose={() => setQuickRecipeId(null)}
           onOpen={(recipe) => {
             setQuickRecipeId(null);
             setActiveId(recipe.id);
@@ -1233,12 +1230,11 @@ export default function App() {
         />
       )}
 
-      {offlineOpen && (
-        <OfflineDialog
-          modelApi={modelApi}
-          onClose={() => setOfflineOpen(false)}
-        />
-      )}
+      <OfflineDialog
+        open={offlineOpen}
+        modelApi={modelApi}
+        onClose={() => setOfflineOpen(false)}
+      />
       </Suspense>
 
       {updating && <UpdatingScreen progress={updateProgress} />}

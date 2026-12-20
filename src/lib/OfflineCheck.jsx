@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isNativeApp, isStandalone } from './platform.js';
 import { useFocusTrap } from './useFocusTrap.js';
+import { useClosing } from './useClosing.js';
 import { useOnlineStatus } from './useOnlineStatus.js';
 import Nib from './Nib.jsx';
 import { IconCheck, IconClose } from './icons.jsx';
@@ -64,10 +65,12 @@ async function checkOffline() {
   return { standalone, savedOk, saveDetail };
 }
 
-export default function OfflineDialog({ modelApi, onClose }) {
+export default function OfflineDialog({ open = true, modelApi, onClose }) {
   const panelRef = useRef(null);
   const closeRef = useRef(null);
-  useFocusTrap(panelRef, true, closeRef);
+  const { mounted, closing } = useClosing(open, 200);
+  useFocusTrap(panelRef, mounted, closeRef);
+  if (!mounted) return null;
   const online = useOnlineStatus();
 
   const [result, setResult] = useState(null);
@@ -123,13 +126,13 @@ export default function OfflineDialog({ modelApi, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] animate-scrim-in sm:items-center sm:p-6"
+      className={`fixed inset-0 z-[70] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] ${closing ? 'scrim-out' : 'animate-scrim-in'} sm:items-center sm:p-6`}
       onClick={onClose}
     >
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="flex max-h-[92dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl bg-paper animate-sheet-in sm:max-h-[88dvh] sm:rounded-2xl"
+        className={`flex max-h-[92dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl bg-paper ${closing ? 'sheet-out' : 'animate-sheet-in'} sm:max-h-[88dvh] sm:rounded-2xl`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="offline-title"

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { INGREDIENT_MAP } from './ingredients.js';
 import { useFocusTrap } from './useFocusTrap.js';
+import { useClosing } from './useClosing.js';
 import Nib from './Nib.jsx';
 import ChatSettings from './ChatSettings.jsx';
 import {
@@ -62,6 +63,7 @@ export default function ChatPanel({
 
   const busy = generating !== null;
   const chatStyle = prefs.chatStyle === 'plain' ? 'plain' : 'bubble';
+  const { mounted: sheetMounted, closing: sheetClosing } = useClosing(Boolean(sheet), 200);
   const profileName = prefs.profileName || '';
   const mode = prefs.chatEngine === 'offline' ? 'offline' : 'online';
   const { cached, downloadState: dl, support } = modelApi;
@@ -388,15 +390,15 @@ export default function ChatPanel({
           )}
         </form>
 
-        {sheet && (
+        {sheetMounted && (
           <div
-            className="absolute inset-0 z-20 flex flex-col justify-end bg-scrim pb-[var(--sa-bottom)] animate-scrim-in sm:justify-center sm:p-4"
+            className={`absolute inset-0 z-20 flex flex-col justify-end bg-scrim pb-[var(--sa-bottom)] ${sheetClosing ? 'scrim-out' : 'animate-scrim-in'} sm:justify-center sm:p-4`}
             onClick={() => setSheet(null)}
           >
             <section
               ref={sheetRef}
               tabIndex={-1}
-              className="flex max-h-[90%] w-full flex-col overflow-hidden rounded-t-2xl bg-paper animate-sheet-in sm:max-h-[86%] sm:rounded-2xl"
+              className={`flex max-h-[90%] w-full flex-col overflow-hidden rounded-t-2xl bg-paper ${sheetClosing ? 'sheet-out' : 'animate-sheet-in'} sm:max-h-[86%] sm:rounded-2xl`}
               role="dialog"
               aria-modal="true"
               aria-labelledby="chat-sheet-title"

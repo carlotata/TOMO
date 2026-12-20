@@ -1,5 +1,6 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useFocusTrap } from '../lib/useFocusTrap.js';
+import { useClosing } from '../lib/useClosing.js';
 import { IconCheck, IconClose, IconEdit, IconTrash } from '../lib/icons.jsx';
 
 // Long-press quick actions for a saved recipe on touch screens. Every action
@@ -14,12 +15,16 @@ export default function QuickActions({
   onDelete,
 }) {
   const panelRef = useRef(null);
-  useFocusTrap(panelRef, true);
-  if (!recipe) return null;
+  const { mounted, closing } = useClosing(Boolean(recipe), 200);
+  const [shownRecipe, setShownRecipe] = useState(recipe);
+  if (recipe) setShownRecipe(recipe);
+  useFocusTrap(panelRef, mounted);
+  if (!mounted || !shownRecipe) return null;
+  const r = shownRecipe;
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] animate-scrim-in sm:items-center sm:p-6"
+      className={`fixed inset-0 z-[80] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] ${closing ? 'scrim-out' : 'animate-scrim-in'} sm:items-center sm:p-6`}
       onClick={onClose}
     >
       <div
@@ -28,14 +33,14 @@ export default function QuickActions({
         role="dialog"
         aria-modal="true"
         aria-labelledby="quick-actions-title"
-        className="w-full max-w-[420px] rounded-2xl border border-line-strong bg-paper p-4 animate-sheet-in"
+        className={`w-full max-w-[420px] rounded-2xl border border-line-strong bg-paper p-4 ${closing ? 'sheet-out' : 'animate-sheet-in'}`}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="ui-label">Quick actions</p>
             <h2 id="quick-actions-title" className="ui-title mt-1 break-words">
-              {recipe.title}
+              {r.title}
             </h2>
           </div>
           <button
@@ -55,7 +60,7 @@ export default function QuickActions({
           {!cooked && (
             <button
               type="button"
-              onClick={() => onCooked(recipe.id)}
+              onClick={() => onCooked(r.id)}
               className="ui-btn-secondary w-full"
             >
               <IconCheck width={16} height={16} />
@@ -72,7 +77,7 @@ export default function QuickActions({
           </button>
           <button
             type="button"
-            onClick={() => onDelete(recipe.id)}
+            onClick={() => onDelete(r.id)}
             className="ui-btn-secondary w-full text-tomato-deep hover:border-tomato"
           >
             <IconTrash width={16} height={16} />
