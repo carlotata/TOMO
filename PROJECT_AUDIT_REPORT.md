@@ -8,12 +8,13 @@ report lives in its own file).
 
 ## 1. Repository snapshot
 
-- Git: branch `main`, tracking `origin/main`, 97 commits, last commit
-  `c9a0070` (2026-12-20). Remote `https://github.com/carlotata/TOMO.git`.
+- Git: branch `main`, tracking `origin/main`, 102 commits, last commit
+  `4a3210b` (2026-12-20). Remote `https://github.com/carlotata/TOMO.git`.
   (Verified: `git log`, `git status`)
-- The working tree has one uncommitted change at refresh time: the social
-  preview image (`index.html` meta tags plus the new `public/og-image.png`).
-  (Verified: `git status --short`)
+- The pure-helper test suite (`test/helpers.test.js`, `src/lib/scoreRecipes.js`),
+  the `npm test` script and the matching docs were committed at this refresh,
+  together with this report, so the tree is clean. (Verified:
+  `git status --short`)
 - Packed repo size: 43.37 MiB. (Verified: `git count-objects -vH`)
 - Ignored local files stay out of git: `.env.local`, `dist/`,
   `public/tomo.apk`, `.impeccable/`. (Verified: `git check-ignore`)
@@ -34,8 +35,9 @@ report lives in its own file).
 - Service worker precache: 11 entries, no ingredient pictures. Pictures and
   lazy chunks load through the fetch handler on first use. (Verified:
   `dist/sw.js`)
-- No test runner, linter or CI workflow. (Verified: `package.json` scripts, no
-  `.github/`)
+- `npm test` runs Node's built-in test runner (`node:test`, no framework) over
+  the pure helpers: 18 tests in `test/helpers.test.js`. No linter and no CI
+  workflow. (Verified: `package.json` scripts, no `.github/`)
 
 ## 3. Strengths to preserve
 
@@ -72,14 +74,15 @@ None open.
 
 ### Medium
 
-**M3. No automated checks, no CI, no error telemetry. (Verified)**
-`package.json` has only `dev`, `build`, `preview`; there is no `.github/`.
-`AGENTS.md` says the build is the check, so this is intentional today. Residual
-risk: the pure helpers with the most edge cases (`splitAnswer`,
-`extractLearned`, `parseIdeas`, `normalizeLearnedRecipe`, `scoreRecipes`) have no
-regression guard, and failures appear only as odd chat output. Recent work was
-checked by build plus manual Playwright runs in `perf-reports/`, which are local
-scratch files, not a suite.
+**M3. No CI, no error telemetry, and the tests cover only pure helpers. (Partly
+fixed)**
+`npm test` now guards `splitAnswer`, `extractLearned`, `parseIdeas`,
+`normalizeLearnedRecipe` and `scoreRecipes` (18 tests, all pass). The hooks, the
+UI and `api/chat.js` still have no automated check, and there is no `.github/`,
+so nothing runs the tests except a person. `AGENTS.md` says the build is the
+main check. Residual risk: a helper regression now fails a test, but a UI,
+storage or API regression still appears only as odd behaviour. (Verified: test
+run, `package.json` scripts, no `.github/`)
 
 ### Low
 
@@ -138,24 +141,26 @@ they are no longer listed as open work:
   (`releases/download/apk/tomo.apk`) is used in the landing page, the Menu,
   `version.json` and `vercel.json`.
 - **L2** `.env.example` started with a stray `[TEMPLATE]` line. Removed.
+- **M3 (part)** No test runner. `npm test` now runs Node's built-in runner over
+  18 pure-helper tests, and `AGENTS.md` and `README.md` name the command. The
+  suite found a real bug: `extractLearned` dropped a LEARN object that came
+  after a ` ```json ` fence. CI and error telemetry stay open.
 
 ## 6. Recommended improvements
 
 Small and low risk:
 
-1. Add a minimal `node --test` suite for the pure helpers only: LEARN splitting
-   and extraction, idea parsing, learned-recipe normalisation, matching order
-   (M3). This contradicts the current "no test framework" note, so it needs a
-   decision and a docs update.
-2. Serve `/favicon.ico` and a small `robots.txt` (L7). Both are static files in
+1. Serve `/favicon.ico` and a small `robots.txt` (L7). Both are static files in
    `public/`.
-3. Make the WebLLM chunk exclusion explicit (for example a named manual chunk
+2. Make the WebLLM chunk exclusion explicit (for example a named manual chunk
    plus a build assertion) instead of the `lib-` prefix test (L3).
+3. Check whether the `steps` string split should keep the dot: a text step
+   such as `Boil it.` becomes `Boil it` (M3 test finding).
 
 Larger work, needs approval:
 
-4. Add a light CI workflow that runs `npm run build` on pull requests, once a
-   remote workflow is wanted (M3).
+4. Add a light CI workflow that runs `npm test` and `npm run build` on pull
+   requests, once a remote workflow is wanted (M3).
 5. Keyboard and screen-reader pass over the overlays, chat and recipe drawer,
    with findings recorded in the report (L5).
 6. Device pass for the WebGPU download, Android OTA and reminders (L6).
@@ -163,14 +168,11 @@ Larger work, needs approval:
 ## 7. Proposed sequence
 
 1. L7 static files plus one build, committed with the report.
-2. Decide on the pure-helper tests (M3), then add them with a docs update.
-3. L3 manual chunk name and build assertion.
-4. Only after approval: CI, then the accessibility and device passes.
+2. L3 manual chunk name and build assertion.
+3. Only after approval: CI, then the accessibility and device passes.
 
 Each step is a separate Conventional Commit. No push without a request.
 
 ## 8. Open questions
 
-1. Is a small pure-helper test suite wanted now, or is documentation-plus-bug-fix
-   work the priority?
-2. Should the app serve `robots.txt` and `favicon.ico` (L7)?
+1. Should the app serve `robots.txt` and `favicon.ico` (L7)?
