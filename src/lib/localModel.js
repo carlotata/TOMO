@@ -218,29 +218,41 @@ async function importNativeBundle(model, id) {
     text: 'Saving model files…',
     error: '',
   });
-  let lastUpdate = 0;
-  await importModelBundleToOpfs({
-    files: bundle.files,
-    readChunk: (args) => readNativeModelChunk({ modelId: id, ...args }),
-    onProgress: ({ doneBytes, totalBytes, doneFiles, fileCount }) => {
-      const ratio = totalBytes > 0 ? Math.min(1, Math.max(0, doneBytes / totalBytes)) : 0;
-      const now = Date.now();
-      if (now - lastUpdate < 200 && ratio < 1) return;
-      lastUpdate = now;
-      setDownloadState({
-        phase: 'downloading',
-        modelId: id,
-        tier,
-        progress: 0.9 + ratio * 0.09,
-        text: `Saving model files… ${doneFiles}/${fileCount}`,
-        error: '',
-      });
-    },
-  });
-  await discardNativeModelBundle(id);
-  writeReadyMarker(id, true);
-  setDownloadState({ phase: 'idle', modelId: null, tier, progress: 0, text: '', error: '' });
-  return true;
+  try {
+    let lastUpdate = 0;
+    await importModelBundleToOpfs({
+      files: bundle.files,
+      readChunk: (args) => readNativeModelChunk({ modelId: id, ...args }),
+      onProgress: ({ doneBytes, totalBytes, doneFiles, fileCount }) => {
+        const ratio = totalBytes > 0 ? Math.min(1, Math.max(0, doneBytes / totalBytes)) : 0;
+        const now = Date.now();
+        if (now - lastUpdate < 200 && ratio < 1) return;
+        lastUpdate = now;
+        setDownloadState({
+          phase: 'downloading',
+          modelId: id,
+          tier,
+          progress: 0.9 + ratio * 0.09,
+          text: `Saving model files… ${doneFiles}/${fileCount}`,
+          error: '',
+        });
+      },
+    });
+    await discardNativeModelBundle(id);
+    writeReadyMarker(id, true);
+    setDownloadState({ phase: 'idle', modelId: null, tier, progress: 0, text: '', error: '' });
+    return true;
+  } catch (error) {
+    setDownloadState({
+      phase: 'error',
+      modelId: id,
+      tier,
+      progress: 0,
+      text: '',
+      error: String(error?.message || error || 'Could not save the model files.'),
+    });
+    throw error;
+  }
 }
 
 // Follows the Android foreground-service download until it finishes, then

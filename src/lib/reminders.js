@@ -181,6 +181,13 @@ export async function openExactAlarmSettings() {
 export async function scheduleMealReminders(enabled) {
   stopWebTimer();
   if (isNativeApp()) {
+    if (enabled) {
+      const granted = await checkNativeNotificationPermission();
+      if (granted !== 'granted') {
+        // Do not schedule alarms the system will suppress.
+        enabled = false;
+      }
+    }
     try {
       await TomoReminders.scheduleMeals({ enabled: Boolean(enabled) });
     } catch {

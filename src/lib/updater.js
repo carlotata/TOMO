@@ -33,7 +33,11 @@ async function getNativeVersion() {
   if (!nativeVersionPromise) {
     nativeVersionPromise = TomoUpdater.getAppVersion()
       .then((result) => String(result?.version || '0.0.0'))
-      .catch(() => '0.0.0');
+      .catch(() => {
+        // Do not cache a failed read forever; retry on the next check.
+        nativeVersionPromise = null;
+        return '0.0.0';
+      });
   }
   return nativeVersionPromise;
 }
@@ -94,6 +98,15 @@ export async function checkForUpdate() {
       return { available: true, needsApk, remoteVersion, remoteBuild, apkUrl };
     }
     // Older manifests without a version field: fall back to the build stamp.
+    if (needsApk) {
+      return {
+        available: true,
+        needsApk: true,
+        remoteVersion: CURRENT_VERSION,
+        remoteBuild,
+        apkUrl,
+      };
+    }
     if (!remoteBuild || remoteBuild === CURRENT_BUILD) {
       return { available: false, remoteBuild: CURRENT_BUILD, reason: 'latest' };
     }

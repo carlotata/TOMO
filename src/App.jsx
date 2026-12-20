@@ -639,18 +639,23 @@ export default function App() {
       percent: 0,
       indeterminate: true,
     });
-    const result = await applyAppUpdate((status) => {
-      if (typeof status === 'string') {
-        setUpdateProgress({
-          text: status,
-          detail: '',
-          percent: 0,
-          indeterminate: true,
-        });
-      } else if (status) {
-        setUpdateProgress(status);
-      }
-    });
+    let result;
+    try {
+      result = await applyAppUpdate((status) => {
+        if (typeof status === 'string') {
+          setUpdateProgress({
+            text: status,
+            detail: '',
+            percent: 0,
+            indeterminate: true,
+          });
+        } else if (status) {
+          setUpdateProgress(status);
+        }
+      });
+    } catch (error) {
+      result = { ok: false, error: String(error?.message || error || 'update failed') };
+    }
     if (!result?.ok) {
       setUpdating(false);
       setUpdateError(
