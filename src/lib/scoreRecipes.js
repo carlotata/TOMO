@@ -1,19 +1,16 @@
-// Match rules for the Recipes page. Each recipe is scored against the ticked
-// kitchen, then ranked: fewest missing first, then most ingredients in the
-// kitchen, then the order the cook saved them in. With nothing ticked the
-// original order is kept.
+// Match rules for the Recipes page: rank by fewest missing first, then most
+// ingredients in the kitchen, then the saved order. With nothing ticked the
+// saved order is kept.
 
-export function scoreRecipes(recipes, haveIds) {
-  const have = haveIds instanceof Set ? haveIds : new Set(haveIds || []);
-  const scored = (Array.isArray(recipes) ? recipes : []).map((recipe, order) => {
-    const ingredients = Array.isArray(recipe.ingredients) ? recipe.ingredients : [];
-    const missing = ingredients.filter((id) => !have.has(id));
+export function scoreRecipes(recipes, have) {
+  const scored = recipes.map((recipe, order) => {
+    const missing = recipe.ingredients.filter((id) => !have.has(id));
     return {
       ...recipe,
       order,
       missing,
-      haveCount: ingredients.length - missing.length,
-      total: ingredients.length,
+      haveCount: recipe.ingredients.length - missing.length,
+      total: recipe.ingredients.length,
     };
   });
   if (have.size === 0) return scored;

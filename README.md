@@ -102,7 +102,7 @@ The installed Android app opens the workspace at `/`.
 
 There is no linter. `npm run build` is the main check. `npm test` runs Node's
 built-in test runner over the pure helpers in `test/`: answer and idea
-parsing, hidden LEARN recipes and recipe matching.
+parsing, hidden LEARN recipes, learned-recipe cleaning and recipe matching.
 
 ## Environment
 

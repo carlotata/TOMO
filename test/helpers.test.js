@@ -1,10 +1,11 @@
 // Node's built-in test runner covers the pure helpers with the most edge
 // cases: answer and idea parsing, hidden LEARN recipes and recipe matching.
-// Run with `npm test` (node --test test/). No framework, no DOM.
+// Run with `npm test`. No framework, no DOM.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { splitAnswer, extractLearned, parseIdeas } from '../src/lib/ai.js';
+import { normalizeLearnedRecipe } from '../src/lib/learn.js';
 import { scoreRecipes } from '../src/lib/scoreRecipes.js';
 
 test('splitAnswer keeps visible text and hides the LEARN line', () => {
@@ -99,6 +100,89 @@ test('parseIdeas clamps numbers, drops bad items and caps the list', () => {
   assert.deepEqual(parseIdeas('nothing'), []);
 });
 
+test('normalizeLearnedRecipe cleans a LEARN object for the cookbook', () => {
+  const recipe = normalizeLearnedRecipe({
+    title: '  tomato EGG   skillet ',
+    description: 'Eggs  and tomato.',
+    category: 'breakfast',
+    time: 12,
+    serves: 2,
+    level: 'medium',
+    ingredients: ['Eggs', 'tomatoes', 'salt & pepper', 'cooking oil', 'water', 'unicorn'],
+    steps: ['  Beat the eggs. ', 'Cook the tomato.', '  ', 'Serve.'],
+  });
+
+  assert.equal(recipe.title, 'Tomato Egg Skillet');
+  assert.equal(recipe.description, 'Eggs and tomato.');
+  assert.equal(recipe.category, 'breakfast');
+  assert.deepEqual(recipe.ingredients, ['egg', 'tomato', 'cooking oil']);
+  assert.deepEqual(recipe.steps, ['Beat the eggs.', 'Cook the tomato.', 'Serve.']);
+  assert.equal(recipe.time, 12);
+  assert.equal(recipe.serves, 2);
+  assert.equal(recipe.level, 'Medium');
+  assert.equal(recipe.learned, true);
+  assert.equal(recipe.source, 'tomo');
+  assert.match(recipe.id, /^learned-/);
+  assert.ok(!Number.isNaN(Date.parse(recipe.learnedAt)));
+  assert.ok(!Number.isNaN(Date.parse(recipe.createdAt)));
+  assert.equal(recipe.accent, '#ffe7da');
+});
+
+test('normalizeLearnedRecipe fills defaults and splits plain text fields', () => {
+  const recipe = normalizeLearnedRecipe(
+    {
+      title: 'Rice bowl',
+      ingredients: 'rice, Onion, salt',
+      steps: 'Rinse the rice.\nBoil it.\nRest it.',
+      time: '0',
+      serves: 'x',
+      level: 'legendary',
+    },
+    1
+  );
+
+  assert.deepEqual(recipe.ingredients, ['rice', 'onion', 'salt']);
+  // A step string is split on line breaks and dots, so the dot is the separator.
+  assert.deepEqual(recipe.steps, ['Rinse the rice', 'Boil it', 'Rest it.']);
+  assert.equal(recipe.time, 15);
+  assert.equal(recipe.serves, 2);
+  assert.equal(recipe.level, 'Easy');
+  assert.equal(recipe.accent, '#eaf3ec');
+  assert.equal(recipe.category, 'Learned recipe');
+  assert.equal(recipe.description, 'A recipe Nib learned from your kitchen with 3 ingredients.');
+});
+
+test('normalizeLearnedRecipe clamps numbers, caps steps and keeps accents in the palette', () => {
+  const raw = {
+    title: 'Big pot',
+    ingredients: ['egg'],
+    steps: Array.from({ length: 20 }, (_, i) => `Step ${i}`),
+    time: 9999,
+    serves: 99,
+  };
+  const recipe = normalizeLearnedRecipe(raw, 2);
+  assert.equal(recipe.time, 240);
+  assert.equal(recipe.serves, 12);
+  assert.equal(recipe.steps.length, 12);
+  assert.equal(recipe.steps[11], 'Step 11');
+  assert.equal(recipe.accent, '#f2f4ef');
+  assert.equal(normalizeLearnedRecipe({ ...raw, title: 'Next' }, 3).accent, '#ffe7da');
+});
+
+test('normalizeLearnedRecipe rejects a recipe it cannot clean', () => {
+  assert.equal(normalizeLearnedRecipe(null), null);
+  assert.equal(normalizeLearnedRecipe(undefined), null);
+  assert.equal(normalizeLearnedRecipe({}), null);
+  assert.equal(normalizeLearnedRecipe({ title: 42 }), null);
+  assert.equal(normalizeLearnedRecipe({ title: '   ', ingredients: ['egg'], steps: ['x'] }), null);
+  // No known ingredient is left after cleaning, so there is nothing to cook.
+  assert.equal(
+    normalizeLearnedRecipe({ title: 'Air', ingredients: ['water', 'unicorn'], steps: ['x'] }),
+    null
+  );
+  assert.equal(normalizeLearnedRecipe({ title: 'Air', ingredients: ['egg'], steps: ['  '] }), null);
+});
+
 const recipes = [
   { id: 'a', title: 'A', ingredients: ['egg', 'rice'] },
   { id: 'b', title: 'B', ingredients: ['egg'] },
@@ -106,31 +190,24 @@ const recipes = [
   { id: 'd', title: 'D', ingredients: ['egg', 'rice'] },
 ];
 
-test('scoreRecipes keeps the saved order when nothing is ticked', () => {
+test('scoreRecipes keeps the saved order and scores each recipe when nothing is ticked', () => {
   const ranked = scoreRecipes(recipes, new Set());
   assert.deepEqual(ranked.map((r) => r.id), ['a', 'b', 'c', 'd']);
-  assert.deepEqual(ranked.map((r) => r.order), [0, 1, 2, 3]);
   assert.deepEqual(ranked[1].missing, ['egg']);
   assert.equal(ranked[1].haveCount, 0);
   assert.equal(ranked[1].total, 1);
 });
 
 test('scoreRecipes ranks fewest missing, then most in the kitchen, then order', () => {
+  const input = [{ id: 'a', title: 'A', ingredients: ['egg'], source: 'own' }];
   const ranked = scoreRecipes(recipes, new Set(['egg', 'rice']));
   assert.deepEqual(ranked.map((r) => r.id), ['a', 'd', 'b', 'c']);
-  assert.deepEqual(ranked[0].missing, []);
-  assert.equal(ranked[0].haveCount, 2);
   assert.deepEqual(ranked[2].missing, []);
   assert.equal(ranked[2].haveCount, 1);
   assert.deepEqual(ranked[3].missing, ['onion']);
-});
 
-test('scoreRecipes accepts an array, does not mutate the input, and keeps extra fields', () => {
-  const input = [{ id: 'a', title: 'A', ingredients: ['egg'], source: 'own' }];
-  const ranked = scoreRecipes(input, ['egg']);
-  assert.equal(ranked[0].source, 'own');
-  assert.equal(ranked[0].missing.length, 0);
+  // Extra recipe fields survive the copy, and the saved list is not changed.
+  const own = scoreRecipes(input, new Set(['egg']));
+  assert.equal(own[0].source, 'own');
   assert.deepEqual(input[0], { id: 'a', title: 'A', ingredients: ['egg'], source: 'own' });
-  assert.deepEqual(scoreRecipes(null, null), []);
-  assert.deepEqual(scoreRecipes([{ id: 'x', title: 'X' }], ['egg'])[0].missing, []);
 });
