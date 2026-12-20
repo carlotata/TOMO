@@ -32,7 +32,7 @@ export default function Terms() {
         <div className="ui-page flex items-center justify-between gap-3 py-3">
           <a href={backHref} className="flex min-w-0 items-center gap-2.5">
             <span className="grid size-9 flex-none place-items-center rounded-lg bg-cream">
-              <Nib size={28} title="Nib, the Tomo kitchen sprite" />
+              <Nib size={28} title="Tomo, the kitchen sprite" />
             </span>
             <span className="font-display text-title font-extrabold uppercase leading-none tracking-[0.02em] text-cream">
               Tomo
@@ -106,7 +106,7 @@ export default function Terms() {
               model host and stored on your device. It runs on your device and
               sends nothing to Tomo or to the AI provider. You can delete the
               model in Chat settings at any time. The model can make mistakes.
-              If it is not downloaded or your browser cannot run it, Nib asks
+              If it is not downloaded or your browser cannot run it, Tomo asks
               you to download it or switch to Online mode.
             </p>
           </section>

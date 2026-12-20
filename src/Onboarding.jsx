@@ -78,7 +78,7 @@ function StepIcon({ children }) {
 
 // Four-step first-run setup. It covers every Settings choice: name, kitchen
 // picks, country, kitchen style with samples, answer mode, model size, saving
-// Nib recipes and meal reminders. One-time per onboarding version.
+// Tomo recipes and meal reminders. One-time per onboarding version.
 export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) {
   const panelRef = useRef(null);
   const stepRef = useRef(0);
@@ -219,7 +219,7 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
         <div className="ui-page mx-auto flex max-w-[620px] items-center justify-between gap-2 py-2.5 sm:gap-3 sm:py-3">
           <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-9">
-              <Nib size={32} title="Nib, the Tomo kitchen sprite" />
+              <Nib size={32} title="Tomo, the kitchen sprite" />
             </span>
             <div className="min-w-0">
               <p className="font-display text-title font-extrabold uppercase leading-none tracking-[0.02em] text-cream">
@@ -270,7 +270,7 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
                     Cook from what you have
                   </h1>
                   <p className="mt-2 max-w-[48ch] text-body text-ink-soft text-pretty">
-                    Hi, I am Nib. Tap a few things in your kitchen now. I will
+                    Hi, I am Tomo. Tap a few things in your kitchen now. I will
                     roll a meal style and write dinner around them. Takes about
                     a minute.
                   </p>
@@ -363,7 +363,7 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
                 Where are you cooking?
               </h1>
               <p className="mt-2 max-w-[48ch] text-body text-ink-soft text-pretty">
-                Nib tunes meal ideas, seasonings and cooking style to home
+                Tomo tunes meal ideas, seasonings and cooking style to home
                 cooking from your country. You can change this later in Menu.
               </p>
 
@@ -435,7 +435,7 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
                     : 'Accordion: groups fold open and closed like a list.'}
                 </p>
                 <p className="mt-1 text-sm text-ink-mute text-pretty">
-                  Pair it with Ask Nib when you want a meal from what you ticked.
+                  Pair it with Ask Tomo when you want a meal from what you ticked.
                   Your picks from step 1 are already saved.
                 </p>
               </div>
@@ -451,10 +451,10 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
                 id="onboarding-title"
                 className="mt-4 font-display text-hero-sm font-extrabold uppercase leading-[0.95] tracking-[0.015em] text-ink text-balance sm:text-hero"
               >
-                How should Nib answer?
+                How should Tomo answer?
               </h1>
               <p className="mt-2 max-w-[48ch] text-body text-ink-soft text-pretty">
-                Pick where Nib writes its answers. You can switch later in Menu
+                Pick where Tomo writes its answers. You can switch later in Menu
                 or Chat settings.
               </p>
 
@@ -519,7 +519,7 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
                         Online mode only
                       </span>
                       <span className="mt-1 block text-sm text-ink-soft text-pretty">
-                        Nib uses Tomo Cloud when you are online. No download.
+                        Tomo uses Tomo Cloud when you are online. No download.
                         Works on the web and in the Android app.
                       </span>
                     </span>
@@ -610,8 +610,8 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
 
               <div className="mt-5 space-y-3 border-t border-line pt-4">
                 <SwitchRow
-                  label="Save recipes Nib writes"
-                  description="Keep a copy of full recipes Nib writes in your AI recipes."
+                  label="Save recipes Tomo writes"
+                  description="Keep a copy of full recipes Tomo writes in your AI recipes."
                   checked={learnRecipes}
                   onChange={() => setLearnRecipes((value) => !value)}
                 />

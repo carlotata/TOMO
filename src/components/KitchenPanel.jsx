@@ -148,10 +148,10 @@ export default function KitchenPanel({
 
       <p className="mt-1.5 text-sm text-ink-mute text-pretty">
         {!hasAnything
-          ? 'Pick what you have at home. Only your picks go to Nib.'
+          ? 'Pick what you have at home. Only your picks go to Tomo.'
           : mineView
-            ? 'Untick an item to take it out. Nib only sees what you ticked.'
-            : 'Tick what you have. Nib only sees what you ticked.'}
+            ? 'Untick an item to take it out. Tomo only sees what you ticked.'
+            : 'Tick what you have. Tomo only sees what you ticked.'}
       </p>
 
       {hasAnything && (
@@ -452,12 +452,12 @@ export default function KitchenPanel({
           Randomize a meal
         </button>
         <button type="button" onClick={onAsk} className="ui-btn-secondary w-full">
-          {hasAnything ? 'Ask Nib what to cook now' : 'Ask Nib for ideas'}
+          {hasAnything ? 'Ask Tomo what to cook now' : 'Ask Tomo for ideas'}
         </button>
         <p className="pt-0.5 text-sm text-ink-mute text-pretty">
           {hasAnything
-            ? 'Nib cooks with the items you ticked.'
-            : 'List what you have, then let Nib cook up an idea.'}
+            ? 'Tomo cooks with the items you ticked.'
+            : 'List what you have, then let Tomo cook up an idea.'}
         </p>
       </div>
     </div>

@@ -102,9 +102,9 @@ export default function RecipeList({
         {ranked.length === 0 ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <h2 className="ui-title">Let Nib roll dinner</h2>
+              <h2 className="ui-title">Let Tomo roll dinner</h2>
               <p className="mt-1.5 text-sm text-ink-soft text-pretty">
-                Roll a random style or ask Nib for a dish.
+                Roll a random style or ask Tomo for a dish.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -113,7 +113,7 @@ export default function RecipeList({
                 Randomize a meal
               </button>
               <button type="button" onClick={onAsk} className="ui-btn-secondary">
-                Ask Nib
+                Ask Tomo
               </button>
             </div>
           </div>
@@ -156,7 +156,7 @@ export default function RecipeList({
                 </button>
               )}
               <button type="button" onClick={onAsk} className="ui-btn-secondary flex-none">
-                Ask Nib
+                Ask Tomo
               </button>
             </div>
           </div>
@@ -322,7 +322,7 @@ function IdeasRail({ ideas, loading, error, onGetIdeas, onUseIdea }) {
       ) : list.length === 0 && !error ? (
         <div className="mt-3 flex flex-col gap-3 rounded-xl border border-dashed border-line-strong bg-paper px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="max-w-[48ch] text-sm text-ink-soft text-pretty">
-            Five simple meals from Nib for your kitchen today.
+            Five simple meals from Tomo for your kitchen today.
           </p>
           <button type="button" onClick={onGetIdeas} className="ui-btn-primary flex-none">
             <IconBulb width={16} height={16} />
@@ -387,7 +387,7 @@ function EmptyState({ tab, rankedCount, onShowTab, savedTab, savedCount }) {
     body = 'Use “Add recipe” above to write one.';
   } else {
     title = 'No AI recipes saved yet';
-    body = 'Ask Nib in chat and tap “Add to Recipe Book” to save one here.';
+    body = 'Ask Tomo in chat and tap “Add to Recipe Book” to save one here.';
   }
 
   return (

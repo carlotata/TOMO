@@ -30,9 +30,9 @@ function cleanStoredMessages(list) {
     }));
 }
 
-// Ask Nib chats directly with Tomo Cloud (Online mode) or the downloaded Tomo
+// Ask Tomo chats directly with Tomo Cloud (Online mode) or the downloaded Tomo
 // Model (Offline mode). The kitchen, country and recent chat give context. If
-// the chosen mode cannot answer, Nib says so and how to fix it.
+// the chosen mode cannot answer, Tomo says so and how to fix it.
 export function useNibChat({
   prefsRef,
   haveRef,
@@ -108,7 +108,7 @@ export function useNibChat({
       if (online) provider = 'online';
       else
         blocked =
-          'You are offline. Nib needs the internet in Online mode. Switch to Offline mode in Chat settings, or connect and try again.';
+          'You are offline. Tomo needs the internet in Online mode. Switch to Offline mode in Chat settings, or connect and try again.';
     } else {
       const support = await checkWebGpu();
       if (!support.ok) {

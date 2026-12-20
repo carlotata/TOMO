@@ -23,9 +23,9 @@ to cook tonight. Android phones are the first target.
 ## Product Purpose
 
 Let a cook pick the ingredients in their kitchen, list what they have for a
-random meal, and chat with Nib about what to cook. Nib picks a cooking style,
+random meal, and chat with Tomo about what to cook. Tomo picks a cooking style,
 writes a meal around the real ingredients, and adapts ideas, seasonings and
-cooking style to the cook's country. Recipes Nib gives can be saved to the
+cooking style to the cook's country. Recipes Tomo gives can be saved to the
 cook's own list. Success means the cook gets a meal they can make now without
 being handed a static recipe catalogue.
 
@@ -33,7 +33,7 @@ being handed a static recipe catalogue.
 
 A kitchen-first AI cooking helper instead of a recipe library: Tomo knows what
 is in the kitchen, rolls a random cooking style when the cook wants a surprise,
-and tunes its answers to the cook's country. Nib talks directly to Tomo Cloud
+and tunes its answers to the cook's country. Tomo talks directly to Tomo Cloud
 (Online mode) or the downloaded Tomo Model on the device (Offline mode). There
 is no bundled recipe set and no keyword retrieval layer.
 
@@ -42,12 +42,12 @@ is no bundled recipe set and no keyword retrieval layer.
 Used at home, before cooking, in short sessions, often one-handed on a phone.
 The kitchen list, own recipes, saved recipes, settings and chat are kept on the
 device between visits. The app shell and local data work with no internet;
-Ask Nib needs either a connection or the downloaded Tomo Model.
+Ask Tomo needs either a connection or the downloaded Tomo Model.
 
 ## Capabilities and Constraints
 
 - Brand name: **TOMO — Today's Original Meal Options**. Mascot and chat host:
-  **Nib**, a pixel kitchen sprite.
+  **Tomo**, a pixel kitchen sprite.
 - 77 ingredients in 9 groups, defined in `src/lib/ingredients.js`. Groups
   include Everyday basics (salt, sugar) and the kitchen includes black pepper,
   vinegar, cooking oil, soy sauce, olive oil, sesame oil, garlic and onion
@@ -62,24 +62,24 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   the common staples in one tap.
 - **Randomizer:** a sheet where the cook lists everything they have (or reuses
   the ticked kitchen). Tomo rolls a random cooking style (stir-fry, soup,
-  curry, traybake, rice bowl and more) and asks Nib for one meal in that style
+  curry, traybake, rice bowl and more) and asks Tomo for one meal in that style
   with the ingredients listed. A second section picks one saved recipe (own or
   AI-saved) at random and opens it directly in the recipe drawer.
 - **Country-aware cooking:** onboarding asks for the cook's country (guessed
   from the browser language, optional) and Settings can change it. The country
-  goes into the Nib prompt so meals, seasonings and cooking style fit home
+  goes into the Tomo prompt so meals, seasonings and cooking style fit home
   cooking from that place.
 - **Recipes page:** no bundled recipes. A **Today's ideas** horizontal snap
   rail shows five short AI meal ideas for the kitchen and time of day, cached
-  per day in `tomo:daily-ideas`; "Cook this" asks Nib for the full recipe.
+  per day in `tomo:daily-ideas`; "Cook this" asks Tomo for the full recipe.
   Below are three tabs: **Cooked** (finished meals, newest first, with the date
   and time cooked, from `tomo:cooked-log`), **My recipes** (recipes the cook
-  wrote) and **AI recipes** (recipes Nib wrote and saved from chat). Ready
+  wrote) and **AI recipes** (recipes Tomo wrote and saved from chat). Ready
   uncooked recipes show a peach **Pending** badge. Each saved recipe is scored
   against the kitchen (missing count, tally, Have/Need checklist) and tagged My
   recipe or AI recipe. Long-press a recipe row on a phone to open QuickActions
   (Open, I cooked this, Edit, Delete).
-- **Ask Nib:** direct chat in exactly two modes. **Online mode**: Tomo Cloud
+- **Ask Tomo:** direct chat in exactly two modes. **Online mode**: Tomo Cloud
   (Gemini 3.5 Flash-Lite through `/api/chat`; key stays on the server;
   temperature 0.8, topP 0.95, up to 1,400 output tokens). **Offline mode**: the
   downloaded on-device model through WebLLM, chosen by `prefs.modelTier`:
@@ -95,7 +95,7 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   randomizer style. Every recipe defaults to the cook's usual number of people
   and the amounts scale to it.
   There is **no local RAG or templated answer fallback**: when the selected
-  mode cannot answer (offline, no WebGPU, model missing, API error), Nib writes
+  mode cannot answer (offline, no WebGPU, model missing, API error), Tomo writes
   a short note that says why and how to fix it. Chat history and settings are
   saved in IndexedDB (Dexie). The proxy enforces per-IP minute and daily
   limits, same-origin checks (plus the native app origins), a 16 KB request
@@ -141,7 +141,7 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   always the workspace; `/landing` is always the landing page
   with a kitchen demo that switches between Accordion chips and Image tiles, a
   style roll, a full-page mobile menu with enter and exit motion, a phone
-  header that slides on scroll, the two Ask Nib modes, country section
+  header that slides on scroll, the two Ask Tomo modes, country section
   and Android-first install steps; `/terms` is Terms and Services with
   an adaptive back button ("Back to landing" when coming from the landing page,
   "Back to the app" when coming from the app).
@@ -172,7 +172,7 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
 
 - Name: Tomo. Short, punchy, not literal; the meaning is the product, not the
   word.
-- Mascots: Nib, a tomato-red pixel sprite with a green sprout, shown in the
+- Mascots: Tomo, a tomato-red pixel sprite with a green sprout, shown in the
   masthead, loading splash, welcome chat card, and the Online chat avatar.
   Offline Lite uses Pip, a green pea sprite, and Offline Full uses Pom, a
   tomato-red pumpkin chef sprite. The chat header, avatars, greeting, thinking

@@ -20,7 +20,7 @@ function loadDailyIdeas() {
   }
 }
 
-// Today's ideas: five short meal suggestions from Nib, cached for the day and
+// Today's ideas: five short meal suggestions from Tomo, cached for the day and
 // fetched once after load when the cache is empty.
 export function useDailyIdeas({
   enabled,
@@ -61,7 +61,7 @@ export function useDailyIdeas({
       if (!provider) {
         setIdeasError(
           mode === 'online'
-            ? 'Connect to the internet, then ask Nib for today\u2019s ideas.'
+            ? 'Connect to the internet, then ask Tomo for today\u2019s ideas.'
             : 'The Tomo Model is not ready. Download it in Menu or switch to Online mode.'
         );
         return;
@@ -89,7 +89,7 @@ export function useDailyIdeas({
       let list = parseIdeas(raw);
       if (list.length === 0) list = parseIdeas(raw.replace(/^[^{[]*/, ''));
       if (list.length === 0) {
-        setIdeasError('Nib could not write ideas just now. Try again.');
+        setIdeasError('Tomo could not write ideas just now. Try again.');
         return;
       }
       setIdeas(list);
@@ -102,7 +102,7 @@ export function useDailyIdeas({
         // Cache is optional.
       }
     } catch {
-      setIdeasError('Nib could not write ideas just now. Try again.');
+      setIdeasError('Tomo could not write ideas just now. Try again.');
     } finally {
       ideasBusyRef.current = false;
       setIdeasLoading(false);

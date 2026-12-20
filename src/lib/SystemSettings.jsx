@@ -270,7 +270,7 @@ export default function SystemSettings({
               className="ui-input mt-1.5"
             />
             <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-              Used in Nib&apos;s greeting. Saved only on this device.
+              Used in Tomo&apos;s greeting. Saved only on this device.
             </p>
           </section>
 
@@ -298,7 +298,7 @@ export default function SystemSettings({
               ]}
             />
             <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-              Nib tunes meal ideas, seasonings and cooking style to home cooking
+              Tomo tunes meal ideas, seasonings and cooking style to home cooking
               from your country.
             </p>
           </section>
@@ -316,7 +316,7 @@ export default function SystemSettings({
           </section>
 
           <section className="border-t border-line pt-4">
-            <h3 className="text-body font-semibold text-ink">Ask Nib answer mode</h3>
+            <h3 className="text-body font-semibold text-ink">Ask Tomo answer mode</h3>
             <p className="mb-2 mt-0.5 text-sm text-ink-mute text-pretty">
               Online uses Tomo Cloud when connected. Offline model uses the
               downloaded Tomo Model on this device.
@@ -512,8 +512,8 @@ export default function SystemSettings({
           </section>
 
           <ToggleRow
-            label="Save recipes Nib writes"
-            description="When Nib gives a full recipe, keep a copy in your AI recipes on this device."
+            label="Save recipes Tomo writes"
+            description="When Tomo gives a full recipe, keep a copy in your AI recipes on this device."
             checked={Boolean(draft.learnRecipes)}
             onChange={() => set({ learnRecipes: !draft.learnRecipes })}
           />

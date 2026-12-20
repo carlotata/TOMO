@@ -105,7 +105,7 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
   if (ready) {
     verdict = 'Ready offline';
     verdictText =
-      'Tomo runs as an installed app with no internet. For Nib chat with no internet, download the Tomo Model in Chat settings.';
+      'Tomo runs as an installed app with no internet. For Tomo chat with no internet, download the Tomo Model in Chat settings.';
   } else if (result && result.savedOk) {
     verdict = 'Saved, not installed';
     verdictText =
@@ -207,7 +207,7 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
                   detail={
                     modelCached
                       ? 'Offline mode can use the downloaded model with no internet.'
-                      : 'Needed for Ask Nib with no internet. Download it in Chat settings. Online mode needs a connection.'
+                      : 'Needed for Ask Tomo with no internet. Download it in Chat settings. Online mode needs a connection.'
                   }
                 />
                 <CheckRow

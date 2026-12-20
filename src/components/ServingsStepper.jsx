@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { clampServings, personLabel } from '../lib/servings.js';
 
-// Squared stepper for the usual number of people the cook feeds. Nib uses it
+// Squared stepper for the usual number of people the cook feeds. Tomo uses it
 // to set the default servings and scale amounts in every recipe.
 export default function ServingsStepper({ value, onChange, label = 'People you cook for' }) {
   const id = useId();
@@ -50,7 +50,7 @@ export default function ServingsStepper({ value, onChange, label = 'People you c
         </button>
       </div>
       <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-        Nib sets servings and amounts for this many people.
+        Tomo sets servings and amounts for this many people.
       </p>
     </div>
   );

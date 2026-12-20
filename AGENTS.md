@@ -8,7 +8,7 @@ runtime behaviour.
 ## Project identity
 
 - Product name: **Tomo**. Tagline: "Cook from what you have".
-- Mascot and chat helper: **Nib**, a tomato-red pixel kitchen sprite. Each answer mode has its own sprite: **Nib** (Online), **Pip** (Offline Lite, green pea) and **Pom** (Offline Full, pumpkin chef). Names and variant helpers live in `src/lib/characters.js`; `Nib.jsx` accepts `variant` (`online` default, `lite`, `full`).
+- Mascot and chat helper: **Tomo**, a tomato-red pixel kitchen sprite. Each answer mode has its own sprite: **Tomo** (Online), **Pip** (Offline Lite, green pea) and **Pom** (Offline Full, pumpkin chef). Names and variant helpers live in `src/lib/characters.js`; `Nib.jsx` accepts `variant` (`online` default, `lite`, `full`).
 - App: React 19 + Vite 6 + Tailwind CSS 4 (`@tailwindcss/vite`). Plain
   JavaScript/JSX, no TypeScript. ES modules.
 - No backend of our own except one Vercel serverless function: `api/chat.js`.
@@ -61,16 +61,16 @@ or `src/lib/scoreRecipes.js` changes.
    settings, cooked log, cooking timer, daily ideas and chat history stay on
    the device and work with no network. `localStorage` holds the pantry, custom
    items, cooked log, timer, daily ideas and model markers; IndexedDB through
-   Dexie (`src/lib/db.js`) holds chat, learned recipes and settings. Ask Nib
+   Dexie (`src/lib/db.js`) holds chat, learned recipes and settings. Ask Tomo
    needs either a connection (Online mode) or the downloaded Tomo Model
    (Offline mode).
-4. **Nib talks directly to the model.** `src/lib/ai.js` builds the system and
+4. **Tomo talks directly to the model.** `src/lib/ai.js` builds the system and
    user prompt from the cook's kitchen, country, usual servings, recent chat and optional
    randomizer style. Tomo Cloud (online) and the Tomo Model (on-device) write
    the answer. Do not add a local, templated or keyword answer fallback. If
    the selected mode cannot answer (offline, no WebGPU, model missing, API
-   error), Nib says so and tells the cook how to fix it.
-5. **Exactly two Ask Nib modes.** `prefs.chatEngine` is `'online'` or
+   error), Tomo says so and tells the cook how to fix it.
+5. **Exactly two Ask Tomo modes.** `prefs.chatEngine` is `'online'` or
    `'offline'`. Do not add a "no AI" mode or old `forceOffline` / `aiEnabled`
    switches. Old stored prefs are migrated in `normalizePrefs()`.
 6. **Secrets stay out of the repo and the browser.** Never commit `.env`,
@@ -130,7 +130,7 @@ or `src/lib/scoreRecipes.js` changes.
   (guessed from the browser language) with a custom SelectMenu. Step 3:
   kitchen style with two live sample cards (Accordion / Images). Step 4: only
   "Online mode only" / "Download offline Tomo Model", model size (Lite / Full),
-  a device-check loader with progress, and the "Save recipes Nib writes" and
+  a device-check loader with progress, and the "Save recipes Tomo writes" and
   "Meal reminders" toggles. The offline card is disabled with a reason when
   WebGPU or the model is unavailable. Skip is always visible. Android Back
   moves one step back. Menu has "Replay setup guide" (sets
@@ -143,28 +143,28 @@ or `src/lib/scoreRecipes.js` changes.
   catalogue. A search or the group filter always looks at the full list. An
   empty kitchen starts on All ingredients. Selected chips use a basil tint and
   inset ring (no solid green check chip). Custom items, add-everyday-basics
-  shortcut, search, SelectMenu group filter, Randomize button and Ask Nib
+  shortcut, search, SelectMenu group filter, Randomize button and Ask Tomo
   button.
 - Randomizer (`src/components/Randomizer.jsx`): the cook lists ingredients
   they have (or uses the ticked kitchen) and rolls a random cooking style, or
   picks one saved recipe (own or AI-saved) at random and opens its drawer. The
-  roll opens Ask Nib with `randomStyle` so the model picks one detailed meal in
+  roll opens Ask Tomo with `randomStyle` so the model picks one detailed meal in
   that style with amounts, times and a hidden LEARN line.
 - Recipes page (`src/components/RecipeList.jsx`): Today's ideas rail (five AI
   meal ideas for the day, cached in `tomo:daily-ideas`, with Cook this), then
   only saved recipes split into three tabs: **Cooked** (marked cooked, newest
   first, with date and time from `cookedLog`), **My recipes**
   (`source: 'own'`, added by the cook) and **AI recipes** (`source: 'tomo'`,
-  saved from Nib answers). Ready uncooked recipes show a peach **Pending**
+  saved from Tomo answers). Ready uncooked recipes show a peach **Pending**
   badge; finished rows show a basil Cooked stamp. Each row shows a My recipe /
   AI recipe tag. Long-press (520ms, cancelled by 10px movement) opens
   `QuickActions` (Open, I cooked this, Edit, Delete). Empty states have no
   duplicate action buttons; the header holds Add recipe and Randomize. Match rules: with anything
   ticked, sort by fewest missing, then most in-kitchen, then original order;
   with nothing ticked keep the original order.
-- Workspace (`src/App.jsx`): phone bottom nav (Kitchen / Recipes / Ask Nib),
+- Workspace (`src/App.jsx`): phone bottom nav (Kitchen / Recipes / Ask Tomo),
   desktop two-pane layout (360px kitchen column + results). Header has a
-  borderless hamburger icon (no box) and the desktop Ask Nib button. The
+  borderless hamburger icon (no box) and the desktop Ask Tomo button. The
   hamburger opens `SystemSettings` as a top drop-down attached under the
   measured header height, not a bottom sheet. The header measurement reruns
   when onboarding closes and the workspace mounts, so the first Menu open
@@ -183,14 +183,14 @@ or `src/lib/scoreRecipes.js` changes.
   from `src/lib/cookTimer.js` (start, pause, resume, +1 min, reset; survives
   reloads; native alarm on Android), have/need checklist, numbered method, and
   the Cooked panel showing the saved date and time after logging.
-- Ask Nib flow: pick the provider from `prefs.chatEngine`. Online mode uses
+- Ask Tomo flow: pick the provider from `prefs.chatEngine`. Online mode uses
   Tomo Cloud when the browser is online; Offline mode uses the Tomo Model when
   WebGPU is available and the model is cached. Prompt includes kitchen names,
      country, usual servings, recent messages and randomizer style. The chat
-  UI uses the matching sprite and name for the mode: Nib online, Pip for
+  UI uses the matching sprite and name for the mode: Tomo online, Pip for
   Offline Lite and Pom for Offline Full. Recipe answers state servings
   and detailed steps with times, amounts, heat, doneness and what to look out
-  for. Messages save to IndexedDB only. Nib may add up to 2 hidden `LEARN:`
+  for. Messages save to IndexedDB only. Tomo may add up to 2 hidden `LEARN:`
   recipes in an answer; `splitAnswer()` hides them from the first LEARN marker
   onward while streaming, and `extractLearned()` brace-matches the JSON even if
   it is inline or spans lines. They save locally in IndexedDB (`learned`) when
@@ -262,7 +262,7 @@ or `src/lib/scoreRecipes.js` changes.
   an over-the-air web bundle. `version.json` `files` lists every built JS/CSS
   asset, including the lazy WebLLM `lib-*.js` chunk (the Android OTA serves
   only the downloaded bundle, so a missing chunk breaks offline mode). Precache includes `/`,
-  `/index.html`, icons, manifest, Nib portrait and shell assets. Lazy
+  `/index.html`, icons, manifest, Tomo portrait and shell assets. Lazy
   route and panel chunks (Landing, Terms, Onboarding, KitchenPanel, RecipeList,
   overlays), the WebLLM library and the `/ingredients/*.svg` pictures are not
   precached; the fetch handler caches them on first use (the kitchen caches

@@ -43,7 +43,7 @@ function Segmented({ label, value, onChange, options }) {
   );
 }
 
-// Settings inside Ask Nib: Online mode vs Offline Tomo Model, download and
+// Settings inside Ask Tomo: Online mode vs Offline Tomo Model, download and
 // delete controls, chat style and clearing the saved chat.
 export default function ChatSettings({
   prefs,
@@ -69,7 +69,7 @@ export default function ChatSettings({
   const modeText =
     mode === 'online'
       ? online
-        ? 'Active: Online mode. Nib asks Tomo Cloud when you send a message.'
+        ? 'Active: Online mode. Tomo asks Tomo Cloud when you send a message.'
         : 'Active: Online mode, but this device is offline. Connect to the internet, or switch to Offline mode with the Tomo Model.'
       : cached
         ? `Active: Offline mode. ${offlineChar.name} uses ${offlineChar.modelLabel} on this device. Works with no internet.`
@@ -78,7 +78,7 @@ export default function ChatSettings({
   return (
     <div className="space-y-5 text-ink">
       <p className="text-sm text-ink-soft text-pretty">
-        Nib chats with you directly. Online mode needs an internet connection and
+        Tomo chats with you directly. Online mode needs an internet connection and
         uses Tomo Cloud. Offline mode needs the downloaded Tomo Model on this
         device. Your country and kitchen list guide every answer.
       </p>
@@ -88,7 +88,7 @@ export default function ChatSettings({
           Answer mode
         </h4>
         <p className="mb-2 mt-0.5 text-sm text-ink-mute text-pretty">
-          Choose where Nib writes its answers. You can switch at any time.
+          Choose where Tomo writes its answers. You can switch at any time.
         </p>
         <Segmented
           label="Answer mode"

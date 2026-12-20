@@ -70,13 +70,13 @@ const FEATURES = [
   {
     mark: '02',
     title: 'Roll a random meal',
-    body: 'List everything you have. Tomo picks a random cooking style and Nib writes one meal around your list, with your country and kitchen in mind.',
+    body: 'List everything you have. Tomo picks a random cooking style and Tomo writes one meal around your list, with your country and kitchen in mind.',
     Icon: IconShuffle,
   },
   {
     mark: '03',
-    title: 'Ask Nib anything',
-    body: 'Chat about what to cook, swaps, timing or meal ideas. Online mode uses Tomo Cloud; Offline mode uses the Tomo Model on your device. Save recipes Nib writes to your own list.',
+    title: 'Ask Tomo anything',
+    body: 'Chat about what to cook, swaps, timing or meal ideas. Online mode uses Tomo Cloud; Offline mode uses the Tomo Model on your device. Save recipes Tomo writes to your own list.',
     Icon: IconChat,
   },
 ];
@@ -84,7 +84,7 @@ const FEATURES = [
 const MENU_LINKS = [
   { href: '#demo', label: 'Try the kitchen' },
   { href: '#features', label: 'Three steps' },
-  { href: '#modes', label: 'Ask Nib' },
+  { href: '#modes', label: 'Ask Tomo' },
   { href: '#android', label: 'Android app' },
   { href: '/app', label: 'Open Tomo' },
   { href: '/terms?from=landing', label: 'Terms' },
@@ -372,7 +372,7 @@ export default function Landing() {
             className="flex min-w-0 items-center gap-2.5"
           >
             <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-11">
-              <Nib size={34} title="Nib, the Tomo kitchen sprite" />
+              <Nib size={34} title="Tomo, the kitchen sprite" />
             </span>
             <span className="min-w-0">
               <span className="block font-display text-hero-sm font-extrabold uppercase leading-none tracking-[0.015em] text-cream">
@@ -497,7 +497,7 @@ export default function Landing() {
           </h1>
           <p className="mt-3 max-w-[54ch] text-body leading-relaxed text-ink-soft text-pretty max-[359px]:mt-2 max-[359px]:text-sm">
             Tick what is in your kitchen or list what you have for a random
-            meal. Nib picks a style, writes a recipe and chats with you about
+            meal. Tomo picks a style, writes a recipe and chats with you about
             cooking. Your kitchen, chat and saved recipes stay on this device.
           </p>
           <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 max-[359px]:mt-4 max-[359px]:gap-2">
@@ -614,7 +614,7 @@ export default function Landing() {
                 </p>
                 {rolled && pickedNames.length > 0 && (
                   <p className="mt-1.5 text-sm font-semibold text-basil" role="status">
-                    Rolled style: {rolled} — Nib would cook these as a {rolled}.
+                    Rolled style: {rolled} — Tomo would cook these as a {rolled}.
                   </p>
                 )}
               </div>
@@ -674,11 +674,11 @@ export default function Landing() {
 
         <section id="modes" aria-labelledby="nib-title" className="mt-9 scroll-mt-24 sm:mt-11">
           <h2 id="nib-title" className="ui-heading">
-            Ask Nib in two ways
+            Ask Tomo in two ways
           </h2>
           <p className="mt-1.5 max-w-[60ch] text-sm text-ink-mute text-pretty">
             Pick one mode when you start. You can switch later in Chat settings.
-            Nib chats with you directly and tunes ideas to your country.
+            Tomo chats with you directly and tunes ideas to your country.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <article className="flex flex-col rounded-xl border border-line-strong bg-paper p-4 sm:p-5">
@@ -693,7 +693,7 @@ export default function Landing() {
               <p className="mt-2.5 text-sm leading-relaxed text-ink-soft text-pretty">
                 No download. When you send a message, Tomo Cloud writes the reply
                 using your kitchen, country and recent chat. It needs an internet
-                connection. If you are offline, Nib asks you to connect or switch
+                connection. If you are offline, Tomo asks you to connect or switch
                 to Offline mode.
               </p>
               <ul className="mt-3 list-none space-y-1.5 border-t border-line p-0 pt-3 text-sm text-ink-soft">
@@ -723,9 +723,9 @@ export default function Landing() {
                 </h3>
               </span>
               <p className="mt-2.5 text-sm leading-relaxed text-ink-soft text-pretty">
-                Download the Tomo Model once. After that, Nib writes answers on
+                Download the Tomo Model once. After that, Tomo writes answers on
                 your device with no internet. Works without internet for every
-                part of Tomo, including Ask Nib.
+                part of Tomo, including Ask Tomo.
               </p>
               <ul className="mt-3 list-none space-y-1.5 border-t border-line p-0 pt-3 text-sm text-ink-soft">
                 <li className="flex items-start gap-2">
@@ -741,7 +741,7 @@ export default function Landing() {
                 </li>
                 <li className="flex items-start gap-2">
                   <IconCheck width={14} height={14} className="mt-1 flex-none text-basil" />
-                  If the model is missing, Nib asks you to download it or switch
+                  If the model is missing, Tomo asks you to download it or switch
                   to Online mode.
                 </li>
               </ul>
@@ -762,7 +762,7 @@ export default function Landing() {
               Cooking that fits your country
             </h2>
             <p className="mt-1.5 max-w-[62ch] text-sm text-ink-soft text-pretty">
-              Tell Tomo your country in onboarding or Settings. Nib adjusts meal
+              Tell Tomo your country in onboarding or Settings. Tomo adjusts meal
               ideas, seasonings and cooking style to home cooking from where you
               live, and it remembers everyday basics such as salt, pepper,
               vinegar, cooking oil, soy sauce, garlic and onion.

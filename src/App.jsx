@@ -67,7 +67,7 @@ const RANDOM_STYLES = [
 const NAV = [
   { id: 'kitchen', label: 'Kitchen', Icon: IconKitchen },
   { id: 'recipes', label: 'Recipes', Icon: IconList },
-  { id: 'ask', label: 'Ask Nib', Icon: IconChat },
+  { id: 'ask', label: 'Ask Tomo', Icon: IconChat },
 ];
 
 const STARTERS_PANTRY = [
@@ -348,7 +348,7 @@ export default function App() {
     };
   }, []);
 
-  // Only recipes the cook added or Nib saved. There is no built-in recipe set.
+  // Only recipes the cook added or Tomo saved. There is no built-in recipe set.
   const allRecipes = learned;
   const active = useMemo(
     () => allRecipes.find((recipe) => recipe.id === activeId) || null,
@@ -957,7 +957,7 @@ export default function App() {
           <div className="ui-page flex items-center justify-between gap-2 py-2 sm:py-3 max-[359px]:gap-1.5 max-[359px]:py-1.5">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-9">
-                <Nib size={32} title="Nib, the Tomo kitchen sprite" />
+                <Nib size={32} title="Tomo, the kitchen sprite" />
               </span>
               <div className="min-w-0">
                 <h1 className="font-display text-title font-extrabold uppercase leading-none tracking-[0.02em] text-cream">
@@ -1001,7 +1001,7 @@ export default function App() {
                 className="ui-btn-cream hidden lg:inline-flex"
               >
                 <IconChat width={16} height={16} />
-                Ask Nib
+                Ask Tomo
               </button>
             </div>
           </div>
@@ -1100,7 +1100,7 @@ export default function App() {
           <div className="fixed inset-x-0 bottom-[calc(4rem+var(--sa-bottom))] z-20 border-t border-line-strong bg-paper px-4 py-2.5 lg:hidden">
             <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-3">
               <p className="min-w-0 truncate text-sm font-semibold text-ink">
-                {have.size} {have.size === 1 ? 'item' : 'items'} ready for Nib
+                {have.size} {have.size === 1 ? 'item' : 'items'} ready for Tomo
               </p>
               <button
                 type="button"
