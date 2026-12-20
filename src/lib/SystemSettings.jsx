@@ -237,7 +237,7 @@ export default function SystemSettings({
         }`}
         style={{
           top: topOffset,
-          maxHeight: `calc(100dvh - ${topOffset}px - 8px)`,
+          maxHeight: `calc(100dvh - ${topOffset}px - var(--sa-bottom) - 8px)`,
         }}
         role="dialog"
         aria-modal="true"

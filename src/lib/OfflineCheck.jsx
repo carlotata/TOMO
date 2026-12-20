@@ -123,7 +123,7 @@ export default function OfflineDialog({ modelApi, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-scrim animate-scrim-in sm:items-center sm:p-6"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-scrim px-3 pb-[calc(0.75rem+var(--sa-bottom))] animate-scrim-in sm:items-center sm:p-6"
       onClick={onClose}
     >
       <div

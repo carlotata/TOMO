@@ -82,7 +82,7 @@ export default function RecipeDrawer({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="h-2 flex-none" style={{ background: accent }} aria-hidden="true" />
-        <div className="flex-1 overflow-y-auto overscroll-contain">
+        <div className="flex-1 overflow-y-auto overscroll-contain pb-[var(--sa-bottom)]">
           <header
             className="px-3 pb-3 pt-3 sm:px-6 sm:pb-5 sm:pt-5 max-[359px]:px-3 max-[359px]:pb-3 max-[359px]:pt-3"
             style={{
