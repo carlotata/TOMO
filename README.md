@@ -40,6 +40,24 @@ notification and update support.
 | --- | --- | --- |
 | ![Android kitchen with ticked items](docs/assets/screens/android-kitchen.png) | ![Android full ingredient list](docs/assets/screens/android-all-ingredients.png) | ![Android image tile kitchen style](docs/assets/screens/android-images.png) |
 
+## Promo video
+
+A 30-second vertical video (`1080x1920`, 30 fps, 900 frames) lives in
+[`video/out/tomo-promo.mp4`](video/out/tomo-promo.mp4). It uses the Remotion
+scenes in `video/src/scenes/`, the real Nib sprite and ingredient pictures, a
+voice-over, sound effects and a music bed.
+
+```bash
+cd video
+npm install
+npm run audio   # rebuild the voice-over, sound effects and music
+npm run dev     # open Remotion Studio
+npm run render  # write out/tomo-promo.mp4
+```
+
+The voice-over is made with the Windows speech voice, so run `npm run audio`
+on Windows after you change the script lines in `video/scripts/make-audio.mjs`.
+
 ## At a glance
 
 | | |

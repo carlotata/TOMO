@@ -1,0 +1,26 @@
+{
+  "name": "tomo-promo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "30-second vertical promo video for Tomo, built with Remotion.",
+  "scripts": {
+    "dev": "remotion studio",
+    "render": "remotion render TomoPromo out/tomo-promo.mp4",
+    "typecheck": "tsc --noEmit",
+    "audio": "node scripts/make-audio.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.409",
+    "@remotion/tailwind-v4": "4.0.409",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.409",
+    "tailwindcss": "^4.1.14"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.1",
+    "puppeteer-core": "^24.15.0",
+    "typescript": "5.9.2"
+  }
+}

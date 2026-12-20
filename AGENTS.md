@@ -295,6 +295,18 @@ or `src/lib/scoreRecipes.js` changes.
   (`styles.xml`) and `TomoUpdaterPlugin` hardening (fixed origin, URL prefix,
   same-origin redirects only, size and file caps, safe paths, single sync).
 
+## Promo video
+
+The 30-second vertical promo lives in `video/` and is separate from the app.
+It uses Remotion and Tailwind: scenes in `video/src/scenes/`, colours and type
+in `video/src/theme.ts`, audio cues in `video/src/AudioTrack.tsx`. The voice
+over, sound effects and music come from `video/scripts/make-audio.mjs` (Windows
+speech for the voice). Render with `cd video && npm run render`; the result is
+`video/out/tomo-promo.mp4`. `video/scripts/capture-screens.mjs` makes the README
+screenshots from the running dev server. The video copies of `nib.png`, the
+fonts and ingredient pictures are static snapshots, so update them by hand if
+the app assets change.
+
 ## Data and integrations
 
 - Ingredient groups and ids: `src/lib/ingredients.js` (77 in 9 groups). `ingredientImage(id)` returns the per-ingredient file `/ingredients/<slug>.svg` so it works in `<img>` on every route and in the offline cache.
