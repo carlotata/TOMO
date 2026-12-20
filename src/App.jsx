@@ -905,7 +905,7 @@ export default function App() {
             headerHidden ? '-translate-y-full' : 'translate-y-0'
           }`}
         >
-          <div className="ui-page flex items-center justify-between gap-3 py-2.5 sm:py-3">
+          <div className="ui-page flex items-center justify-between gap-2 py-2 sm:py-3 max-[359px]:gap-1.5 max-[359px]:py-1.5">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-9">
                 <Nib size={32} title="Nib, the Tomo kitchen sprite" />
@@ -959,7 +959,7 @@ export default function App() {
 
           <div className="border-t border-cream/20">
             <div className="ui-page grid grid-cols-3 divide-x divide-cream/20 py-2 text-center">
-              <div className="flex flex-col gap-0.5 px-2">
+              <div className="flex flex-col gap-0.5 px-1.5 max-[359px]:px-1">
                 <span className="font-display text-status font-extrabold tabular leading-none">
                   {have.size}
                 </span>
@@ -967,7 +967,7 @@ export default function App() {
                   In kitchen
                 </span>
               </div>
-              <div className="flex flex-col gap-0.5 px-2">
+              <div className="flex flex-col gap-0.5 px-1.5 max-[359px]:px-1">
                 <span className="font-display text-status font-extrabold tabular leading-none">
                   {allRecipes.length}
                 </span>
@@ -975,7 +975,7 @@ export default function App() {
                   Saved meals
                 </span>
               </div>
-              <div className="flex flex-col gap-0.5 px-2">
+              <div className="flex flex-col gap-0.5 px-1.5 max-[359px]:px-1">
                 <span className="font-display text-status font-extrabold tabular leading-none">
                   {cookedCount}
                 </span>

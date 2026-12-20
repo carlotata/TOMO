@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GROUPS, INGREDIENT_MAP, INGREDIENTS, ingredientImage } from './lib/ingredients.js';
+import { isNativeApp } from './lib/platform.js';
 import Nib from './lib/Nib.jsx';
 import { dismissBootSplash } from './lib/Splash.jsx';
 import {
@@ -233,6 +234,7 @@ function DemoKitchen({ demoHave, toggleDemo, kitchenStyle }) {
 }
 
 export default function Landing() {
+  const native = isNativeApp();
   useEffect(() => {
     dismissBootSplash();
   }, []);
@@ -437,7 +439,7 @@ export default function Landing() {
             className="ui-page flex min-h-0 flex-1 flex-col justify-center"
           >
             <ul className="list-none p-0">
-              {MENU_LINKS.map((link, index) => (
+              {MENU_LINKS.filter((link) => !(native && link.href === '#android')).map((link, index) => (
                 <li
                   key={link.href}
                   className="landing-menu-item border-b border-cream/20"
@@ -485,37 +487,39 @@ export default function Landing() {
 
       <main className="ui-page pb-16 pt-7 sm:pt-10">
         <section className="max-w-[62ch]">
-          <h1 className="font-display text-hero font-extrabold uppercase leading-[0.95] tracking-[0.012em] text-ink text-balance">
+          <h1 className="font-display text-hero font-extrabold uppercase leading-[0.95] tracking-[0.012em] text-ink text-balance max-[359px]:text-[28px]">
             Cook from what you have
           </h1>
-          <p className="mt-3 max-w-[54ch] text-body leading-relaxed text-ink-soft text-pretty">
+          <p className="mt-3 max-w-[54ch] text-body leading-relaxed text-ink-soft text-pretty max-[359px]:mt-2 max-[359px]:text-sm">
             Tick what is in your kitchen or list what you have for a random
             meal. Nib picks a style, writes a recipe and chats with you about
             cooking. Your kitchen, chat and saved recipes stay on this device.
           </p>
-          <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+          <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 max-[359px]:mt-4 max-[359px]:gap-2">
             <a href="/app" onClick={enterApp} className="ui-btn-primary">
               Launch Tomo
               <IconArrow width={16} height={16} />
             </a>
-            <a
-              href={APK_URL}
-              onClick={handleDownload}
-              aria-disabled={downloading}
-              className={`ui-btn-secondary ${downloading ? 'opacity-70' : ''}`}
-            >
-              {downloading ? (
-                <>
-                  <span className="ui-spinner" aria-hidden="true" />
-                  Downloading…
-                </>
-              ) : (
-                <>
-                  <IconDownload width={16} height={16} />
-                  Download Android app
-                </>
-              )}
-            </a>
+            {!native && (
+              <a
+                href={APK_URL}
+                onClick={handleDownload}
+                aria-disabled={downloading}
+                className={`ui-btn-secondary ${downloading ? 'opacity-70' : ''}`}
+              >
+                {downloading ? (
+                  <>
+                    <span className="ui-spinner" aria-hidden="true" />
+                    Downloading…
+                  </>
+                ) : (
+                  <>
+                    <IconDownload width={16} height={16} />
+                    Download Android app
+                  </>
+                )}
+              </a>
+            )}
             <span className="text-meta font-medium text-ink-mute">
               Free. No account. Works offline.
             </span>
@@ -771,24 +775,26 @@ export default function Landing() {
               web app also installs from Chrome or Safari.
             </p>
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              <a
-                href={APK_URL}
-                onClick={handleDownload}
-                aria-disabled={downloading}
-                className={`ui-btn-primary ${downloading ? 'opacity-70' : ''}`}
-              >
-                {downloading ? (
-                  <>
-                    <span className="ui-spinner" aria-hidden="true" />
-                    Downloading…
-                  </>
-                ) : (
-                  <>
-                    <IconDownload width={16} height={16} />
-                    Download Android APK
-                  </>
-                )}
-              </a>
+              {!native && (
+                <a
+                  href={APK_URL}
+                  onClick={handleDownload}
+                  aria-disabled={downloading}
+                  className={`ui-btn-primary ${downloading ? 'opacity-70' : ''}`}
+                >
+                  {downloading ? (
+                    <>
+                      <span className="ui-spinner" aria-hidden="true" />
+                      Downloading…
+                    </>
+                  ) : (
+                    <>
+                      <IconDownload width={16} height={16} />
+                      Download Android APK
+                    </>
+                  )}
+                </a>
+              )}
               <a href="/app" onClick={enterApp} className="ui-btn-secondary">
                 Open the web app
                 <IconArrow width={16} height={16} />

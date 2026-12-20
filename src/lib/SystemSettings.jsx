@@ -11,12 +11,11 @@ import {
   requestNotificationPermission,
 } from './reminders.js';
 import { applyAppUpdate, checkForUpdate } from './updater.js';
-import {
-  IconCheckCircle,
-  IconClose,
+import { IconCheckCircle,
   IconDownload,
   IconTrash,
 } from './icons.jsx';
+import { isNativeApp } from './platform.js';
 
 // The "apk" release tag is the one place the install file lives. Do not use
 // the "latest" path: it points at whichever release is newest and adds a
@@ -65,8 +64,7 @@ export default function SystemSettings({
   closing = false,
 }) {
   const panelRef = useRef(null);
-  const closeRef = useRef(null);
-  useFocusTrap(panelRef, true, closeRef);
+  useFocusTrap(panelRef, true);
 
   const [draft, setDraft] = useState(() => pickDraft(prefs));
   const [permission, setPermission] = useState(() => notificationPermission());
@@ -77,6 +75,7 @@ export default function SystemSettings({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
 
+  const native = isNativeApp();
   const dirty = isDirty(draft, prefs);
   const set = (patch) => {
     setSaveError('');
@@ -214,15 +213,6 @@ export default function SystemSettings({
           <h2 id="system-settings-title" className="ui-title min-w-0 flex-1">
             Menu
           </h2>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            aria-label="Close menu"
-            className="ui-icon-btn"
-          >
-            <IconClose width={18} height={18} />
-          </button>
         </header>
 
         <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4">
@@ -499,8 +489,9 @@ export default function SystemSettings({
             disabled={permission === 'unsupported'}
           />
 
-          <section className="space-y-2 border-t border-line pt-4">
-            <h3 className="text-body font-semibold text-ink">Try Tomo for Android</h3>
+          {!native && (
+            <section className="space-y-2 border-t border-line pt-4">
+              <h3 className="text-body font-semibold text-ink">Try Tomo for Android</h3>
             <p className="text-sm text-ink-mute text-pretty">
               Install the Android app for home-screen access, the Back button,
               meal notifications and the full offline experience.
@@ -529,6 +520,7 @@ export default function SystemSettings({
               one file.
             </p>
           </section>
+          )}
 
           <section className="space-y-2 border-t border-line pt-4">
             <h3 className="text-body font-semibold text-ink">Offline check</h3>
@@ -587,9 +579,11 @@ export default function SystemSettings({
               </button>
             )}
             <div className="flex flex-wrap gap-x-4">
-              <a href="/landing" className="ui-link">
-                About Tomo
-              </a>
+              {!native && (
+                <a href="/landing" className="ui-link">
+                  About Tomo
+                </a>
+              )}
               <a href="/terms?from=app" className="ui-link">
                 Terms and Services
               </a>

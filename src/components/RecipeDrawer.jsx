@@ -84,14 +84,14 @@ export default function RecipeDrawer({
         <div className="h-2 flex-none" style={{ background: accent }} aria-hidden="true" />
         <div className="flex-1 overflow-y-auto overscroll-contain">
           <header
-            className="px-4 pb-4 pt-4 sm:px-6 sm:pb-5 sm:pt-5"
+            className="px-3 pb-3 pt-3 sm:px-6 sm:pb-5 sm:pt-5 max-[359px]:px-3 max-[359px]:pb-3 max-[359px]:pt-3"
             style={{
               background: `color-mix(in srgb, ${accent} 18%, #ffffff)`,
             }}
           >
             <div className="flex items-start justify-between gap-3">
               <span
-                className="grid size-14 place-items-center rounded-xl font-display text-hero-sm font-extrabold uppercase leading-none text-ink-deep select-none"
+                className="grid size-12 place-items-center rounded-xl font-display text-hero-sm font-extrabold uppercase leading-none text-ink-deep select-none max-[359px]:size-10"
                 aria-hidden="true"
                 style={{ background: accent }}
               >
@@ -115,9 +115,9 @@ export default function RecipeDrawer({
             )}
           </header>
 
-          <div className="px-4 pb-8 sm:px-6">
+          <div             className="px-3 pb-6 sm:px-6 max-[359px]:px-3 max-[359px]:pb-5">
             <dl className="grid grid-cols-2 gap-px border-y border-line bg-line sm:grid-cols-4">
-              <div className="bg-paper px-3 py-3">
+              <div className="bg-paper px-2.5 py-2.5 max-[359px]:px-2 max-[359px]:py-2">
                 <dt className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
                   Time
                 </dt>
@@ -125,7 +125,7 @@ export default function RecipeDrawer({
                   {recipe.time} min
                 </dd>
               </div>
-              <div className="bg-paper px-3 py-3">
+              <div className="bg-paper px-2.5 py-2.5 max-[359px]:px-2 max-[359px]:py-2">
                 <dt className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
                   Serves
                 </dt>
@@ -133,7 +133,7 @@ export default function RecipeDrawer({
                   {recipe.serves}
                 </dd>
               </div>
-              <div className="bg-paper px-3 py-3">
+              <div className="bg-paper px-2.5 py-2.5 max-[359px]:px-2 max-[359px]:py-2">
                 <dt className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
                   Level
                 </dt>
@@ -141,7 +141,7 @@ export default function RecipeDrawer({
                   {recipe.level}
                 </dd>
               </div>
-              <div className="bg-paper px-3 py-3">
+              <div className="bg-paper px-2.5 py-2.5 max-[359px]:px-2 max-[359px]:py-2">
                 <dt className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
                   Type
                 </dt>
@@ -279,7 +279,7 @@ export default function RecipeDrawer({
               </p>
             </section>
 
-            <h3 className="ui-title mt-7 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h3 className="ui-title mt-5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 max-[359px]:mt-4">
               Ingredients
               <span className="font-sans text-meta font-medium normal-case tracking-normal tabular text-ink-mute">
                 {haveCount} of {recipe.ingredients.length} in your kitchen
@@ -327,7 +327,7 @@ export default function RecipeDrawer({
               })}
             </ul>
 
-            <h3 className="ui-title mt-7">Method</h3>
+            <h3 className="ui-title mt-5 max-[359px]:mt-4">Method</h3>
             <ol className="mt-2.5 list-none border-t border-line p-0">
               {recipe.steps.map((step, index) => (
                 <li
