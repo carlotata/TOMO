@@ -390,7 +390,7 @@ export default function ChatPanel({
 
         {sheet && (
           <div
-            className="absolute inset-0 z-20 flex flex-col justify-end bg-scrim px-3 pb-[calc(0.75rem+var(--sa-bottom))] animate-scrim-in sm:justify-center sm:p-4"
+            className="absolute inset-0 z-20 flex flex-col justify-end bg-scrim pb-[calc(0.75rem+var(--sa-bottom))] animate-scrim-in sm:justify-center sm:p-4"
             onClick={() => setSheet(null)}
           >
             <section
