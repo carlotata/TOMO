@@ -165,8 +165,6 @@ public class TomoUpdaterPlugin extends Plugin {
 
     public static File resolveActiveOtaDir(Context context) {
         try {
-            // Remove any leftover staging dir from a killed download.
-            deleteRecursive(new File(context.getFilesDir(), STAGING_DIR));
             SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             long otaTime = prefs.getLong(KEY_BUILD_TIME, 0L);
             if (otaTime <= 0L) return null;
