@@ -434,14 +434,3 @@ the app assets change.
 - Explain what changed, what was checked, and what was not checked.
 - End a task with what is still needed from the user, if anything.
 
-<!-- BEGIN CONTEXT-EFFICIENT AGENT SYSTEM -->
-## Context-efficient project documentation
-Read only what the current task requires:
-- New project or major requirements discovery: `PROJECT_DISCOVERY.md`
-- Existing project assessment: `PROJECT_AUDIT.md`
-- UI/UX/frontend: relevant sections of `docs/DESIGN.md` and applicable installed design skills
-- Backend/API/database/security: relevant sections of `BACKEND.md`
-- Git operations: relevant sections of `GIT.md`
-- Specialist role prompts: read the relevant `agent-roles/*.md` only when using that role.
-Use native subagents only when actually supported; otherwise perform the role yourself. Do not claim delegation that did not occur. Preserve existing project decisions and inspect before changing.
-<!-- END CONTEXT-EFFICIENT AGENT SYSTEM -->
