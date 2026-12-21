@@ -41,7 +41,7 @@ public class TomoLlmPlugin extends Plugin {
     private static final String GGUF_DIR = "gguf_models";
     private static final String NOTIFY_CHANNEL_ID = "tomo_gguf_download";
     private static final int NOTIFY_ID = 4102;
-    private static final int CTX_SIZE = 4096;
+    private static final int CTX_SIZE = 2048;
 
     private final ExecutorService inferenceExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService downloadExecutor = Executors.newSingleThreadExecutor();
@@ -77,8 +77,7 @@ public class TomoLlmPlugin extends Plugin {
     private int optimalThreads() {
         int cores = Runtime.getRuntime().availableProcessors();
         if (cores <= 2) return 2;
-        if (cores <= 4) return 3;
-        return Math.min(6, Math.max(4, cores - 2));
+        return Math.min(4, cores);
     }
 
     private NotificationManager ensureNotifyChannel() {

@@ -331,9 +331,9 @@ export async function generateLocal({ model, messages, system, user, onToken, si
   await generateNativeLlm({
     modelId: model.id,
     messages: chatMessages,
-    temperature: 0.8,
-    topP: 0.95,
-    maxTokens: 900,
+    temperature: 0.6,
+    topP: 0.9,
+    maxTokens: 480,
     onToken,
     signal,
   });
