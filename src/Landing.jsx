@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GROUPS, INGREDIENT_MAP, INGREDIENTS, ingredientImage } from './lib/ingredients.js';
+import {
+  COUNTRY_STAPLE_MAP,
+  GROUPS,
+  INGREDIENT_MAP,
+  INGREDIENTS,
+  countryStaplesFor,
+  ingredientImage,
+} from './lib/ingredients.js';
+import { guessCountry } from './lib/countries.js';
 import { isNativeApp } from './lib/platform.js';
 import Nib from './lib/Nib.jsx';
 import { dismissBootSplash } from './lib/Splash.jsx';
@@ -113,23 +121,35 @@ const SAFARI_STEPS = [
 
 function DemoKitchen({ demoHave, toggleDemo, kitchenStyle }) {
   const [openGroup, setOpenGroup] = useState('vegetables');
+  const country = useMemo(() => guessCountry(), []);
+  const localStaples = useMemo(() => countryStaplesFor(country).slice(0, 4), [country]);
 
-  const demoGroups = useMemo(
-    () =>
-      GROUPS.map((group) => ({
-        ...group,
-        items: group.items.filter((item) => DEMO_INGREDIENTS.includes(item.id)),
-      })).filter((group) => group.items.length > 0),
-    []
-  );
+  const demoGroups = useMemo(() => {
+    const core = GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => DEMO_INGREDIENTS.includes(item.id)),
+    })).filter((group) => group.items.length > 0);
+    if (localStaples.length > 0) {
+      return [
+        { id: 'local', label: `Local staples · ${country}`, isLocal: true, items: localStaples },
+        ...core,
+      ];
+    }
+    return core;
+  }, [country, localStaples]);
 
   if (kitchenStyle === 'images') {
     return (
       <div className="mt-4 space-y-4">
         {demoGroups.map((group) => (
           <section key={group.id}>
-            <h3 className="text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
+            <h3 className="flex items-center gap-2 text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
               {group.label}
+              {group.isLocal && (
+                <span className="rounded bg-basil-tint px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] text-basil-deep">
+                  Home
+                </span>
+              )}
             </h3>
             <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
               {group.items.map((item) => {
@@ -182,8 +202,13 @@ function DemoKitchen({ demoHave, toggleDemo, kitchenStyle }) {
               aria-expanded={open}
               className="flex min-h-12 w-full items-center justify-between gap-2 py-2 text-left"
             >
-              <span className="text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
+              <span className="flex items-center gap-2 text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
                 {group.label}
+                {group.isLocal && (
+                  <span className="rounded bg-basil-tint px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] text-basil-deep">
+                    Home
+                  </span>
+                )}
               </span>
               <span className="flex items-center gap-2 text-label font-semibold tabular text-ink-mute">
                 {group.items.filter((item) => demoHave.has(item.id)).length > 0 && (
@@ -349,7 +374,9 @@ export default function Landing() {
     window.setTimeout(() => setDownloading(false), 6000);
   };
 
-  const pickedNames = [...demoHave].map((id) => INGREDIENT_MAP[id]?.name || id);
+  const pickedNames = [...demoHave].map(
+    (id) => INGREDIENT_MAP[id]?.name || COUNTRY_STAPLE_MAP[id]?.name || id
+  );
 
   return (
     <div className="min-h-dvh bg-paper text-ink">
