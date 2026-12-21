@@ -5,13 +5,9 @@ import { MODEL_TIERS } from './localModel.js';
 import { nibCharacter, offlineVariantForTier } from './characters.js';
 
 const SUPPORT_COPY = {
-  'no-webgpu': 'This browser cannot run the Tomo Model. It needs WebGPU.',
-  'no-adapter': 'This browser cannot run the Tomo Model. It needs WebGPU.',
-  'low-storage-textures':
-    'This device’s graphics chip does not have enough storage textures for the Tomo Model.',
-  'low-workgroup-storage':
-    'This device’s graphics chip does not have enough workgroup memory for the Tomo Model.',
-  error: 'This browser could not start WebGPU for the Tomo Model.',
+  'android-only': 'Offline Tomo Model runs natively in the Android app (APK).',
+  'apk-update-needed': 'Update to the latest Android app (APK) to run the offline Tomo Model.',
+  error: 'Offline Tomo Model is not available on this device.',
 };
 
 function ModelTierPicker({ value, onChange, options }) {
@@ -179,9 +175,9 @@ export default function ChatSettings({
             value={activeTier}
             onChange={(value) => updatePrefs({ modelTier: value })}
             options={[
-              { id: 'lite', label: 'Lite · Pip', size: '~380 MB', hint: 'Fastest · lowest memory' },
-              { id: 'balanced', label: 'Balanced · Pod', size: '~640 MB', hint: 'Best everyday mix' },
-              { id: 'full', label: 'Full · Pom', size: '~1.6 GB', hint: 'Best quality · more RAM' },
+              { id: 'lite', label: 'Lite · Pip', size: '~270 MB', hint: 'Fastest · lowest memory' },
+              { id: 'balanced', label: 'Balanced · Pod', size: '~400 MB', hint: 'Best everyday mix' },
+              { id: 'full', label: 'Full · Pom', size: '~1.0 GB', hint: 'Best quality · more RAM' },
             ]}
           />
           {busyOtherTier && (

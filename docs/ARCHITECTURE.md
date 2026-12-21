@@ -268,8 +268,10 @@ and "Clear chat history".
 - `src/lib/localModel.js` lazily imports `@mlc-ai/web-llm` only when the cook
   downloads or uses the Tomo Model.
 - Model choice (`pickModel(support, tier)`): `prefs.modelTier` selects **Lite**
-  (default): `SmolLM2-360M-Instruct-q4f16_1-MLC`, about 380 MB; **Balanced**:
-  `Qwen2.5-0.5B-Instruct-q4f16_1-MLC`, about 640 MB; or **Full**:
+  (default): `SmolLM2-360M-Instruct-Q4_K_M` GGUF, about 270 MB; **Balanced**:
+  `Qwen2.5-0.5B-Instruct-Q4_K_M` GGUF, about 400 MB; or **Full**:
+  `Qwen2.5-1.5B-Instruct-Q4_K_M` GGUF, about 1.0 GB, running natively on Android
+  via `llama.cpp` (`TomoLlmPlugin.java`, no WebGPU/WebLLM).
   `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, about 1.6 GB (a `q4f32` build is tried
   when `shader-f16` is missing). WebGPU is checked for an adapter and enough
   storage textures and workgroup memory. `useLocalModel(tier, enabled)` runs

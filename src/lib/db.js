@@ -29,7 +29,7 @@ export const ONBOARDING_VERSION = 3;
 
 export const DEFAULT_PREFS = {
   chatEngine: 'offline', // 'offline' (default) | 'online'
-  modelTier: 'lite', // 'lite' (about 380 MB) | 'balanced' (about 640 MB) | 'full' (about 1.6 GB)
+  modelTier: 'lite', // 'lite' (about 270 MB) | 'balanced' (about 400 MB) | 'full' (about 1.0 GB)
   chatStyle: 'bubble', // 'bubble' | 'plain'
   kitchenStyle: 'accordion', // 'accordion' | 'images'
   country: '',

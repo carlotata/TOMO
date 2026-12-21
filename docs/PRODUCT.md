@@ -86,8 +86,8 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   (Gemini 3.5 Flash-Lite through `/api/chat`; key stays on the server;
   temperature 0.8, topP 0.95, up to 1,400 output tokens). **Offline mode**: the
   downloaded on-device model through WebLLM, chosen by `prefs.modelTier`:
-  **Lite** (default, SmolLM2 360M, about 380 MB, faster and lighter),
-  **Balanced** (Qwen2.5 0.5B, about 640 MB, everyday mix) or **Full**
+  **Lite** (default, SmolLM2 360M GGUF, about 270 MB, faster and lighter),
+  **Balanced** (Qwen2.5 0.5B GGUF, about 400 MB, everyday mix) or **Full** (Qwen2.5 1.5B GGUF, about 1.0 GB) via native `llama.cpp` in the Android app (APK)
   (Qwen2.5 1.5B, about 1.6 GB, smarter); needs WebGPU; temperature 0.8, topP
   0.95, penalties 0.25 / 0.2, up to 900 tokens, with a short local system
   prompt. Offline answers run as multi-turn chat so the model reuses its KV

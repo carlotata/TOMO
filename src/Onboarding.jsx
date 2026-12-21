@@ -21,13 +21,9 @@ import {
 } from './lib/icons.jsx';
 
 const SUPPORT_NOTE = {
-  'no-webgpu': 'This device does not support the Tomo Model. Online mode still works here.',
-  'no-adapter': 'This device does not support the Tomo Model. Online mode still works here.',
-  'low-storage-textures':
-    'This device cannot run the Tomo Model. Online mode still works here.',
-  'low-workgroup-storage':
-    'This device cannot run the Tomo Model. Online mode still works here.',
-  error: 'This device could not start WebGPU. Online mode still works here.',
+  'android-only': 'Offline Tomo Model runs natively in the Android app (APK). Online mode works here.',
+  'apk-update-needed': 'Update to the latest Android app (APK) for offline AI. Online mode still works here.',
+  error: 'Offline Tomo Model is not available on this device. Online mode still works here.',
 };
 
 const STARTER_PICKS = [

@@ -723,15 +723,14 @@ export default function Landing() {
               <ul className="mt-3 list-none space-y-1.5 border-t border-line p-0 pt-3 text-sm text-ink-soft">
                 <li className="flex items-start gap-2">
                   <IconCheck width={14} height={14} className="mt-1 flex-none text-basil" />
-                  Three sizes: Lite (~380 MB, fastest), Balanced (~640 MB,
-                  everyday mix), and Full (~1.6 GB, best quality). Download on
-                  web or Android, and cancel any time.
+                  Three sizes: Lite (~270 MB, fastest), Balanced (~400 MB,
+                  everyday mix), and Full (~1.0 GB, best quality). Cancel or
+                  delete any time.
                 </li>
                 <li className="flex items-start gap-2">
                   <IconCheck width={14} height={14} className="mt-1 flex-none text-basil" />
-                  Needs WebGPU: Chrome on Android, or Chrome or Edge on a
-                  computer. The Android app (APK) uses the same WebGPU support
-                  on supported phones.
+                  Runs natively in the Android app (APK) on Android 9+ phones
+                  using llama.cpp — no WebGPU or browser support needed.
                 </li>
                 <li className="flex items-start gap-2">
                   <IconCheck width={14} height={14} className="mt-1 flex-none text-basil" />

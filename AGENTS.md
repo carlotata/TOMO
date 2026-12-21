@@ -213,10 +213,13 @@ or `src/lib/scoreRecipes.js` changes.
   plus LEARN). Native builds call `https://tomokitchen.vercel.app/api/chat`;
   the server allows the Capacitor origins through CORS. `vite.config.js` runs
   the same handler as a dev proxy.
-- On-device model (`src/lib/localModel.js`): WebLLM with three tiers.
-  `prefs.modelTier` is `'lite'` (default): `SmolLM2-360M-Instruct-q4f16_1-MLC`,
-  about 380 MB. `'balanced'`: `Qwen2.5-0.5B-Instruct-q4f16_1-MLC`, about 640 MB.
-  `'full'`: `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, about 1.6 GB.
+- On-device model (`src/lib/localModel.js` + `src/lib/nativeLlm.js` + `TomoLlmPlugin.java`):
+  Native Android `llama.cpp` via `net.ladenthin:llama-android:6.0.0` (`arm64-v8a`,
+  minSdk 28, no WebGPU/WebLLM). Three GGUF (`Q4_K_M`) tiers:
+  `prefs.modelTier` is `'lite'` (default): `SmolLM2-360M-Instruct-Q4_K_M`,
+  about 270 MB. `'balanced'`: `Qwen2.5-0.5B-Instruct-Q4_K_M`, about 400 MB.
+  `'full'`: `Qwen2.5-1.5B-Instruct-Q4_K_M`, about 1.0 GB. On web/PWA, Offline
+  mode reports `android-only` and Online mode works normally.
   WebGPU is required; local generation uses temperature 0.8, topP 0.95,
   frequency penalty 0.25, presence penalty 0.2 and 900 tokens, with a short
   `localSystemPrompt()` so the steps and the hidden LEARN recipe line fit.
