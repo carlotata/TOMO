@@ -41,6 +41,7 @@ export default memo(function KitchenPanel({
   customItems,
   kitchenStyle = 'accordion',
   country = '',
+  helperName = 'Nib',
   onToggle,
   onAddCustom,
   onRemoveCustom,
@@ -142,8 +143,9 @@ export default memo(function KitchenPanel({
   };
 
   const isOpen = (group, index) => {
-    if (mineView || q.length > 0 || categoryFilter !== 'all') return true;
+    if (q.length > 0) return true;
     if (groupOpen[group.id] !== undefined) return groupOpen[group.id];
+    if (mineView || categoryFilter !== 'all') return true;
     if (!hasAnything) return index === 0;
     return group.pickedCount > 0;
   };
@@ -293,9 +295,13 @@ export default memo(function KitchenPanel({
       ) : imageMode ? (
         <div className="mt-3">
           {groups.map((group, index) => {
-            const forceOpen = mineView || q.length > 0 || categoryFilter !== 'all';
-            const defaultOpen = group.isLocal || group.id === 'custom' || index === 0;
-            const open = forceOpen || (groupOpen[group.id] ?? defaultOpen);
+            const defaultOpen =
+              mineView ||
+              categoryFilter !== 'all' ||
+              group.isLocal ||
+              group.id === 'custom' ||
+              index === 0;
+            const open = q.length > 0 ? true : (groupOpen[group.id] ?? defaultOpen);
             return (
             <section key={group.id} className="border-t border-line py-2">
               <button
@@ -306,19 +312,19 @@ export default memo(function KitchenPanel({
                 }
                 className="flex min-h-12 w-full items-center justify-between gap-2 text-left"
               >
-                <span className="flex items-center gap-2 text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
-                  {group.label}
+                <span className="flex min-w-0 items-center gap-2 text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
+                  <span className="truncate">{group.label}</span>
                   {group.isLocal && (
-                    <span className="rounded bg-basil-tint px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] text-basil-deep">
+                    <span className="flex-none rounded bg-basil-tint px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] text-basil-deep">
                       Home
                     </span>
                   )}
                 </span>
-                <span className="flex items-center gap-2 text-label font-semibold tabular text-ink-mute">
+                <span className="flex flex-none items-center gap-2 whitespace-nowrap text-label font-semibold tabular text-ink-mute">
                   {!mineView &&
                     group.pickedCount > 0 &&
                     group.items.length > group.pickedCount && (
-                      <span className="text-basil">{group.pickedCount} in kitchen</span>
+                      <span className="whitespace-nowrap text-basil">{group.pickedCount} in kitchen</span>
                     )}
                   <span>{group.items.length}</span>
                   <IconChevron
