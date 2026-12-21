@@ -213,13 +213,6 @@ function DemoKitchen({ demoHave, toggleDemo, kitchenStyle }) {
                       onClick={() => toggleDemo(item.id)}
                       className="ui-chip !min-h-12 sm:!min-h-11"
                     >
-                      <img
-                        src={ingredientImage(item.id)}
-                        alt=""
-                        loading="lazy"
-                        draggable="false"
-                        className="size-5 flex-none select-none object-contain"
-                      />
                       {item.name}
                     </button>
                   );
