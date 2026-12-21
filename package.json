@@ -1,7 +1,7 @@
 {
   "name": "cook-from-what-you-have",
   "private": true,
-  "version": "1.4.8",
+  "version": "1.4.9",
   "nativeMin": "1.4.7",
   "type": "module",
   "scripts": {
