@@ -535,7 +535,7 @@ public class TomoDownloadService extends Service {
             long total = Math.max(prog.totalBytes, prog.doneBytes);
             TomoModelStore.writeStatus(
                 this,
-                makeStatus(modelId, label, "complete", prog.doneBytes, total, "Download finished.", "").toString()
+                makeStatus(modelId, label, "complete", prog.doneBytes, total, "Files downloaded. Saving model…", "").toString()
             );
             running = false;
             try {
@@ -543,7 +543,7 @@ public class TomoDownloadService extends Service {
             } catch (Exception ignored) {
                 // Already stopped.
             }
-            postDone(label, label + " downloaded", "Open Tomo to finish setup.");
+            postDone(label, "Saving " + label + "…", "Files downloaded. Open Tomo to finish loading.");
             stopSelf();
         } catch (CancelledException cancelled) {
             // Cancel already wrote the cancelled status and stopped the service.
