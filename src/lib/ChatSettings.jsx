@@ -14,6 +14,48 @@ const SUPPORT_COPY = {
   error: 'This browser could not start WebGPU for the Tomo Model.',
 };
 
+function ModelTierPicker({ value, onChange, options }) {
+  return (
+    <div role="radiogroup" aria-label="Tomo Model size" className="flex flex-col gap-1.5">
+      {options.map((option) => {
+        const active = value === option.id;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(option.id)}
+            className={`flex min-h-12 w-full flex-col justify-center rounded-lg border px-3 py-2 text-left transition-colors ${
+              active
+                ? 'border-ink bg-ink text-cream'
+                : 'border-line-strong bg-paper text-ink hover:border-ink'
+            }`}
+          >
+            <span className="flex w-full items-baseline justify-between gap-2">
+              <span className="text-sm font-semibold">{option.label}</span>
+              <span
+                className={`text-label font-semibold tabular ${
+                  active ? 'text-cream/80' : 'text-ink-mute'
+                }`}
+              >
+                {option.size}
+              </span>
+            </span>
+            <span
+              className={`mt-0.5 text-label leading-snug ${
+                active ? 'text-cream/80' : 'text-ink-mute'
+              }`}
+            >
+              {option.hint}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function Segmented({ label, value, onChange, options }) {
   return (
     <div
@@ -56,12 +98,21 @@ export default function ChatSettings({
   const [confirmClear, setConfirmClear] = useState(false);
   const { support, model, cached, downloadState: dl, download, cancel, remove, release } = modelApi;
 
-  const mode = prefs.chatEngine === 'offline' ? 'offline' : 'online';
-  const offlineChar = nibCharacter(offlineVariantForTier(prefs.modelTier));
-  const downloading = dl.phase === 'downloading';
-  const loading = dl.phase === 'loading';
+  const mode = prefs.chatEngine === 'online' ? 'online' : 'offline';
+  const activeTier =
+    prefs.modelTier === 'full'
+      ? 'full'
+      : prefs.modelTier === 'balanced'
+        ? 'balanced'
+        : 'lite';
+  const offlineChar = nibCharacter(offlineVariantForTier(activeTier));
+  const dlMatchesTier = !dl.tier || dl.tier === activeTier;
+  const downloading = dl.phase === 'downloading' && dlMatchesTier;
+  const loading = dl.phase === 'loading' && dlMatchesTier;
   const busyModel = downloading || loading;
-  const failed = dl.phase === 'error' && !cached;
+  const busyOtherTier =
+    (dl.phase === 'downloading' || dl.phase === 'loading') && !dlMatchesTier;
+  const failed = dl.phase === 'error' && dlMatchesTier && !cached;
   const pct = Math.round(Math.min(1, Math.max(0, dl.progress || 0)) * 100);
   const native = isNativeApp();
 
@@ -73,37 +124,30 @@ export default function ChatSettings({
   const modeText =
     mode === 'online'
       ? online
-        ? 'Active: Online mode. Nib asks Tomo Cloud when you send a message.'
-        : 'Active: Online mode, but this device is offline. Connect to the internet, or switch to Offline mode with the Tomo Model.'
+        ? 'Uses Tomo Cloud (internet required).'
+        : 'No connection. Switch to Offline or reconnect.'
       : cached
-        ? `Active: Offline mode. ${offlineChar.name} uses ${offlineChar.modelLabel} on this device. Works with no internet.`
-        : `Active: Offline mode. Download ${offlineChar.name} (${offlineChar.modelLabel}) below for answers with no internet. Until then switch to Online mode to chat.`;
+        ? `On-device · ${offlineChar.name} · works offline.`
+        : `Download ${offlineChar.name} below for offline answers.`;
 
   return (
     <div className="space-y-5 text-ink">
-      <p className="text-sm text-ink-soft text-pretty">
-        Nib chats with you directly. Online mode needs an internet connection and
-        uses Tomo Cloud. Offline mode needs the downloaded Tomo Model on this
-        device. Your country and kitchen list guide every answer.
-      </p>
-
       <section aria-labelledby="chat-mode-label">
         <h4 id="chat-mode-label" className="text-body font-semibold text-ink">
           Answer mode
         </h4>
-        <p className="mb-2 mt-0.5 text-sm text-ink-mute text-pretty">
-          Choose where Nib writes its answers. You can switch at any time.
-        </p>
-        <Segmented
-          label="Answer mode"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { id: 'online', label: 'Online mode', Icon: IconCloud },
-            { id: 'offline', label: 'Offline model', Icon: IconCpu },
-          ]}
-        />
-        <p className="mt-2 text-sm text-ink-mute text-pretty" role="status">
+        <div className="mt-2">
+          <Segmented
+            label="Answer mode"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { id: 'online', label: 'Online', Icon: IconCloud },
+              { id: 'offline', label: 'Offline', Icon: IconCpu },
+            ]}
+          />
+        </div>
+        <p className="mt-1.5 text-label font-semibold text-ink-mute" role="status">
           {modeText}
         </p>
       </section>
@@ -111,7 +155,7 @@ export default function ChatSettings({
       <section aria-labelledby="tomo-model-label" className="border-t border-line pt-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h4 id="tomo-model-label" className="text-body font-semibold text-ink">
-            Tomo Model (on this device)
+            Offline model
           </h4>
           <span
             className={`text-label font-bold uppercase tracking-[0.07em] ${
@@ -125,25 +169,26 @@ export default function ChatSettings({
                 : cached
                   ? 'Downloaded'
                   : failed
-                    ? 'Download failed'
+                    ? 'Failed'
                     : 'Not downloaded'}
           </span>
         </div>
 
-        <div className="mt-3">
-          <p className="mb-1.5 text-sm text-ink-mute text-pretty">
-            Model size. Lite uses Pip and is smaller and faster. Full uses Pom
-            and is smarter but needs more space.
-          </p>
-          <Segmented
-            label="Tomo Model size"
-            value={prefs.modelTier === 'full' ? 'full' : 'lite'}
+        <div className="mt-2.5">
+          <ModelTierPicker
+            value={activeTier}
             onChange={(value) => updatePrefs({ modelTier: value })}
-            options={MODEL_TIERS.map((tier) => ({
-              id: tier.id,
-              label: `${tier.label} · ${tier.sizeText}`,
-            }))}
+            options={[
+              { id: 'lite', label: 'Lite · Pip', size: '~380 MB', hint: 'Fastest · lowest memory' },
+              { id: 'balanced', label: 'Balanced · Pip', size: '~640 MB', hint: 'Best everyday mix' },
+              { id: 'full', label: 'Full · Pom', size: '~1.6 GB', hint: 'Best quality · more RAM' },
+            ]}
           />
+          {busyOtherTier && (
+            <p className="mt-1.5 text-label font-semibold text-ink-mute" role="status">
+              {dl.tier} is {dl.phase}. Switch back to view or cancel.
+            </p>
+          )}
         </div>
 
         {support.phase === 'checking' && (
