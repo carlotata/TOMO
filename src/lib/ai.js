@@ -299,7 +299,64 @@ export function extractLearned(raw) {
     if (parsed && typeof parsed.title === 'string') found.push(parsed);
     marker.lastIndex = read.end;
   }
-  return found;
+  if (found.length > 0) return found;
+  const fallback = extractRecipeFromText(text);
+  return fallback ? [fallback] : [];
+}
+
+// Fallback parser for small offline models that write a plain-text recipe
+// (Dish Name, Serves, Ingredients, numbered steps) without valid LEARN JSON.
+export function extractRecipeFromText(raw) {
+  const clean = stripLearn(raw)
+    .replace(/```[a-z]*\n?/gi, '')
+    .replace(/[*#`_]/g, '')
+    .trim();
+  if (!clean) return null;
+  const lines = clean
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 3) return null;
+
+  const steps = [];
+  let title = '';
+  let serves = 2;
+  let ingredients = [];
+
+  for (const line of lines) {
+    const servesMatch = line.match(/^serves?\s*:?\s*(\d+)/i);
+    if (servesMatch) {
+      serves = Math.max(1, Math.min(12, Number(servesMatch[1]) || 2));
+      continue;
+    }
+    const ingMatch = line.match(/^ingredients?\s*:\s*(.+)$/i);
+    if (ingMatch) {
+      ingredients = ingMatch[1]
+        .split(/[,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      continue;
+    }
+    const stepMatch = line.match(/^\d+[.)]\s+(.+)$/);
+    if (stepMatch) {
+      steps.push(stepMatch[1].trim());
+      continue;
+    }
+    if (!title && !/^look out for\b/i.test(line) && line.length <= 70) {
+      title = line.replace(/^(dish|recipe|title)\s*:\s*/i, '').trim();
+    }
+  }
+
+  if (!title || steps.length < 2) return null;
+  return {
+    title,
+    time: 20,
+    serves,
+    level: 'Easy',
+    category: 'Dinner',
+    ingredients: ingredients.length > 0 ? ingredients : ['salt', 'cooking oil'],
+    steps,
+  };
 }
 
 // Prompt for the Recipes page "Today's ideas" rail.
