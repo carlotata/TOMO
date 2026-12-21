@@ -364,10 +364,12 @@ export default function App() {
     };
   }, [hydrated, booting, onboardingOpen, systemOpen]);
 
-  // Check for app updates on load and when the connection returns.
+  // Check for app updates on load, when the connection returns, when the app
+  // comes back to the foreground, and every 5 minutes while visible online.
   useEffect(() => {
     let alive = true;
     const run = async () => {
+      if (navigator.onLine === false) return;
       const result = await checkForUpdate();
       if (alive && result.available) setUpdateInfo(result);
     };
@@ -376,10 +378,14 @@ export default function App() {
     const onVisible = () => {
       if (document.visibilityState === 'visible') run();
     };
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') run();
+    }, 5 * 60 * 1000);
     window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
+      window.clearInterval(interval);
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisible);
     };
