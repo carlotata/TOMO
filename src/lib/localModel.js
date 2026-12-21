@@ -242,14 +242,16 @@ export function ensureEngine(model) {
         err.code = 'superseded';
         throw err;
       }
-      setDownloadState({
-        phase: 'loading',
-        modelId: model.id,
-        tier: wantedTier,
-        progress: 0.96,
-        text: `Loading ${model.label} into memory…`,
-        error: '',
-      });
+      if (!already) {
+        setDownloadState({
+          phase: 'loading',
+          modelId: model.id,
+          tier: wantedTier,
+          progress: 0.96,
+          text: `Loading ${model.label} into memory…`,
+          error: '',
+        });
+      }
       await loadNativeLlmModel(model.id);
       if (token !== loadToken) {
         const err = new Error('superseded');
