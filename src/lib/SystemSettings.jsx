@@ -429,8 +429,7 @@ export default function SystemSettings({
           <section className="border-t border-line pt-4">
             <h3 className="text-body font-semibold text-ink">Ask Nib answer mode</h3>
             <p className="mb-2 mt-0.5 text-sm text-ink-mute text-pretty">
-              Online uses Tomo Cloud when connected. Offline model uses the
-              downloaded Tomo Model on this device.
+              Online uses Tomo Cloud. Offline runs on this device.
             </p>
             <div
               role="group"
@@ -495,8 +494,7 @@ export default function SystemSettings({
               </span>
             </div>
             <p className="text-sm text-ink-mute text-pretty">
-              Pick the size before you download. Lite (Pip) is fastest, Balanced (Pod)
-              is the everyday mix, and Full (Pom) is smarter but needs more space and memory.
+              Pick a size before downloading.
             </p>
             {support.phase !== 'unsupported' && (
               <div role="group" aria-label="Tomo Model size" className="grid gap-2">
@@ -694,11 +692,8 @@ export default function SystemSettings({
             <section className="space-y-2 border-t border-line pt-4">
               <h3 className="text-body font-semibold text-ink">Android app (APK)</h3>
               <p className="text-sm text-ink-mute text-pretty">
-                You are using {platformName(kind)}. The website works offline in
-                your browser and can be installed to your home screen as a PWA.
-                The separate Android app (APK) adds native offline AI answers
-                (Tomo Model), the Android Back button, and meal alarms when
-                Tomo is closed.
+                Using {platformName(kind)}. The Android APK adds native offline
+                AI (Tomo Model), Android Back, and closed-app meal alarms.
               </p>
               <a
                 href={APK_URL}
@@ -785,12 +780,8 @@ export default function SystemSettings({
             )}
             <p className="text-sm text-ink-mute text-pretty">
               {kind === 'apk'
-                ? 'Android app updates: Tomo downloads the new app files over the air. When an update needs new Android code, it asks you to install a new APK instead. Your kitchen, recipes and model stay on this device.'
-                : 'Website updates: Update now reloads the page with the latest files and refreshes the offline copy. Your kitchen and saved recipes stay in this browser.'}
-            </p>
-            <p className="text-sm text-ink-mute text-pretty">
-              Online answers need the latest version and an internet connection.
-              Offline mode keeps working with the downloaded model.
+                ? 'Web updates apply over the air; native updates prompt for a new APK. Your local data stays safe.'
+                : 'Refreshes the cached offline copy. Your kitchen and saved recipes stay in this browser.'}
             </p>
           </section>
 

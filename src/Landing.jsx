@@ -711,10 +711,8 @@ export default function Landing() {
                 </h3>
               </span>
               <p className="mt-2.5 text-sm leading-relaxed text-ink-soft text-pretty">
-                No download. When you send a message, Tomo Cloud writes the reply
-                using your kitchen, country and recent chat. It needs an internet
-                connection. If you are offline, Nib asks you to connect or switch
-                to Offline mode.
+                No download. Tomo Cloud writes replies from your kitchen,
+                country, and recent chat whenever you are online.
               </p>
               <ul className="mt-3 list-none space-y-1.5 border-t border-line p-0 pt-3 text-sm text-ink-soft">
                 <li className="flex items-start gap-2">
@@ -743,9 +741,7 @@ export default function Landing() {
                 </h3>
               </span>
               <p className="mt-2.5 text-sm leading-relaxed text-ink-soft text-pretty">
-                Download the Tomo Model once. After that, Nib writes answers on
-                your device with no internet. Works without internet for every
-                part of Tomo, including Ask Nib.
+                Download once, then cook and chat with zero internet.
               </p>
               <ul className="mt-3 list-none space-y-1.5 border-t border-line p-0 pt-3 text-sm text-ink-soft">
                 <li className="flex items-start gap-2">

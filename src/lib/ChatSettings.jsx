@@ -308,8 +308,7 @@ export default function ChatSettings({
                   </p>
                 )}
                 <p className="text-sm text-ink-mute text-pretty">
-                  The offline model is small and can be wrong. You can cancel or
-                  delete it at any time.
+                  Small on-device model — can make mistakes. Cancel or delete any time.
                 </p>
               </>
             )}
