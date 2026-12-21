@@ -73,11 +73,8 @@ export function useLocalModel(tier = 'lite', enabled = true, warm = false) {
       modelRef.current = nextModel;
       setModel(nextModel);
       setSupport({ phase: 'ready', reason: '' });
-      // Switching size cancels an in-flight download for the other model so
-      // its progress cannot be mistaken for this size.
-      cancelStaleDownload(nextModel);
-      // Import a bundle that finished in the Android background while Tomo was
-      // closed. The import runs in the background with its own saving progress.
+      // Keep any in-flight download for another tier running uninterrupted
+      // in the background; only check whether this selected tier is cached.
       const isCached = await modelCached(nextModel, { isStale: () => !alive });
       if (alive) setCached(isCached);
     })();

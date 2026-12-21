@@ -1,7 +1,12 @@
 package app.tomo.kitchen;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Context;
+import android.os.Build;
 import android.util.Log;
+
+import androidx.core.app.NotificationCompat;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -34,6 +39,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class TomoLlmPlugin extends Plugin {
     private static final String TAG = "TomoLlm";
     private static final String GGUF_DIR = "gguf_models";
+    private static final String NOTIFY_CHANNEL_ID = "tomo_gguf_download";
+    private static final int NOTIFY_ID = 4102;
     private static final int CTX_SIZE = 4096;
 
     private final ExecutorService inferenceExecutor = Executors.newSingleThreadExecutor();
@@ -72,6 +79,52 @@ public class TomoLlmPlugin extends Plugin {
         if (cores <= 2) return 2;
         if (cores <= 4) return 3;
         return Math.min(6, Math.max(4, cores - 2));
+    }
+
+    private NotificationManager ensureNotifyChannel() {
+        Context ctx = getContext();
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel ch = new NotificationChannel(
+                    NOTIFY_CHANNEL_ID,
+                    "Tomo Model downloads",
+                    NotificationManager.IMPORTANCE_LOW
+            );
+            ch.setDescription("Shows progress while downloading the offline Tomo Model.");
+            nm.createNotificationChannel(ch);
+        }
+        return nm;
+    }
+
+    private void postDownloadNotification(String title, String text, int pct, boolean ongoing) {
+        try {
+            NotificationManager nm = ensureNotifyChannel();
+            if (nm == null) return;
+            Context ctx = getContext();
+            NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, NOTIFY_CHANNEL_ID)
+                    .setSmallIcon(ctx.getApplicationInfo().icon)
+                    .setContentTitle(title)
+                    .setContentText(text)
+                    .setOnlyAlertOnce(true)
+                    .setOngoing(ongoing)
+                    .setAutoCancel(!ongoing);
+            if (ongoing) {
+                b.setProgress(100, Math.max(0, Math.min(100, pct)), pct <= 0);
+            } else {
+                b.setProgress(0, 0, false);
+            }
+            nm.notify(NOTIFY_ID, b.build());
+        } catch (Exception ignored) {
+            // Notification permission may be off; download still proceeds.
+        }
+    }
+
+    private void cancelDownloadNotification() {
+        try {
+            NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(NOTIFY_ID);
+        } catch (Exception ignored) {
+        }
     }
 
     private LlamaModel ensureLoaded(String modelId) throws Exception {
@@ -138,6 +191,7 @@ public class TomoLlmPlugin extends Plugin {
         }
         downloadCancelled.set(false);
         downloading = true;
+        postDownloadNotification("Downloading Tomo Model", "Starting download…", 0, true);
 
         downloadExecutor.execute(() -> {
             HttpURLConnection conn = null;
@@ -181,11 +235,14 @@ public class TomoLlmPlugin extends Plugin {
                         long now = System.currentTimeMillis();
                         if (now - lastEmit >= 200) {
                             lastEmit = now;
+                            double prog = total > 0 ? Math.min(0.99, (double) loaded / (double) total) : 0.0;
+                            int pct = (int) Math.round(prog * 100);
+                            postDownloadNotification("Downloading Tomo Model", pct + "% downloaded", pct, true);
                             JSObject ev = new JSObject();
                             ev.put("modelId", modelId);
                             ev.put("loaded", loaded);
                             ev.put("total", total);
-                            ev.put("progress", total > 0 ? Math.min(0.99, (double) loaded / (double) total) : 0.0);
+                            ev.put("progress", prog);
                             notifyListeners("downloadProgress", ev);
                         }
                     }
@@ -207,6 +264,7 @@ public class TomoLlmPlugin extends Plugin {
                 notifyListeners("downloadProgress", ev);
 
                 downloading = false;
+                postDownloadNotification("Tomo Model ready", "Offline AI is ready to use.", 100, false);
                 JSObject res = new JSObject();
                 res.put("ok", true);
                 res.put("bytes", loaded);
@@ -214,11 +272,13 @@ public class TomoLlmPlugin extends Plugin {
             } catch (InterruptedException e) {
                 if (part.exists()) part.delete();
                 downloading = false;
+                cancelDownloadNotification();
                 call.reject("cancelled");
             } catch (Exception e) {
                 Log.e(TAG, "GGUF download failed", e);
                 if (part.exists()) part.delete();
                 downloading = false;
+                cancelDownloadNotification();
                 call.reject(e.getMessage() != null ? e.getMessage() : "GGUF download failed");
             } finally {
                 activeConnection = null;
