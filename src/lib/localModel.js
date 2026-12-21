@@ -722,7 +722,7 @@ export function ensureEngine(model) {
         const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: cacheBackend(), opfsAccessMode: cacheAccessMode() };
         // Create the engine here (not through CreateMLCEngine) so cancel,
         // delete or a timeout can call unload() and abort its fetch.
-        instance = new webllm.MLCEngine({
+        const engineConfig = {
           appConfig,
           initProgressCallback: (report) => {
             if (cancelRequested || abandoned || myToken !== loadToken) {
@@ -755,7 +755,18 @@ export function ensureEngine(model) {
               }
             }
           },
-        });
+        };
+        // Generation runs in a Web Worker so the phone UI stays responsive.
+        // If a worker cannot start, fall back to the main thread.
+        try {
+          if (typeof Worker === 'undefined') throw new Error('no worker');
+          instance = new webllm.WebWorkerMLCEngine(
+            new Worker(new URL('./llm.worker.js', import.meta.url), { type: 'module' }),
+            engineConfig
+          );
+        } catch {
+          instance = new webllm.MLCEngine(engineConfig);
+        }
         pendingEngine = instance;
         // reload() swallows an AbortError from unload() and resolves, so the
         // flags above tell us whether the load was cut short. The race makes

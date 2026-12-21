@@ -630,7 +630,11 @@ export default function App() {
   };
 
   const handleApplyUpdate = async () => {
-    if (updating || updateInfo?.needsApk) return { ok: false };
+    if (updating) return { ok: false };
+    if (updateInfo?.needsApk) {
+      setUpdateError('This update needs the new Android app. Use Get APK to install it.');
+      return { ok: false };
+    }
     setUpdateError('');
     setUpdating(true);
     setUpdateProgress({

@@ -90,8 +90,13 @@ public class TomoReminderReceiver extends BroadcastReceiver {
         PendingIntent pi = alarmIntent(context, timerRequestCode(id), intent);
         long triggerAt = System.currentTimeMillis() + Math.max(1, seconds) * 1000L;
         boolean exact = Build.VERSION.SDK_INT < 31 || alarm.canScheduleExactAlarms();
-        if (exact) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-        else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+        if (exact) {
+            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+        } else {
+            // A cooking timer must not be delayed by Doze. setAlarmClock is
+            // exact and needs no special permission.
+            alarm.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, pi), pi);
+        }
     }
 
     public static void cancelTimer(Context context, String id) {

@@ -9,6 +9,7 @@ import { isNativeApp } from './platform.js';
 const TomoUpdater = registerPlugin('TomoUpdater');
 
 const LIVE_ORIGIN = 'https://tomokitchen.vercel.app';
+const SYNC_TIMEOUT_MS = 4 * 60_000;
 const CURRENT_VERSION =
   typeof __APP_VERSION__ !== 'undefined' ? String(__APP_VERSION__) : '0.0.0';
 const CURRENT_BUILD =
@@ -128,6 +129,14 @@ export async function checkForUpdate() {
 // index in a `tomo-*` cache, so the OTA reload kept showing the old bundle.
 // The downloaded Tomo Model lives in `webllm/*` caches and stays.
 async function clearTomoShellCache() {
+  // Never let a slow worker or cache call hold the Update button forever.
+  await Promise.race([
+    clearTomoShellCacheNow(),
+    new Promise((resolve) => setTimeout(resolve, 6000)),
+  ]);
+}
+
+async function clearTomoShellCacheNow() {
   try {
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
@@ -190,7 +199,12 @@ export async function applyAppUpdate(onStatus) {
         .catch(() => {});
     }, 150);
     try {
-      await TomoUpdater.syncUpdate({ origin: LIVE_ORIGIN });
+      await Promise.race([
+        TomoUpdater.syncUpdate({ origin: LIVE_ORIGIN }),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('timed out')), SYNC_TIMEOUT_MS)
+        ),
+      ]);
       window.clearInterval(timer);
       onStatus?.({ text: 'Restarting with the new version…', detail: '', percent: 100, indeterminate: false });
       // syncUpdate switches the local server to the new bundle and loads it
