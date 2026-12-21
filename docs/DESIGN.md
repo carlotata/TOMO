@@ -200,7 +200,7 @@ not add new hues; use existing tokens and their alpha tints.
 - Condensed uppercase display type for titles and figures; one grotesque for UI text.
 - Ruled index rows and a numbered kitchen checklist instead of cards and pills.
 - One signature data mark: the ingredient tally beside a large fraction.
-- Nib, a pixel-sprite mascot, appears in the masthead, splash, chat avatar and welcome card. Offline modes swap the chat sprite: Pip (green pea) for Lite and Pom (pumpkin chef) for Full, using the same 14×14 pixel style and locked palette.
+- Nib, a pixel-sprite mascot, appears in the masthead, splash, chat avatar and welcome card. Offline modes swap the chat sprite: Pip (tiny pea sprout) for Lite, Pod (basil pod with bandana and apron) for Balanced, and Pom (pumpkin chef with tall toque) for Full, each drawn on a distinct 16×16 pixel grid in the locked palette.
 - Styling is Tailwind CSS 4 utilities with tokens declared in `@theme` in `src/index.css`.
 - Motion is pure CSS keyframes and transitions; `prefers-reduced-motion: reduce` turns it off.
 

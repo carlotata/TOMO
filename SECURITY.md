@@ -25,9 +25,7 @@ Android code changes.
 - The repository was scanned: no Gemini key, Supabase secret key, service role
   key or database password was found in tracked files. `.env.example` has empty
   secret fields. After the rework, `dist/` was checked: it contains no
-  `GEMINI_API_KEY`, no Supabase key or URL, and no local secret value. The only
-  `AIza...` match is an internal token string inside the WebLLM library
-  (`dist/assets/lib-*.js`), not our key.
+  `GEMINI_API_KEY`, no Supabase key or URL, and no local secret value.
 
 ## Current controls
 
@@ -74,14 +72,11 @@ Android code changes.
   build. Boot runs the same check against the stored bundle and deletes it on
   failure, so partial or mixed-version files cannot be served. `getProgress()`
   returns only local counters (phase, files done/total, bytes, percent).
-- **Android model download (`TomoDownloadService.java`):** the native
-  foreground service accepts only HTTPS model URLs and refuses redirects off
-  HTTPS, caps JSON reads at 16 MB, and stores files in app-private
-  `filesDir/model_store` keyed by SHA-256 of the URL. `readChunk` only serves
-  files whose model id, scope and 64-hex hash match that store, with chunks
-  capped at 1 MB. No model file is exposed on a network socket or shared
-  storage. The service stops and removes partial downloads on cancel; delete
-  removes the native copy too.
+- **Android model download (`TomoLlmPlugin.java`):** downloads GGUF weights
+  over HTTPS into app-private `filesDir/gguf_models` using atomic `.part` files
+  and sanitized model IDs. No model file is exposed on a network socket or
+  shared storage. Cancel removes partial downloads; delete unloads and removes
+  the local GGUF copy.
 - **Android manifest:** `allowBackup="false"` so local data is not included in
   Android cloud backup. Permissions: `POST_NOTIFICATIONS` (asked at runtime),
   `RECEIVE_BOOT_COMPLETED` (reschedules meal alarms after a reboot),
@@ -129,9 +124,8 @@ Android code changes.
    Gemini spend. Add sign-in checks on the server if the app becomes public at
    scale.
 4. **No full CSP yet.** The narrow CSP blocks framing and object/base injection
-   only. The optional WebLLM model loads weights from external hosts, so a full
-   `script-src` / `connect-src` policy needs an explicit allowlist and a test
-   of the on-device model first.
+   only. A full `script-src` / `connect-src` policy can be tightened now that
+   WebLLM has been removed from the web bundle.
 5. **Local data is not encrypted.** Chat history, the pantry and own recipes
    live in browser storage (IndexedDB / localStorage). Anyone with access to
    the browser profile or device can read them. Do not store secrets in chat.

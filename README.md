@@ -106,8 +106,8 @@ flowchart TD
     MODE -- "Online mode" --> ON{"Online?"}
     ON -- yes --> GEM["Tomo Cloud (Gemini)<br/>through /api/chat"]
     ON -- no --> NOTE["Short note:<br/>connect or switch mode"]
-    MODE -- "Offline mode" --> SUP{"WebGPU and<br/>Tomo Model cached?"}
-    SUP -- yes --> LLM["Tomo Model (WebLLM)<br/>on this device"]
+    MODE -- "Offline mode" --> SUP{"Android APK and<br/>Tomo Model cached?"}
+    SUP -- yes --> LLM["Tomo Model (llama.cpp GGUF)<br/>on this device"]
     SUP -- no --> NOTE
     GEM -- ok --> DONE["Answer<br/>optional saved recipe"]
     GEM -. error .-> ERR["Short note:<br/>try again or switch mode"]
