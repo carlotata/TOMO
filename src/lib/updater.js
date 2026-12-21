@@ -130,7 +130,7 @@ export async function checkForUpdate() {
 // Remove Tomo's cache-first service worker and its caches before an update.
 // Older Android builds registered the service worker and kept the old `/`
 // index in a `tomo-*` cache, so the OTA reload kept showing the old bundle.
-// The downloaded Tomo Model lives in `webllm/*` caches and stays.
+// The downloaded Tomo Model GGUF files live in app-private storage and stay.
 async function clearTomoShellCache() {
   // Never let a slow worker or cache call hold the Update button forever.
   await Promise.race([

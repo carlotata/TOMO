@@ -33,10 +33,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
-        <service
-            android:name=".TomoDownloadService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
         <receiver
             android:name=".TomoReminderReceiver"
             android:exported="false">

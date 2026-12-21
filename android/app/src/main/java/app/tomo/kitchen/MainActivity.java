@@ -18,7 +18,6 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(TomoUpdaterPlugin.class);
         registerPlugin(TomoRemindersPlugin.class);
-        registerPlugin(TomoDownloadPlugin.class);
         registerPlugin(TomoLlmPlugin.class);
         super.onCreate(savedInstanceState);
 
