@@ -232,7 +232,7 @@ export default function SystemSettings({
       onClick={onClose}
     >
       <div
-        className={`absolute inset-x-0 bottom-0 bg-scrim ${
+        className={`absolute inset-x-0 bottom-0 hidden bg-scrim sm:block ${
           closing ? 'scrim-out' : 'animate-scrim-in'
         }`}
         style={{ top: topOffset }}
