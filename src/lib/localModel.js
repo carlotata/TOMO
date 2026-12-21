@@ -21,6 +21,18 @@ import {
   discardNativeModelBundle,
 } from './nativeModelDownload.js';
 import { importModelBundleToOpfs, cleanModelUrl } from './modelOpfs.js';
+import {
+  cancelNativeLlmDownload,
+  deleteNativeLlmModel,
+  downloadNativeLlmModel,
+  generateNativeLlm,
+  getNativeLlmStatus,
+  ggufModelForTier,
+  hasNativeLlmModel,
+  isNativeLlmAvailable,
+  loadNativeLlmModel,
+  unloadNativeLlm,
+} from './nativeLlm.js';
 
 export const LITE_MODEL = {
   id: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
@@ -79,6 +91,12 @@ let supportPromise = null;
 export function checkWebGpu() {
   if (!supportPromise) {
     supportPromise = (async () => {
+      if (isNativeLlmAvailable()) {
+        const status = await getNativeLlmStatus();
+        if (status?.available) {
+          return { ok: true, reason: '', f16: true, backend: 'llama.cpp' };
+        }
+      }
       if (typeof navigator === 'undefined' || !('gpu' in navigator)) {
         return { ok: false, reason: 'no-webgpu', f16: false };
       }
@@ -112,6 +130,9 @@ export function checkWebGpu() {
 // Picks the model for the cook's chosen tier. Phones and the Android app
 // default to Lite; Balanced and Full are explicit or hardware-recommended.
 export function pickModel(support, tier = 'lite') {
+  if (support?.backend === 'llama.cpp') {
+    return { ...ggufModelForTier(tier), backend: 'llama.cpp' };
+  }
   const base =
     tier === 'full'
       ? FULL_MODEL
@@ -439,6 +460,9 @@ async function runNativeDownload(model, id, webllm, hooks) {
 // only the config JSON was cached at 0%) from showing up as "Downloaded".
 export async function modelCached(model, options = {}) {
   if (!model?.id) return false;
+  if (model.backend === 'llama.cpp') {
+    return hasNativeLlmModel(model.id);
+  }
   const ids = candidateIds(model);
   const { isStale } = options;
   if (isNativeModelDownload()) {
@@ -565,6 +589,7 @@ export function cancelDownload() {
   activeDownload = false;
   abortActiveEngine();
   if (isNativeModelDownload()) cancelNativeModelDownload();
+  if (isNativeLlmAvailable()) cancelNativeLlmDownload();
   pendingSettle = Promise.resolve(previous).catch(() => {});
   dismissDownloadProgress();
   setDownloadState({ ...IDLE_STATE });
@@ -652,6 +677,103 @@ async function clearWebllmOpfs() {
 // On Android the network download runs in TomoDownloadService; JS imports
 // the saved files into OPFS and then loads the model from cache.
 export function ensureEngine(model) {
+  if (model?.backend === 'llama.cpp') {
+    const wantedTier = model.tier || null;
+    if (engine && engine.backend === 'llama.cpp' && engineId === model.id) {
+      return Promise.resolve(engine);
+    }
+    if (loading && loadingKey === model.id) return loading;
+    const token = ++loadToken;
+    loadingKey = model.id;
+    loadingTier = wantedTier;
+    cancelRequested = false;
+    activeDownload = false;
+    const job = (async () => {
+      try {
+        const already = await hasNativeLlmModel(model.id);
+        if (!already) {
+          activeDownload = true;
+          setDownloadState({
+            phase: 'downloading',
+            modelId: model.id,
+            tier: wantedTier,
+            progress: 0,
+            text: `Downloading ${model.label} (${model.sizeText})…`,
+            error: '',
+          });
+          await downloadNativeLlmModel({
+            modelId: model.id,
+            url: model.url,
+            onProgress: (ev) => {
+              if (token !== loadToken) return;
+              const p = Math.min(0.92, Math.max(0, (ev?.progress || 0) * 0.92));
+              setDownloadState({
+                phase: 'downloading',
+                modelId: model.id,
+                tier: wantedTier,
+                progress: p,
+                text: `Downloading ${model.label}… ${Math.round(p * 100)}%`,
+                error: '',
+              });
+            },
+          });
+          activeDownload = false;
+        }
+        if (token !== loadToken) {
+          const err = new Error('superseded');
+          err.code = 'superseded';
+          throw err;
+        }
+        setDownloadState({
+          phase: 'loading',
+          modelId: model.id,
+          tier: wantedTier,
+          progress: 0.96,
+          text: `Loading ${model.label} into memory…`,
+          error: '',
+        });
+        await loadNativeLlmModel(model.id);
+        if (token !== loadToken) {
+          const err = new Error('superseded');
+          err.code = 'superseded';
+          throw err;
+        }
+        engine = { backend: 'llama.cpp', id: model.id };
+        engineId = model.id;
+        setDownloadState({
+          phase: 'ready',
+          modelId: model.id,
+          tier: wantedTier,
+          progress: 1,
+          text: `${model.label} ready`,
+          error: '',
+        });
+        return engine;
+      } catch (error) {
+        activeDownload = false;
+        if (token === loadToken && !cancelRequested) {
+          setDownloadState({
+            phase: 'error',
+            modelId: model.id,
+            tier: wantedTier,
+            progress: 0,
+            text: '',
+            error: String(error?.message || error || 'Could not load model'),
+          });
+        }
+        throw error;
+      } finally {
+        if (token === loadToken) {
+          loading = null;
+          loadingKey = null;
+          loadingTier = null;
+          activeDownload = false;
+        }
+      }
+    })();
+    loading = job;
+    return job;
+  }
   const ids = candidateIds(model);
   const key = ids.join('|');
   const wantedTier = model?.tier || null;
@@ -669,6 +791,7 @@ export function ensureEngine(model) {
     activeDownload = false;
     abortActiveEngine();
     if (isNativeModelDownload()) cancelNativeModelDownload();
+  if (isNativeLlmAvailable()) cancelNativeLlmDownload();
     dismissDownloadProgress();
     pendingSettle = Promise.resolve(previous).catch(() => {});
   }
@@ -1042,6 +1165,7 @@ export function ensureEngine(model) {
 // it finishes so the cook does not lose progress.
 export function unloadEngine() {
   if (loading) return;
+  if (isNativeLlmAvailable()) unloadNativeLlm();
   abortActiveEngine();
   try {
     engine?.unload?.();
@@ -1070,6 +1194,9 @@ export async function deleteLocalModel() {
   cancelRequested = false;
   activeDownload = false;
   if (previous) pendingSettle = Promise.resolve(previous).catch(() => {});
+  if (isNativeLlmAvailable()) {
+    await deleteNativeLlmModel('');
+  }
   try {
     engine?.unload?.();
   } catch {
@@ -1121,6 +1248,27 @@ export async function deleteLocalModel() {
 // Streams an answer from the loaded on-device model. Callers pass `messages`
 // (multi-turn chat) so WebLLM can reuse its KV cache between turns.
 export async function generateLocal({ model, messages, system, user, onToken, signal }) {
+  if (model?.backend === 'llama.cpp') {
+    await ensureEngine(model);
+    if (signal?.aborted) return;
+    const chatMessages =
+      Array.isArray(messages) && messages.length > 0
+        ? messages
+        : [
+            { role: 'system', content: system },
+            { role: 'user', content: user },
+          ];
+    await generateNativeLlm({
+      modelId: model.id,
+      messages: chatMessages,
+      temperature: 0.8,
+      topP: 0.95,
+      maxTokens: 900,
+      onToken,
+      signal,
+    });
+    return;
+  }
   let llm;
   try {
     llm = await ensureEngine(model);
