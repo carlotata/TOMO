@@ -446,7 +446,7 @@ export default function Onboarding({
 
               <fieldset className="mt-5 border-0 p-0">
                 <legend className="ui-label">Dietary &amp; allergy rules (optional)</legend>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {DIETARY_OPTIONS.map((rule) => {
                     const active = dietary.includes(rule);
                     return (
@@ -459,7 +459,7 @@ export default function Onboarding({
                             active ? prev.filter((r) => r !== rule) : [...prev, rule]
                           )
                         }
-                        className="ui-chip"
+                        className="ui-chip w-full justify-center"
                       >
                         {rule}
                       </button>

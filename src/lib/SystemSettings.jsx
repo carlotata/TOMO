@@ -389,7 +389,7 @@ export default function SystemSettings({
             <p className="mb-2 mt-0.5 text-sm text-ink-mute text-pretty">
               Nib, Pip, Pod and Pom respect these in every recipe and randomizer roll.
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {DIETARY_OPTIONS.map((rule) => {
                 const list = Array.isArray(draft.dietary) ? draft.dietary : [];
                 const active = list.includes(rule);
@@ -405,7 +405,7 @@ export default function SystemSettings({
                           : [...list, rule],
                       })
                     }
-                    className="ui-chip"
+                    className="ui-chip w-full justify-center"
                   >
                     {rule}
                   </button>
