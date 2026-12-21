@@ -266,11 +266,10 @@ export default function ChatSettings({
             ) : (
               <>
                 <p className="text-sm text-ink-soft text-pretty">
-                  {model.label} · {model.sizeText} download, once. Saved on this
-                  device for offline use. You can pick Lite or Full in Menu.
+                  {model.label} · {model.sizeText} one-time download.
                   {native
-                    ? ' The Android app (APK) keeps downloading in the background.'
-                    : ' Keep this tab open while it downloads.'}
+                    ? ' Keeps downloading in the background.'
+                    : ' Keep this tab open.'}
                 </p>
                 {failed && (
                   <div role="alert" className="rounded-lg border border-tomato bg-tomato/5 px-3 py-2.5">

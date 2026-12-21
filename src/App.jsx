@@ -676,7 +676,12 @@ export default function App() {
       country,
       chatEngine,
       kitchenStyle: kitchenStyle === 'images' ? 'images' : 'accordion',
-      modelTier: modelTier === 'full' ? 'full' : 'lite',
+      modelTier:
+        modelTier === 'full'
+          ? 'full'
+          : modelTier === 'balanced'
+            ? 'balanced'
+            : 'lite',
       learnRecipes: learnRecipes !== false,
       mealReminders: Boolean(mealReminders),
       onboarded: true,
@@ -1064,6 +1069,16 @@ export default function App() {
             </div>
 
             <div className="flex flex-none items-center gap-1.5">
+              {!isNativeApp() && (
+                <a
+                  href="https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-9 items-center rounded-md border border-cream/40 px-2.5 text-label font-bold uppercase tracking-[0.06em] text-cream transition-colors hover:bg-cream/15"
+                >
+                  Get APK
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => {
