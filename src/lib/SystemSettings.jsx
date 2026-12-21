@@ -19,6 +19,16 @@ import { IconCheckCircle,
   IconTrash,
 } from './icons.jsx';
 import { isNativeApp, platformKind, platformName } from './platform.js';
+import { loadLearnedRecipes, saveLearnedRecipe } from './db.js';
+
+const DIETARY_OPTIONS = [
+  'Vegetarian',
+  'Halal',
+  'No pork',
+  'Dairy-free',
+  'Nut-free',
+  'Gluten-free',
+];
 
 // The "apk" release tag is the one place the install file lives. Do not use
 // the "latest" path: it points at whichever release is newest and adds a
@@ -30,6 +40,7 @@ const DRAFT_KEYS = [
   'profileName',
   'servings',
   'country',
+  'dietary',
   'kitchenStyle',
   'chatEngine',
   'modelTier',
@@ -40,13 +51,18 @@ const DRAFT_KEYS = [
 function pickDraft(prefs) {
   const out = {};
   DRAFT_KEYS.forEach((key) => {
-    out[key] = prefs[key];
+    out[key] = Array.isArray(prefs[key]) ? [...prefs[key]] : prefs[key];
   });
   return out;
 }
 
 function isDirty(draft, prefs) {
-  return DRAFT_KEYS.some((key) => draft[key] !== prefs[key]);
+  return DRAFT_KEYS.some((key) => {
+    if (Array.isArray(draft[key]) || Array.isArray(prefs[key])) {
+      return JSON.stringify(draft[key] || []) !== JSON.stringify(prefs[key] || []);
+    }
+    return draft[key] !== prefs[key];
+  });
 }
 
 // Top drop-down menu and settings sheet. It hangs from the header, so it
@@ -80,6 +96,66 @@ export default function SystemSettings({
   const [downloadingApk, setDownloadingApk] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [backupStatus, setBackupStatus] = useState('');
+
+  const handleExportBackup = async () => {
+    try {
+      const recipes = await loadLearnedRecipes();
+      const payload = {
+        app: 'tomo',
+        version: getCurrentVersion(),
+        exportedAt: new Date().toISOString(),
+        have: JSON.parse(window.localStorage.getItem('tomo:have') || '[]'),
+        custom: JSON.parse(window.localStorage.getItem('tomo:custom') || '[]'),
+        cooked: JSON.parse(window.localStorage.getItem('tomo:cooked') || '{}'),
+        prefs,
+        recipes,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tomo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setBackupStatus(`Exported ${recipes.length} recipes and your kitchen.`);
+    } catch {
+      setBackupStatus('Could not export backup on this device.');
+    }
+  };
+
+  const handleImportBackup = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (data?.app !== 'tomo') {
+        setBackupStatus('That file is not a Tomo backup.');
+        return;
+      }
+      if (Array.isArray(data.have)) {
+        window.localStorage.setItem('tomo:have', JSON.stringify(data.have));
+      }
+      if (Array.isArray(data.custom)) {
+        window.localStorage.setItem('tomo:custom', JSON.stringify(data.custom));
+      }
+      if (data.cooked && typeof data.cooked === 'object') {
+        window.localStorage.setItem('tomo:cooked', JSON.stringify(data.cooked));
+      }
+      if (Array.isArray(data.recipes)) {
+        for (const r of data.recipes) {
+          if (r && r.id && r.title) await saveLearnedRecipe(r);
+        }
+      }
+      setBackupStatus('Backup restored. Reloading Tomo…');
+      window.setTimeout(() => window.location.reload(), 600);
+    } catch {
+      setBackupStatus('Could not read that backup file.');
+    }
+  };
 
   const native = isNativeApp();
   const kind = platformKind();
@@ -306,6 +382,36 @@ export default function SystemSettings({
               Nib tunes meal ideas, seasonings and cooking style to home cooking
               from your country.
             </p>
+          </section>
+
+          <section className="border-t border-line pt-4">
+            <h3 className="text-body font-semibold text-ink">Dietary &amp; allergy rules</h3>
+            <p className="mb-2 mt-0.5 text-sm text-ink-mute text-pretty">
+              Nib, Pip, Pod and Pom respect these in every recipe and randomizer roll.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {DIETARY_OPTIONS.map((rule) => {
+                const list = Array.isArray(draft.dietary) ? draft.dietary : [];
+                const active = list.includes(rule);
+                return (
+                  <button
+                    key={rule}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      set({
+                        dietary: active
+                          ? list.filter((item) => item !== rule)
+                          : [...list, rule],
+                      })
+                    }
+                    className="ui-chip"
+                  >
+                    {rule}
+                  </button>
+                );
+              })}
+            </div>
           </section>
 
           <section className="border-t border-line pt-4">
@@ -686,6 +792,38 @@ export default function SystemSettings({
               Online answers need the latest version and an internet connection.
               Offline mode keeps working with the downloaded model.
             </p>
+          </section>
+
+          <section className="space-y-2 border-t border-line pt-4">
+            <h3 className="text-body font-semibold text-ink">Backup &amp; restore</h3>
+            <p className="text-sm text-ink-mute text-pretty">
+              Tomo has no account. Export your kitchen and saved recipes as a
+              JSON file before switching phones.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                className="ui-btn-secondary flex-1"
+              >
+                <IconDownload width={16} height={16} />
+                Export JSON
+              </button>
+              <label className="ui-btn-secondary flex-1 cursor-pointer text-center">
+                Import JSON
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleImportBackup}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+            {backupStatus && (
+              <p className="text-sm text-ink-mute text-pretty" role="status">
+                {backupStatus}
+              </p>
+            )}
           </section>
 
           <section className="space-y-2 border-t border-line pt-4">

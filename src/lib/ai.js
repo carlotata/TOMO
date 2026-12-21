@@ -46,6 +46,7 @@ export const SYSTEM_PROMPT = systemPrompt();
 export function localSystemPrompt({
   country = '',
   servings = DEFAULT_SERVINGS,
+  dietary = [],
   kitchen = '',
   randomStyle = '',
   name = 'Nib',
@@ -54,6 +55,10 @@ export function localSystemPrompt({
   const place = country
     ? `The cook is in ${country}. Use home cooking from ${country} when it fits.`
     : 'Use the cook\'s kitchen and a fitting cooking style.';
+  const dietLine =
+    Array.isArray(dietary) && dietary.length > 0
+      ? `Dietary rules (strict): ${dietary.join(', ')}. Never suggest ingredients that break these. `
+      : '';
   const kitchenLine = kitchen ? `Kitchen: ${kitchen}. ` : '';
   const randomLine = randomStyle
     ? `Randomizer style: ${randomStyle}. Pick ONE meal in this style. Do not ask questions and do not give a menu. `
@@ -62,6 +67,7 @@ export function localSystemPrompt({
     `You are ${name}, a warm cooking helper in Tomo. ` +
     `${place} ` +
     `Cook for ${people} ${people === 1 ? 'person' : 'people'}. ` +
+    dietLine +
     kitchenLine +
     randomLine +
     'Always reply with ONE complete recipe using the kitchen ingredients first. Plain text only (no markdown, no asterisks). Follow this exact layout:\n' +
@@ -105,12 +111,18 @@ export function buildPrompt({
   history = [],
   country = '',
   servings = DEFAULT_SERVINGS,
+  dietary = [],
   randomStyle = '',
   nameOf = defaultNameOf,
 }) {
   const lines = [];
   const people = clampServings(servings);
   if (country) lines.push(`Cook's country: ${country}.`);
+  if (Array.isArray(dietary) && dietary.length > 0) {
+    lines.push(
+      `Dietary rules (strict): ${dietary.join(', ')}. Never include ingredients that break these.`
+    );
+  }
   lines.push(
     `Cooking for: ${people} ${people === 1 ? 'person' : 'people'}. Set servings to ${people} and scale the amounts unless the cook says otherwise.`
   );
@@ -148,6 +160,7 @@ export function buildLocalMessages({
   history = [],
   country = '',
   servings = DEFAULT_SERVINGS,
+  dietary = [],
   randomStyle = '',
   nameOf = defaultNameOf,
   character = 'Nib',
@@ -162,6 +175,7 @@ export function buildLocalMessages({
   const system = localSystemPrompt({
     country,
     servings: people,
+    dietary,
     name: character,
   });
   const userLines = [];

@@ -35,6 +35,7 @@ export const DEFAULT_PREFS = {
   country: '',
   profileName: '',
   servings: DEFAULT_SERVINGS, // usual number of people the cook feeds; 1 to 12
+  dietary: [], // e.g. ['Vegetarian', 'Halal', 'No pork', 'Dairy-free', 'Nut-free', 'Gluten-free']
   learnRecipes: true, // save recipes Nib writes into the local cookbook
   mealReminders: false, // notify at breakfast, lunch and dinner
   onboarded: false,
@@ -69,6 +70,12 @@ export function normalizePrefs(stored) {
         ? stored.profileName.slice(0, 30)
         : '',
     servings: clampServings(stored.servings),
+    dietary: Array.isArray(stored.dietary)
+      ? stored.dietary
+          .filter((item) => typeof item === 'string' && item.trim())
+          .map((item) => item.trim().slice(0, 30))
+          .slice(0, 10)
+      : [],
     learnRecipes: stored.learnRecipes !== false,
     mealReminders: stored.mealReminders === true,
     onboarded: legacyOnboarded,

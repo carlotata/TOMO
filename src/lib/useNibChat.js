@@ -190,6 +190,7 @@ export function useNibChat({
         history,
         country: prefsNow.country,
         servings: prefsNow.servings,
+        dietary: prefsNow.dietary,
         randomStyle,
         nameOf,
         character: character.name,
@@ -205,6 +206,7 @@ export function useNibChat({
         history,
         country: prefsNow.country,
         servings: prefsNow.servings,
+        dietary: prefsNow.dietary,
         randomStyle,
         nameOf,
       });

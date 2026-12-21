@@ -184,15 +184,13 @@ public class TomoLlmPlugin extends Plugin {
             call.reject("modelId and url are required.");
             return;
         }
-        if (downloading) {
-            call.reject("A model download is already in progress.");
-            return;
-        }
+        // Single-threaded downloadExecutor queues multiple model downloads
+        // cleanly back-to-back instead of rejecting or splitting bandwidth.
         downloadCancelled.set(false);
-        downloading = true;
-        postDownloadNotification("Downloading Tomo Model", "Starting download…", 0, true);
 
         downloadExecutor.execute(() -> {
+            downloading = true;
+            postDownloadNotification("Downloading Tomo Model", "Starting download…", 0, true);
             HttpURLConnection conn = null;
             File target = modelFileFor(modelId);
             File part = new File(ggufDir(), sanitizeId(modelId) + ".gguf.part");

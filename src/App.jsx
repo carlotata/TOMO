@@ -1086,16 +1086,25 @@ export default function App() {
             </div>
 
             <div className="flex flex-none items-center gap-1.5">
-              {!isNativeApp() && (
-                <a
-                  href="https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-9 items-center rounded-md border border-cream/40 px-2.5 text-label font-bold uppercase tracking-[0.06em] text-cream transition-colors hover:bg-cream/15"
-                >
-                  Install
-                </a>
-              )}
+              {!isNativeApp() &&
+                (/Android/i.test(navigator.userAgent || '') ? (
+                  <a
+                    href="https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center rounded-md border border-cream/40 px-2.5 text-label font-bold uppercase tracking-[0.06em] text-cream transition-colors hover:bg-cream/15"
+                  >
+                    Install
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setOfflineOpen(true)}
+                    className="inline-flex min-h-11 items-center rounded-md border border-cream/40 px-2.5 text-label font-bold uppercase tracking-[0.06em] text-cream transition-colors hover:bg-cream/15"
+                  >
+                    Install
+                  </button>
+                ))}
               <button
                 type="button"
                 onClick={() => {

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFocusTrap } from '../lib/useFocusTrap.js';
 import {
   addCookTimerMinute,
@@ -56,10 +56,30 @@ export default function RecipeDrawer({
   const closeRef = useRef(null);
   useFocusTrap(panelRef, trapFocus, closeRef);
   const timer = useCookTimer();
+  const [scaledServes, setScaledServes] = useState(recipe.serves || 2);
+  const [copiedMissing, setCopiedMissing] = useState(false);
+
+  useEffect(() => {
+    setScaledServes(recipe.serves || 2);
+    setCopiedMissing(false);
+  }, [recipe.id, recipe.serves]);
 
   const accent = recipe.accent || '#ffe7da';
   const missing = recipe.ingredients.filter((id) => !have.has(id));
   const haveCount = recipe.ingredients.length - missing.length;
+
+  const copyMissing = async () => {
+    const names = missing.map((id) => nameOf(id)).filter(Boolean);
+    if (!names.length) return;
+    const text = `${recipe.title} — missing:\n${names.map((n) => `- ${n}`).join('\n')}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMissing(true);
+      window.setTimeout(() => setCopiedMissing(false), 2000);
+    } catch {
+      // Clipboard unavailable.
+    }
+  };
   const created = formatDate(recipe.createdAt);
   const cooked = Boolean(cookedAt);
   const timerForThis = timer && timer.recipeId === recipe.id;
@@ -127,8 +147,29 @@ export default function RecipeDrawer({
                 <dt className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
                   Serves
                 </dt>
-                <dd className="mt-0.5 text-body font-semibold tabular text-ink">
-                  {recipe.serves}
+                <dd className="mt-0.5 flex items-center gap-1.5 text-body font-semibold tabular text-ink">
+                  <button
+                    type="button"
+                    onClick={() => setScaledServes((s) => Math.max(1, s - 1))}
+                    aria-label="Decrease servings"
+                    className="grid size-6 place-items-center rounded border border-line-strong text-sm hover:border-ink"
+                  >
+                    −
+                  </button>
+                  <span>{scaledServes}</span>
+                  <button
+                    type="button"
+                    onClick={() => setScaledServes((s) => Math.min(12, s + 1))}
+                    aria-label="Increase servings"
+                    className="grid size-6 place-items-center rounded border border-line-strong text-sm hover:border-ink"
+                  >
+                    +
+                  </button>
+                  {scaledServes !== recipe.serves && (
+                    <span className="text-label font-bold text-basil">
+                      {(scaledServes / Math.max(1, recipe.serves)).toFixed(1).replace(/\.0$/, '')}×
+                    </span>
+                  )}
                 </dd>
               </div>
               <div className="bg-paper px-2.5 py-2.5 max-[359px]:px-2 max-[359px]:py-2">
@@ -283,6 +324,20 @@ export default function RecipeDrawer({
                 {haveCount} of {recipe.ingredients.length} in your kitchen
               </span>
             </h3>
+            {missing.length > 0 && (
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <p className="text-sm text-ink-mute">
+                  Missing {missing.length} {missing.length === 1 ? 'item' : 'items'}
+                </p>
+                <button
+                  type="button"
+                  onClick={copyMissing}
+                  className="ui-btn-secondary !min-h-9 !px-2.5 !text-sm"
+                >
+                  {copiedMissing ? 'Copied!' : 'Copy missing items'}
+                </button>
+              </div>
+            )}
             <ul className="mt-2.5 list-none border-t border-line p-0">
               {recipe.ingredients.map((id) => {
                 const got = have.has(id);
