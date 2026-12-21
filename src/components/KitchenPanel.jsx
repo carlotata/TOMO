@@ -61,6 +61,8 @@ export default memo(function KitchenPanel({
   const q = query.trim();
   const qLower = q.toLowerCase();
 
+  const localStaples = useMemo(() => countryStaplesFor(country), [country]);
+
   useEffect(() => {
     if (categoryFilter === 'custom' && customItems.length === 0) {
       setCategoryFilter('all');
@@ -72,8 +74,6 @@ export default memo(function KitchenPanel({
   useEffect(() => {
     if (!hasAnything && view === 'mine') setView('all');
   }, [hasAnything, view]);
-
-  const localStaples = useMemo(() => countryStaplesFor(country), [country]);
 
   const baseGroups = useMemo(() => {
     const list = [];
