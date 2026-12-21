@@ -64,8 +64,10 @@ export default memo(function KitchenPanel({
   useEffect(() => {
     if (categoryFilter === 'custom' && customItems.length === 0) {
       setCategoryFilter('all');
+    } else if (categoryFilter === 'local' && localStaples.length === 0) {
+      setCategoryFilter('all');
     }
-  }, [categoryFilter, customItems.length]);
+  }, [categoryFilter, customItems.length, localStaples.length]);
 
   useEffect(() => {
     if (!hasAnything && view === 'mine') setView('all');
@@ -326,7 +328,7 @@ export default memo(function KitchenPanel({
                             : 'border-line-strong bg-paper hover:border-ink'
                         }`}
                       >
-                        {custom || group.isLocal ? (
+                        {custom ? (
                           <span
                             className="grid size-12 place-items-center rounded-lg bg-panel font-display text-title font-extrabold uppercase leading-none text-ink-deep"
                             aria-hidden="true"

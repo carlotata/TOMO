@@ -64,7 +64,7 @@ const FEATURES = [
   {
     mark: '01',
     title: 'Tick your kitchen',
-    body: `Pick from ${INGREDIENTS.length} everyday ingredients in ${GROUPS.length} groups, including basics like salt, vinegar, soy sauce, garlic and onion. Accordion or image tiles, your choice.`,
+    body: `Pick from ${INGREDIENTS.length} everyday ingredients in ${GROUPS.length} groups plus your home country’s local staples (like Magic Sarap, Vetsin, Calamansi, Miso, or Gochujang). Accordion or image tiles, your choice.`,
     Icon: IconKitchen,
   },
   {
@@ -76,7 +76,7 @@ const FEATURES = [
   {
     mark: '03',
     title: 'Ask Nib anything',
-    body: 'Chat about what to cook, swaps, timing or meal ideas. Online mode uses Tomo Cloud; Offline mode uses the Tomo Model on your device. Save recipes Nib writes to your own list.',
+    body: 'Chat about what to cook, swaps, timing or meal ideas with your dietary and allergy rules respected. Scale servings, copy missing items to a grocery list, and back up your recipes as JSON.',
     Icon: IconChat,
   },
 ];
@@ -755,10 +755,10 @@ export default function Landing() {
               Cooking that fits your country
             </h2>
             <p className="mt-1.5 max-w-[62ch] text-sm text-ink-soft text-pretty">
-              Tell Tomo your country in onboarding or Settings. Nib adjusts meal
-              ideas, seasonings and cooking style to home cooking from where you
-              live, and it remembers everyday basics such as salt, pepper,
-              vinegar, cooking oil, soy sauce, garlic and onion.
+              Tell Tomo your country in onboarding or Settings. Your Kitchen
+              adds a badged Local staples section for your home country, and
+              Nib tunes meal ideas, seasonings, and dietary rules to how you
+              actually cook at home.
             </p>
           </div>
         </section>

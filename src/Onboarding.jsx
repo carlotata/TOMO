@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { COUNTRIES, guessCountry } from './lib/countries.js';
-import { INGREDIENT_MAP, ingredientImage } from './lib/ingredients.js';
+import { INGREDIENT_MAP, countryStaplesFor, ingredientImage } from './lib/ingredients.js';
 import { MODEL_TIERS } from './lib/localModel.js';
 import { isNativeApp } from './lib/platform.js';
 import { requestNotificationPermission } from './lib/reminders.js';
@@ -43,6 +43,15 @@ const STARTER_PICKS = [
   'milk',
   'bread',
   'potato',
+];
+
+const DIETARY_OPTIONS = [
+  'Vegetarian',
+  'Halal',
+  'No pork',
+  'Dairy-free',
+  'Nut-free',
+  'Gluten-free',
 ];
 
 const STEPS = ['kitchen', 'country', 'style', 'mode'];
@@ -94,6 +103,7 @@ export default function Onboarding({
   const [name, setName] = useState('');
   const [servings, setServings] = useState(DEFAULT_SERVINGS);
   const [country, setCountry] = useState(() => guessCountry());
+  const [dietary, setDietary] = useState([]);
   const [picked, setPicked] = useState(() => new Set());
   const [kitchenStyle, setKitchenStyle] = useState('accordion');
   const [mode, setMode] = useState('online');
@@ -211,6 +221,7 @@ export default function Onboarding({
       profileName: cleanName,
       servings,
       country,
+      dietary,
       chatEngine: wantsOffline ? 'offline' : 'online',
       kitchenStyle,
       modelTier: offlineSupported ? modelTier : 'lite',
@@ -399,6 +410,79 @@ export default function Onboarding({
                   ...COUNTRIES.map((item) => ({ value: item.name, label: item.name })),
                 ]}
               />
+
+              {countryStaplesFor(country).length > 0 && (
+                <fieldset className="mt-5 border-0 p-0">
+                  <legend className="flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <span className="flex items-center gap-2 ui-label">
+                      Local staples · {country}
+                      <span className="rounded bg-basil-tint px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] text-basil-deep">
+                        Home
+                      </span>
+                    </span>
+                    <span className="text-label font-semibold text-ink-mute">
+                      Tap any you keep on hand
+                    </span>
+                  </legend>
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    {countryStaplesFor(country).map((item) => {
+                      const active = picked.has(item.id);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => togglePick(item.id)}
+                          className={`relative flex min-h-[92px] flex-col items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 text-center transition-colors active:scale-[0.98] ${
+                            active
+                              ? 'border-basil bg-basil-tint shadow-[inset_0_0_0_1px_var(--color-basil)] hover:bg-basil-tint-hover'
+                              : 'border-line-strong bg-paper hover:border-ink'
+                          }`}
+                        >
+                          <img
+                            src={ingredientImage(item.id)}
+                            alt=""
+                            loading="lazy"
+                            draggable="false"
+                            className="size-12 flex-none select-none object-contain"
+                          />
+                          <span
+                            className={`text-[12px] font-semibold leading-tight ${
+                              active ? 'text-ink' : 'text-ink-soft'
+                            }`}
+                          >
+                            {item.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
+
+              <fieldset className="mt-5 border-0 p-0">
+                <legend className="ui-label">Dietary &amp; allergy rules (optional)</legend>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {DIETARY_OPTIONS.map((rule) => {
+                    const active = dietary.includes(rule);
+                    return (
+                      <button
+                        key={rule}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          setDietary((prev) =>
+                            active ? prev.filter((r) => r !== rule) : [...prev, rule]
+                          )
+                        }
+                        className="ui-chip"
+                      >
+                        {rule}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
 
               <div className="mt-4 rounded-xl border border-line-strong bg-panel p-4">
                 <p className="ui-label">What changes</p>

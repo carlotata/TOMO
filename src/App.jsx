@@ -667,6 +667,7 @@ export default function App() {
     profileName,
     servings,
     country,
+    dietary,
     chatEngine,
     kitchenStyle,
     modelTier,
@@ -679,6 +680,7 @@ export default function App() {
       profileName,
       servings: clampServings(servings),
       country,
+      dietary: Array.isArray(dietary) ? dietary : [],
       chatEngine,
       kitchenStyle: kitchenStyle === 'images' ? 'images' : 'accordion',
       modelTier:
