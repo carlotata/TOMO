@@ -26,6 +26,21 @@ const SUPPORT_NOTE = {
   error: 'Offline Tomo Model is not available on this device. Online mode still works here.',
 };
 
+const UNIVERSAL_BASICS = [
+  'egg',
+  'rice',
+  'onion',
+  'garlic',
+  'tomato',
+  'chicken',
+  'soy sauce',
+  'cooking oil',
+  'vinegar',
+  'salt',
+  'black pepper',
+  'sugar',
+];
+
 const DIETARY_OPTIONS = [
   'Vegetarian',
   'Halal',
@@ -279,9 +294,7 @@ export default function Onboarding({
                     Cook from what you have
                   </h1>
                   <p className="mt-2 max-w-[48ch] text-body text-ink-soft text-pretty">
-                    Hi, I am Nib. Tell me your name and how many people you cook
-                    for, then you will land straight in your Kitchen to tick
-                    what you have. Takes under a minute.
+                    Hi, I am Nib. Set your name and usual servings.
                   </p>
                 </div>
               </div>
@@ -305,11 +318,6 @@ export default function Onboarding({
               <div className="mt-5">
                 <ServingsStepper value={servings} onChange={setServings} />
               </div>
-              <p className="mt-4 flex items-start gap-2 text-sm text-ink-mute text-pretty">
-                <IconKitchen width={16} height={16} className="mt-0.5 flex-none" />
-                You can tick your ingredients and everyday basics right inside
-                Kitchen as soon as setup finishes.
-              </p>
             </div>
           )}
 
@@ -325,8 +333,7 @@ export default function Onboarding({
                 Where are you cooking?
               </h1>
               <p className="mt-2 max-w-[48ch] text-body text-ink-soft text-pretty">
-                Nib tunes meal ideas, seasonings and cooking style to home
-                cooking from your country. You can change this later in Menu.
+                Tunes recipes and local staples to your home kitchen.
               </p>
 
               <label htmlFor="onboarding-country" className="ui-label mt-6 block">
@@ -395,6 +402,49 @@ export default function Onboarding({
               )}
 
               <fieldset className="mt-5 border-0 p-0">
+                <legend className="flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <span className="ui-label">Universal basics</span>
+                  <span className="text-label font-semibold text-ink-mute" role="status">
+                    {picked.size === 0 ? 'Optional' : `${picked.size} picked`}
+                  </span>
+                </legend>
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  {UNIVERSAL_BASICS.map((id) => {
+                    const item = INGREDIENT_MAP[id];
+                    const active = picked.has(id);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => togglePick(id)}
+                        className={`relative flex min-h-[92px] flex-col items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 text-center transition-colors active:scale-[0.98] ${
+                          active
+                            ? 'border-basil bg-basil-tint shadow-[inset_0_0_0_1px_var(--color-basil)] hover:bg-basil-tint-hover'
+                            : 'border-line-strong bg-paper hover:border-ink'
+                        }`}
+                      >
+                        <img
+                          src={ingredientImage(id)}
+                          alt=""
+                          loading="lazy"
+                          draggable="false"
+                          className="size-12 flex-none select-none object-contain"
+                        />
+                        <span
+                          className={`text-[12px] font-semibold leading-tight ${
+                            active ? 'text-ink' : 'text-ink-soft'
+                          }`}
+                        >
+                          {item?.name || id}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <fieldset className="mt-5 border-0 p-0">
                 <legend className="ui-label">Dietary &amp; allergy rules (optional)</legend>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {DIETARY_OPTIONS.map((rule) => {
@@ -417,26 +467,6 @@ export default function Onboarding({
                   })}
                 </div>
               </fieldset>
-
-              <div className="mt-4 rounded-xl border border-line-strong bg-panel p-4">
-                <p className="ui-label">What changes</p>
-                <ul className="mt-2 list-none space-y-2 border-t border-line p-0 pt-2 text-sm text-ink-soft">
-                  <li className="flex items-start gap-2">
-                    <IconCheck width={14} height={14} className="mt-1 flex-none text-basil" />
-                    {country
-                      ? `Meal ideas lean toward home cooking from ${country}.`
-                      : 'Pick a country for ideas that fit your home cooking.'}
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <IconCheck width={14} height={14} className="mt-1 flex-none text-basil" />
-                    Seasonings and techniques match what you cook locally.
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <IconCheck width={14} height={14} className="mt-1 flex-none text-basil" />
-                    The randomizer rolls a style that works with your list.
-                  </li>
-                </ul>
-              </div>
             </div>
           )}
 
