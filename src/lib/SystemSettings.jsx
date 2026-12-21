@@ -241,12 +241,12 @@ export default function SystemSettings({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`menu-panel absolute inset-x-0 top-0 mx-auto flex w-full max-w-[560px] origin-top flex-col overflow-hidden rounded-b-2xl border-x border-b border-line-strong bg-paper shadow-[0_28px_48px_-24px_var(--color-drawer-shadow)] sm:left-auto sm:mx-0 sm:w-[440px] ${
-          closing ? 'menu-panel-out' : ''
+        className={`absolute inset-x-0 bottom-0 flex w-full origin-top flex-col overflow-hidden bg-paper sm:bottom-auto sm:left-auto sm:mx-0 sm:w-[440px] sm:rounded-b-2xl sm:border-x sm:border-b sm:border-line-strong sm:shadow-[0_28px_48px_-24px_var(--color-drawer-shadow)] ${
+          closing ? 'landing-menu-out sm:menu-panel-out' : 'landing-menu sm:menu-panel'
         }`}
         style={{
           top: topOffset,
-          maxHeight: `calc(100dvh - ${topOffset}px - var(--sa-bottom) - 8px)`,
+          maxHeight: `calc(100dvh - ${topOffset}px)`,
         }}
         role="dialog"
         aria-modal="true"
