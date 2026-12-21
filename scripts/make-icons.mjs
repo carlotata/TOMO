@@ -9,32 +9,36 @@ const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, '..', 'public');
 
 const SPRITE = [
-  '......gg......',
-  '.....gggg.....',
-  '......gg......',
-  '...rrrrrrrr...',
-  '..rrrrrrrrrr..',
-  '.rrrrrrrrrrrr.',
-  '.rrccccccccrr.',
-  '.rrccccccccrr.',
-  '.rrccccccccrr.',
-  '.rrccckkcccrr.',
-  '.rrrrrrrrrrrr.',
-  '..rrrrrrrrrr..',
-  '...rr....rr...',
-  '...dd....dd...',
+  '.......gg.......',
+  '.....gggggg.....',
+  '....gg.gg.gg....',
+  '...rrrrrrrrrr...',
+  '..rhrrrrrrrrrr..',
+  '.rrrrrrrrrrrrrr.',
+  '.rrccccccccccrr.',
+  '.rrccccccccccrr.',
+  '.rrccccccccccrr.',
+  '.rrccccccccccrr.',
+  '.rrcccckkccccrr.',
+  '.rrrrrrrrrrrrrr.',
+  '..rrrrrrrrrrrr..',
+  '...drrrrrrrrd...',
+  '....rr....rr....',
+  '....dd....dd....',
 ];
+const SPRITE_SIZE = SPRITE.length;
 const PALETTE = {
   r: [0xc3, 0x30, 0x0f],
   d: [0x9d, 0x26, 0x0c],
+  h: [0xff, 0xe7, 0xda],
   c: [0xff, 0xf9, 0xf2],
   k: [0x16, 0x21, 0x1b],
   g: [0x1d, 0x6b, 0x46],
 };
 // Extra ink pixels drawn over the grid: two eyes, and the mouth is the two k cells.
 const EYES = [
-  [4, 7, 2, 2],
-  [8, 7, 2, 2],
+  [5, 7, 2, 2],
+  [9, 7, 2, 2],
 ];
 const RED = [0xc3, 0x30, 0x0f];
 const CREAM = [0xff, 0xf9, 0xf2];
@@ -88,7 +92,7 @@ function renderRgba(size, maskable) {
           if (insideRoundRect(dx, dy, tile.x, tile.y, tile.w, tile.h, tile.r)) color = CREAM;
           const nx = (dx - sp.t) / sp.s;
           const ny = (dy - sp.t) / sp.s;
-          if (nx >= 0 && ny >= 0 && nx < 14 && ny < 14) {
+          if (nx >= 0 && ny >= 0 && nx < SPRITE_SIZE && ny < SPRITE_SIZE) {
             const cx = Math.floor(nx);
             const cy = Math.floor(ny);
             const cell = cellMap.get(cx + ',' + cy);
@@ -206,7 +210,7 @@ function crc32(buf) {
 // Transparent PNG export of the pixel sprite, matching src/lib/Nib.jsx.
 function renderNib(size) {
   const cell = Math.floor(size / 16);
-  const offset = Math.floor((size - cell * 14) / 2);
+  const offset = Math.floor((size - cell * SPRITE_SIZE) / 2);
   const rgba = Buffer.alloc(size * size * 4);
   const ink = [0x16, 0x21, 0x1b];
   const cellMap = new Map();
@@ -220,8 +224,8 @@ function renderNib(size) {
     for (let yy = ey; yy < ey + 2; yy++)
       for (let xx = ex; xx < ex + 2; xx++) cellMap.set(xx + ',' + yy, ink);
   });
-  for (let cy = 0; cy < 14; cy++) {
-    for (let cx = 0; cx < 14; cx++) {
+  for (let cy = 0; cy < SPRITE_SIZE; cy++) {
+    for (let cx = 0; cx < SPRITE_SIZE; cx++) {
       const color = cellMap.get(cx + ',' + cy);
       if (!color) continue;
       const x0 = offset + cx * cell;
@@ -300,7 +304,7 @@ function renderAndroidIcon(size, maskable, transparentBg) {
           if (insideRoundRect(dx, dy, tile.x, tile.y, tile.w, tile.h, tile.r)) color = CREAM;
           const nx = (dx - sp.t) / sp.s;
           const ny = (dy - sp.t) / sp.s;
-          if (nx >= 0 && ny >= 0 && nx < 14 && ny < 14) {
+          if (nx >= 0 && ny >= 0 && nx < SPRITE_SIZE && ny < SPRITE_SIZE) {
             const cx = Math.floor(nx);
             const cy = Math.floor(ny);
             const cell = cellMap.get(cx + ',' + cy);
@@ -336,9 +340,9 @@ function renderSplash(width, height) {
   }
   // Draw Nib centered, scaled to ~22% of the shorter side.
   const minSide = Math.min(width, height);
-  const cell = Math.max(1, Math.floor(minSide * 0.22 / 14));
-  const spriteW = cell * 14;
-  const spriteH = cell * 14;
+  const cell = Math.max(1, Math.floor(minSide * 0.22 / SPRITE_SIZE));
+  const spriteW = cell * SPRITE_SIZE;
+  const spriteH = cell * SPRITE_SIZE;
   const offsetX = Math.floor((width - spriteW) / 2);
   const offsetY = Math.floor((height - spriteH) / 2);
   const cellMap = new Map();
@@ -352,8 +356,8 @@ function renderSplash(width, height) {
     for (let yy = ey; yy < ey + 2; yy++)
       for (let xx = ex; xx < ex + 2; xx++) cellMap.set(xx + ',' + yy, ink);
   });
-  for (let cy = 0; cy < 14; cy++) {
-    for (let cx = 0; cx < 14; cx++) {
+  for (let cy = 0; cy < SPRITE_SIZE; cy++) {
+    for (let cx = 0; cx < SPRITE_SIZE; cx++) {
       const color = cellMap.get(cx + ',' + cy);
       if (!color) continue;
       for (let py = 0; py < cell; py++) {

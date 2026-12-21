@@ -186,7 +186,12 @@ export default function ChatSettings({
           />
           {busyOtherTier && (
             <p className="mt-1.5 text-label font-semibold text-ink-mute" role="status">
-              {dl.tier} is {dl.phase}. Switch back to view or cancel.
+              {dl.tier === 'full'
+                ? 'Full (Pom)'
+                : dl.tier === 'balanced'
+                  ? 'Balanced (Pod)'
+                  : 'Lite (Pip)'}{' '}
+              is {dl.phase}. Switch back to view or cancel.
             </p>
           )}
         </div>

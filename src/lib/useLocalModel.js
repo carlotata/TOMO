@@ -127,7 +127,9 @@ export function useLocalModel(tier = 'lite', enabled = true, warm = false) {
       }
       try {
         await ensureEngine(target);
-        setCached(true);
+        if (modelRef.current && idsForModel(modelRef.current).includes(target.id)) {
+          setCached(true);
+        }
         return { ok: true };
       } catch (error) {
         if (error?.code === 'superseded') {

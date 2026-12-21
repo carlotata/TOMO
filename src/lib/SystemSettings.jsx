@@ -362,22 +362,26 @@ export default function SystemSettings({
               </h3>
               <span
                 className={`text-label font-bold uppercase tracking-[0.07em] ${
-                  cached || modelBusy
-                    ? 'text-basil'
-                    : modelFailed
-                      ? 'text-tomato-deep'
-                      : 'text-ink-mute'
+                  tierChanged
+                    ? 'text-ink-mute'
+                    : cached || modelBusy
+                      ? 'text-basil'
+                      : modelFailed
+                        ? 'text-tomato-deep'
+                        : 'text-ink-mute'
                 }`}
               >
-                {loadingModel
-                  ? `Loading · ${pct}%`
-                  : downloadingModel
-                    ? `Downloading · ${pct}%`
-                    : cached
-                      ? 'Downloaded'
-                      : modelFailed
-                        ? 'Download failed'
-                        : 'Not downloaded'}
+                {tierChanged
+                  ? 'Save to switch'
+                  : loadingModel
+                    ? `Loading · ${pct}%`
+                    : downloadingModel
+                      ? `Downloading · ${pct}%`
+                      : cached
+                        ? 'Downloaded'
+                        : modelFailed
+                          ? 'Download failed'
+                          : 'Not downloaded'}
               </span>
             </div>
             <p className="text-sm text-ink-mute text-pretty">
@@ -471,19 +475,26 @@ export default function SystemSettings({
                     </button>
                   </div>
                 ) : cached ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="min-w-0 flex-1 text-sm text-ink-soft text-pretty">
-                      {model.label} is saved on this device ({model.sizeText}). It works with no internet.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={remove}
-                      className="ui-btn-secondary text-tomato-deep hover:border-tomato"
-                    >
-                      <IconTrash width={16} height={16} />
-                      Delete model
-                    </button>
-                  </div>
+                  <>
+                    {tierChanged && (
+                      <p className="text-sm text-ink-soft text-pretty" role="status">
+                        Save changes first to switch model size.
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="min-w-0 flex-1 text-sm text-ink-soft text-pretty">
+                        {model.label} is saved on this device ({model.sizeText}). It works with no internet.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={remove}
+                        className="ui-btn-secondary text-tomato-deep hover:border-tomato"
+                      >
+                        <IconTrash width={16} height={16} />
+                        Delete model
+                      </button>
+                    </div>
+                  </>
                 ) : (
                   <>
                     {modelFailed && (
