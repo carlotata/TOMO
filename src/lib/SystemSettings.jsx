@@ -371,58 +371,64 @@ export default function SystemSettings({
                         : 'text-ink-mute'
                 }`}
               >
-                {tierChanged
-                  ? 'Save to switch'
-                  : loadingModel
-                    ? `Loading · ${pct}%`
-                    : downloadingModel
-                      ? `Downloading · ${pct}%`
-                      : cached
-                        ? 'Downloaded'
-                        : modelFailed
-                          ? 'Download failed'
-                          : 'Not downloaded'}
+                {support.phase === 'unsupported'
+                  ? support.reason === 'apk-update-needed'
+                    ? 'APK update needed'
+                    : 'Android APK only'
+                  : tierChanged
+                    ? 'Save to switch'
+                    : loadingModel
+                      ? `Loading · ${pct}%`
+                      : downloadingModel
+                        ? `Downloading · ${pct}%`
+                        : cached
+                          ? 'Downloaded'
+                          : modelFailed
+                            ? 'Download failed'
+                            : 'Not downloaded'}
               </span>
             </div>
             <p className="text-sm text-ink-mute text-pretty">
               Pick the size before you download. Lite (Pip) is fastest, Balanced (Pod)
               is the everyday mix, and Full (Pom) is smarter but needs more space and memory.
             </p>
-            <div role="group" aria-label="Tomo Model size" className="grid gap-2">
-              {MODEL_TIERS.map((tier) => {
-                const active = draft.modelTier === tier.id;
-                return (
-                  <button
-                    key={tier.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => set({ modelTier: tier.id })}
-                    className={`flex min-h-12 items-start gap-3 rounded-lg border-2 px-3 py-2.5 text-left transition-colors ${
-                      active ? 'border-ink bg-panel' : 'border-line bg-paper hover:border-line-strong'
-                    }`}
-                  >
-                    <span
-                      className={`mt-1 grid size-4 flex-none place-items-center rounded-full border-2 ${
-                        active ? 'border-ink' : 'border-tally'
+            {support.phase !== 'unsupported' && (
+              <div role="group" aria-label="Tomo Model size" className="grid gap-2">
+                {MODEL_TIERS.map((tier) => {
+                  const active = draft.modelTier === tier.id;
+                  return (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => set({ modelTier: tier.id })}
+                      className={`flex min-h-12 items-start gap-3 rounded-lg border-2 px-3 py-2.5 text-left transition-colors ${
+                        active ? 'border-ink bg-panel' : 'border-line bg-paper hover:border-line-strong'
                       }`}
-                      aria-hidden="true"
                     >
-                      {active && <span className="size-2 rounded-full bg-ink" />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-                        <span className="text-sm font-semibold text-ink">
-                          {tier.label} · {tier.sizeText}
+                      <span
+                        className={`mt-1 grid size-4 flex-none place-items-center rounded-full border-2 ${
+                          active ? 'border-ink' : 'border-tally'
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {active && <span className="size-2 rounded-full bg-ink" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+                          <span className="text-sm font-semibold text-ink">
+                            {tier.label} · {tier.sizeText}
+                          </span>
+                        </span>
+                        <span className="mt-0.5 block text-sm text-ink-soft text-pretty">
+                          {tier.description}
                         </span>
                       </span>
-                      <span className="mt-0.5 block text-sm text-ink-soft text-pretty">
-                        {tier.description}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {support.phase === 'checking' && (
               <p className="flex items-center gap-2 text-sm text-ink-mute" role="status">
@@ -432,7 +438,9 @@ export default function SystemSettings({
             )}
             {support.phase === 'unsupported' && (
               <p className="text-sm text-ink-soft text-pretty">
-                This device cannot run the Tomo Model. Online mode still works.
+                {support.reason === 'apk-update-needed'
+                  ? 'Update to the latest Android app (APK) to use the offline Tomo Model. Online mode still works.'
+                  : 'Offline Tomo Model runs natively in the Android app (APK). Online mode works here.'}
               </p>
             )}
             {support.phase === 'ready' && model && (
@@ -465,9 +473,7 @@ export default function SystemSettings({
                         dl.text ||
                           (loadingModel
                             ? `Loading ${model.label} into memory…`
-                            : native
-                              ? 'Downloading in the background. You can keep using Tomo.'
-                              : 'Keep this tab open while the model downloads. You can use Tomo once it finishes.')
+                            : 'Keep Tomo open while the model downloads. You can use Tomo once it finishes.')
                       ).slice(0, 160)}
                     </p>
                     <button type="button" onClick={cancel} className="ui-btn-secondary mt-2.5">
@@ -584,9 +590,9 @@ export default function SystemSettings({
               <p className="text-sm text-ink-mute text-pretty">
                 You are using {platformName(kind)}. The website works offline in
                 your browser and can be installed to your home screen as a PWA.
-                The separate Android app (APK) adds the Android Back button,
-                background model downloads with a notification, and meal alarms
-                when Tomo is closed.
+                The separate Android app (APK) adds native offline AI answers
+                (Tomo Model), the Android Back button, and meal alarms when
+                Tomo is closed.
               </p>
               <a
                 href={APK_URL}

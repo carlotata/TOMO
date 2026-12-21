@@ -210,15 +210,13 @@ export default function ChatPanel({
                 ? 'Switch to Online mode in Chat settings to chat with Nib.'
                 : `It downloads once, then works with no internet. Until then ${activeChar.name} asks you to download it or switch to Online mode.`}
             </p>
-            {support.phase !== 'unsupported' && (
-              <button
-                type="button"
-                onClick={() => setSheet('settings')}
-                className="ui-link mt-1"
-              >
-                Open chat settings
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setSheet('settings')}
+              className="ui-link mt-1"
+            >
+              Open chat settings
+            </button>
           </div>
         )}
 

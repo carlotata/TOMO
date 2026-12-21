@@ -117,14 +117,19 @@ export default function ChatSettings({
     if (next === 'online') release();
   };
 
+  const unsupported = support.phase === 'unsupported';
   const modeText =
     mode === 'online'
       ? online
         ? 'Uses Tomo Cloud (internet required).'
-        : 'No connection. Switch to Offline or reconnect.'
-      : cached
-        ? `On-device · ${offlineChar.name} · works offline.`
-        : `Download ${offlineChar.name} below for offline answers.`;
+        : unsupported
+          ? 'No connection. Reconnect for Online mode (offline AI runs in the Android APK).'
+          : 'No connection. Switch to Offline or reconnect.'
+      : unsupported
+        ? 'Offline AI runs natively in the Android app (APK). Switch to Online mode above.'
+        : cached
+          ? `On-device · ${offlineChar.name} · works offline.`
+          : `Download ${offlineChar.name} below for offline answers.`;
 
   return (
     <div className="space-y-5 text-ink">
@@ -158,39 +163,45 @@ export default function ChatSettings({
               cached || busyModel ? 'text-basil' : failed ? 'text-tomato-deep' : 'text-ink-mute'
             }`}
           >
-            {loading
-              ? `Loading · ${pct}%`
-              : downloading
-                ? `Downloading · ${pct}%`
-                : cached
-                  ? 'Downloaded'
-                  : failed
-                    ? 'Failed'
-                    : 'Not downloaded'}
+            {unsupported
+              ? support.reason === 'apk-update-needed'
+                ? 'APK update needed'
+                : 'Android APK only'
+              : loading
+                ? `Loading · ${pct}%`
+                : downloading
+                  ? `Downloading · ${pct}%`
+                  : cached
+                    ? 'Downloaded'
+                    : failed
+                      ? 'Failed'
+                      : 'Not downloaded'}
           </span>
         </div>
 
-        <div className="mt-2.5">
-          <ModelTierPicker
-            value={activeTier}
-            onChange={(value) => updatePrefs({ modelTier: value })}
-            options={[
-              { id: 'lite', label: 'Lite · Pip', size: '~270 MB', hint: 'Fastest · lowest memory' },
-              { id: 'balanced', label: 'Balanced · Pod', size: '~400 MB', hint: 'Best everyday mix' },
-              { id: 'full', label: 'Full · Pom', size: '~1.0 GB', hint: 'Best quality · more RAM' },
-            ]}
-          />
-          {busyOtherTier && (
-            <p className="mt-1.5 text-label font-semibold text-ink-mute" role="status">
-              {dl.tier === 'full'
-                ? 'Full (Pom)'
-                : dl.tier === 'balanced'
-                  ? 'Balanced (Pod)'
-                  : 'Lite (Pip)'}{' '}
-              is {dl.phase}. Switch back to view or cancel.
-            </p>
-          )}
-        </div>
+        {!unsupported && (
+          <div className="mt-2.5">
+            <ModelTierPicker
+              value={activeTier}
+              onChange={(value) => updatePrefs({ modelTier: value })}
+              options={[
+                { id: 'lite', label: 'Lite · Pip', size: '~270 MB', hint: 'Fastest · lowest memory' },
+                { id: 'balanced', label: 'Balanced · Pod', size: '~400 MB', hint: 'Best everyday mix' },
+                { id: 'full', label: 'Full · Pom', size: '~1.0 GB', hint: 'Best quality · more RAM' },
+              ]}
+            />
+            {busyOtherTier && (
+              <p className="mt-1.5 text-label font-semibold text-ink-mute" role="status">
+                {dl.tier === 'full'
+                  ? 'Full (Pom)'
+                  : dl.tier === 'balanced'
+                    ? 'Balanced (Pod)'
+                    : 'Lite (Pip)'}{' '}
+                is {dl.phase}. Switch back to view or cancel.
+              </p>
+            )}
+          </div>
+        )}
 
         {support.phase === 'checking' && (
           <p className="mt-2 text-sm text-ink-mute" role="status">
@@ -235,9 +246,7 @@ export default function ChatSettings({
                     dl.text ||
                       (loading
                         ? `Loading ${model.label} into memory…`
-                        : native
-                          ? 'Downloading in the background. You can keep using Tomo.'
-                          : 'Keep this tab open while the model downloads. You can use Tomo once it finishes.')
+                        : 'Keep Tomo open while the model downloads. You can use Tomo once it finishes.')
                   ).slice(0, 160)}
                 </p>
                 <button type="button" onClick={cancel} className="ui-btn-secondary mt-2.5">
@@ -267,10 +276,8 @@ export default function ChatSettings({
             ) : (
               <>
                 <p className="text-sm text-ink-soft text-pretty">
-                  {model.label} · {model.sizeText} one-time download.
-                  {native
-                    ? ' Keeps downloading in the background.'
-                    : ' Keep this tab open.'}
+                  {model.label} · {model.sizeText} one-time download. Keep Tomo
+                  open while it downloads.
                 </p>
                 {failed && (
                   <div role="alert" className="rounded-lg border border-tomato bg-tomato/5 px-3 py-2.5">
@@ -291,7 +298,7 @@ export default function ChatSettings({
                     className="ui-btn-primary"
                   >
                     <IconDownload width={16} height={16} />
-                    {failed ? 'Try download again' : `Download Tomo Model · ${model.sizeText}`}
+                    {failed ? 'Try download again' : `Download ${model.label} · ${model.sizeText}`}
                   </button>
                 </div>
                 {!online && (

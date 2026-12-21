@@ -365,7 +365,7 @@ export default function Landing() {
             className="flex min-w-0 items-center gap-2.5"
           >
             <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-11">
-              <Nib size={34} title="Nib, the Tomo kitchen sprite" />
+              <Nib size={32} title="Nib, the Tomo kitchen sprite" />
             </span>
             <span className="min-w-0">
               <span className="block font-display text-hero-sm font-extrabold uppercase leading-none tracking-[0.015em] text-cream">
@@ -773,9 +773,9 @@ export default function Landing() {
             <p className="mt-1.5 max-w-[62ch] text-sm text-ink-soft text-pretty">
               Tomo comes in two forms. The website runs in your browser and
               installs to your home screen as a web app (PWA) from Chrome or
-              Safari, with no APK. The separate Android app (APK) adds the
-              Android Back button, background model downloads with a
-              notification, and meal alarms when Tomo is closed.
+              Safari, with no APK. The separate Android app (APK) adds native
+              offline AI answers (Tomo Model), the Android Back button, and
+              meal alarms when Tomo is closed.
             </p>
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <a

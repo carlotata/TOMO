@@ -575,11 +575,7 @@ export default function Onboarding({
                         {support.phase === 'idle' || support.phase === 'checking'
                           ? 'Checking this device…'
                           : offlineSupported
-                            ? `${model.label} · ${model.sizeText} one-time download. Works with no internet after that. ${
-                                native
-                                  ? 'The Android app (APK) keeps downloading in the background while you use Tomo.'
-                                  : 'Keep this tab open while it downloads.'
-                              }`
+                            ? `${model.label} · ${model.sizeText} one-time download. Works with no internet after that. Keep Tomo open while it downloads.`
                             : SUPPORT_NOTE[support.reason] || SUPPORT_NOTE.error}
                       </span>
                       {offlineChecked && cached && (
@@ -629,9 +625,7 @@ export default function Onboarding({
                   </div>
                   <p className="mt-2 text-sm text-ink-mute text-pretty">
                     {offlineChecked && !cached
-                      ? native
-                        ? 'The download starts when you finish setup and keeps going in the background while you use Tomo. You can cancel it in Menu or Chat settings.'
-                        : 'The download starts when you finish setup. Keep this tab open while it downloads. You can cancel it in Menu or Chat settings.'
+                      ? 'The download starts when you finish setup. Keep Tomo open while it downloads. You can cancel it in Menu or Chat settings.'
                       : 'You can change the size and download later in Menu or Chat settings.'}
                   </p>
                 </fieldset>

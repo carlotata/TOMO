@@ -31,8 +31,8 @@ export default function Terms() {
       <header className="bg-tomato pt-safe text-cream">
         <div className="ui-page flex items-center justify-between gap-3 py-3">
           <a href={backHref} className="flex min-w-0 items-center gap-2.5">
-            <span className="grid size-9 flex-none place-items-center rounded-lg bg-cream">
-              <Nib size={28} title="Nib, the Tomo kitchen sprite" />
+            <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream">
+              <Nib size={32} title="Nib, the Tomo kitchen sprite" />
             </span>
             <span className="font-display text-title font-extrabold uppercase leading-none tracking-[0.02em] text-cream">
               Tomo

@@ -60,12 +60,10 @@ export default function RecipeDrawer({
   const accent = recipe.accent || '#ffe7da';
   const missing = recipe.ingredients.filter((id) => !have.has(id));
   const haveCount = recipe.ingredients.length - missing.length;
-  const created = recipe.source === 'builtin' ? '' : formatDate(recipe.createdAt);
+  const created = formatDate(recipe.createdAt);
   const cooked = Boolean(cookedAt);
   const timerForThis = timer && timer.recipeId === recipe.id;
-  const timerSeconds = timerForThis
-    ? timer.remaining
-    : timer?.total || recipe.time * 60;
+  const timerSeconds = timerForThis ? timer.remaining : recipe.time * 60;
 
   return (
     <div

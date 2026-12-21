@@ -129,7 +129,9 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
   const modelCached = Boolean(modelApi?.cached);
   const modelText =
     modelApi?.support?.phase === 'unsupported'
-      ? 'Android app (APK) only'
+      ? modelApi?.support?.reason === 'apk-update-needed'
+        ? 'APK update needed'
+        : 'Android app (APK) only'
       : modelCached
         ? 'Downloaded'
         : modelApi?.downloadState?.phase === 'downloading'
@@ -220,7 +222,11 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
                   detail={
                     modelCached
                       ? 'Offline mode can use the downloaded model with no internet.'
-                      : 'Needed for Ask Nib with no internet. Download it in Chat settings. Online mode needs a connection.'
+                      : modelApi?.support?.phase === 'unsupported'
+                        ? modelApi?.support?.reason === 'apk-update-needed'
+                          ? 'Update to the latest Android app (APK) for offline AI. Online mode still works.'
+                          : 'Offline AI runs natively in the Android app (APK). Online mode works here with a connection.'
+                        : 'Needed for Ask Nib with no internet. Download it in Chat settings. Online mode needs a connection.'
                   }
                 />
                 <CheckRow
@@ -268,8 +274,8 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
                 <strong className="font-semibold text-ink">To test offline:</strong>{' '}
                 open the installed web app from the home screen, turn on airplane
                 mode, then run this check again. The first row shows Installed web
-                app (PWA). For chat with no internet, download the Tomo Model
-                first.
+                app (PWA). For chat with no internet, install the Android app
+                (APK).
               </p>
             </section>
           )}
