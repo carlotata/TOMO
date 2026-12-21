@@ -26,25 +26,6 @@ const SUPPORT_NOTE = {
   error: 'Offline Tomo Model is not available on this device. Online mode still works here.',
 };
 
-const STARTER_PICKS = [
-  'egg',
-  'rice',
-  'onion',
-  'garlic',
-  'tomato',
-  'chicken',
-  'soy sauce',
-  'cooking oil',
-  'vinegar',
-  'salt',
-  'black pepper',
-  'sugar',
-  'butter',
-  'milk',
-  'bread',
-  'potato',
-];
-
 const DIETARY_OPTIONS = [
   'Vegetarian',
   'Halal',
@@ -298,9 +279,9 @@ export default function Onboarding({
                     Cook from what you have
                   </h1>
                   <p className="mt-2 max-w-[48ch] text-body text-ink-soft text-pretty">
-                    Hi, I am Nib. Tap a few things in your kitchen now. I will
-                    roll a meal style and write dinner around them. Takes about
-                    a minute.
+                    Hi, I am Nib. Tell me your name and how many people you cook
+                    for, then you will land straight in your Kitchen to tick
+                    what you have. Takes under a minute.
                   </p>
                 </div>
               </div>
@@ -324,57 +305,10 @@ export default function Onboarding({
               <div className="mt-5">
                 <ServingsStepper value={servings} onChange={setServings} />
               </div>
-
-              <fieldset className="mt-5 border-0 p-0">
-                <legend className="flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <span className="ui-label">Tick what you have</span>
-                  <span className="text-label font-semibold text-ink-mute" role="status">
-                    {picked.size === 0
-                      ? 'Optional · tap any'
-                      : `${picked.size} picked`}
-                  </span>
-                </legend>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  {STARTER_PICKS.map((id) => {
-                    const item = INGREDIENT_MAP[id];
-                    const active = picked.has(id);
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => togglePick(id)}
-                        className={`relative flex min-h-[92px] flex-col items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 text-center transition-colors active:scale-[0.98] ${
-                          active
-                            ? 'border-basil bg-basil-tint shadow-[inset_0_0_0_1px_var(--color-basil)] hover:bg-basil-tint-hover'
-                            : 'border-line-strong bg-paper hover:border-ink'
-                        }`}
-                      >
-                        <span className="relative grid size-12 place-items-center">
-                          <img
-                            src={ingredientImage(id)}
-                            alt=""
-                            loading="lazy"
-                            draggable="false"
-                            className="size-12 flex-none select-none object-contain"
-                          />
-                        </span>
-                        <span
-                          className={`text-[12px] font-semibold leading-tight ${
-                            active ? 'text-ink' : 'text-ink-soft'
-                          }`}
-                        >
-                          {item?.name || id}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-              <p className="mt-3 flex items-start gap-2 text-sm text-ink-mute text-pretty">
+              <p className="mt-4 flex items-start gap-2 text-sm text-ink-mute text-pretty">
                 <IconKitchen width={16} height={16} className="mt-0.5 flex-none" />
-                Salt, pepper, vinegar, cooking oil, soy sauce, garlic and onion
-                are handy basics. You can tick more in Kitchen any time.
+                You can tick your ingredients and everyday basics right inside
+                Kitchen as soon as setup finishes.
               </p>
             </div>
           )}
