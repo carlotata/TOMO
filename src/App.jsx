@@ -1571,7 +1571,7 @@ function UpdatingScreen({ progress, fromVersion = '', toVersion = '', country = 
         <p className="mt-1 text-sm text-ink-mute text-pretty">
           Keep Tomo open. It starts back up by itself in a few seconds.
         </p>
-        <div className="mt-5 w-full rounded-xl border border-line-strong bg-panel px-3.5 py-3 text-left">
+        <div className="mt-5 flex min-h-[108px] w-full flex-col justify-center rounded-xl border border-line-strong bg-panel px-3.5 py-3 text-left">
           <p className="text-label font-bold uppercase tracking-[0.08em] text-basil">
             {country ? `Kitchen fact · ${country}` : 'Kitchen fact'}
           </p>
