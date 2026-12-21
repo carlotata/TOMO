@@ -28,8 +28,8 @@ db.version(3).stores({
 export const ONBOARDING_VERSION = 3;
 
 export const DEFAULT_PREFS = {
-  chatEngine: 'online', // 'online' | 'offline'
-  modelTier: 'lite', // 'lite' (about 380 MB) | 'full' (about 1.6 GB)
+  chatEngine: 'offline', // 'offline' (default) | 'online'
+  modelTier: 'lite', // 'lite' (about 380 MB) | 'balanced' (about 640 MB) | 'full' (about 1.6 GB)
   chatStyle: 'bubble', // 'bubble' | 'plain'
   kitchenStyle: 'accordion', // 'accordion' | 'images'
   country: '',
@@ -53,10 +53,13 @@ export function normalizePrefs(stored) {
     stored.forceOffline === true;
   return {
     chatEngine:
-      stored.chatEngine === 'offline' || stored.chatEngine === 'local'
-        ? 'offline'
-        : 'online',
-    modelTier: stored.modelTier === 'full' ? 'full' : 'lite',
+      stored.chatEngine === 'online' ? 'online' : 'offline',
+    modelTier:
+      stored.modelTier === 'full'
+        ? 'full'
+        : stored.modelTier === 'balanced'
+          ? 'balanced'
+          : 'lite',
     chatStyle: stored.chatStyle === 'plain' ? 'plain' : 'bubble',
     kitchenStyle: stored.kitchenStyle === 'images' ? 'images' : 'accordion',
     country:

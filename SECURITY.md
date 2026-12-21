@@ -34,11 +34,13 @@ Android code changes.
 - **Server-only AI key:** the browser calls `/api/chat` (or the live origin in
   the Android app); it never receives the Gemini key. The serverless function
   returns generic errors and does not echo upstream details or keys.
-- **Rate limiting:** `api/chat.js` allows 15 POST requests per IP per 60-second
-  window and 200 per IP per day, and answers `429` with `Retry-After` after
-  that. It reads `x-real-ip` first, then `x-vercel-forwarded-for`, then
-  `x-forwarded-for`. The limiter is in memory, per warm serverless instance,
-  with lazy cleanup and size caps.
+- **Rate limiting, quota governor & circuit breaker:** `api/chat.js` enforces:
+  - Per-IP limits (`GEMINI_RATE_LIMIT_PER_MIN`, default `15`/min; `GEMINI_IP_DAILY_LIMIT`, default `200`/day).
+  - Global daily request governor (`GEMINI_GLOBAL_DAILY_LIMIT`, default `1000`/day) with estimated token tracking.
+  - Concurrency cap (`GEMINI_MAX_CONCURRENT`, default `4` active streams per instance).
+  - Circuit breaker: opens on `401`/`403` auth errors (5 min cooldown), upstream `429` (respects `Retry-After`, no retry storm), or 3 consecutive `5xx`/network failures (60 s cooldown).
+  - Configurable output token cap (`GEMINI_MAX_OUTPUT_TOKENS`, default `1400`, max `2048`).
+  - Note: these counters are in memory per warm serverless instance. For strict cross-instance global limits, attach a shared store (e.g. Upstash Redis) or Vercel Firewall rate limits.
 - **Request limits:** JSON `POST` only (`415` otherwise), same-origin browser
   requests only (`403` for a different `Origin`), body read as a stream and
   stopped at 16 KB (`413`), system text capped at 8,000 characters, user text

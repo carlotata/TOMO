@@ -30,10 +30,19 @@ export const LITE_MODEL = {
   sizeText: 'about 380 MB',
 };
 
+export const BALANCED_MODEL = {
+  id: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',
+  altId: 'Qwen2.5-0.5B-Instruct-q4f32_1-MLC',
+  fallbackId: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
+  tier: 'balanced',
+  label: 'Tomo Model · Balanced',
+  sizeText: 'about 640 MB',
+};
+
 export const FULL_MODEL = {
   id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
   altId: 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC',
-  fallbackId: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
+  fallbackId: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',
   tier: 'full',
   label: 'Tomo Model · Full',
   sizeText: 'about 1.6 GB',
@@ -49,14 +58,21 @@ export const MODEL_TIERS = [
     label: 'Lite',
     sizeText: LITE_MODEL.sizeText,
     description:
-      'Pip · About 380 MB. Faster answers and lighter on storage. Best for most phones.',
+      'Pip · About 380 MB. Lowest memory and fastest first token. Best for older or low-memory phones.',
+  },
+  {
+    id: 'balanced',
+    label: 'Balanced',
+    sizeText: BALANCED_MODEL.sizeText,
+    description:
+      'Pip · About 640 MB. Better cooking answers with practical speed. Good for most modern phones and laptops.',
   },
   {
     id: 'full',
     label: 'Full',
     sizeText: FULL_MODEL.sizeText,
     description:
-      'Pom · About 1.6 GB. Better recipes and longer answers. Needs a strong phone or computer.',
+      'Pom · About 1.6 GB. Best recipes and longer answers. Needs a strong phone or computer with plenty of memory.',
   },
 ];
 
@@ -97,10 +113,14 @@ export function checkWebGpu() {
 }
 
 // Picks the model for the cook's chosen tier. Phones and the Android app
-// default to Lite; Full is always an explicit choice.
+// default to Lite; Balanced and Full are explicit or hardware-recommended.
 export function pickModel(support, tier = 'lite') {
-  const wanted = tier === 'full' ? 'full' : 'lite';
-  const base = wanted === 'full' ? FULL_MODEL : LITE_MODEL;
+  const base =
+    tier === 'full'
+      ? FULL_MODEL
+      : tier === 'balanced'
+        ? BALANCED_MODEL
+        : LITE_MODEL;
   // q4f16 needs shader-f16. Without it, use the q4f32 build of the same model.
   if (support && support.f16 === false) {
     return { ...base, id: base.altId };
@@ -108,8 +128,52 @@ export function pickModel(support, tier = 'lite') {
   return base;
 }
 
+// Hardware-aware model tier recommendation using browser-exposed memory,
+// CPU cores and WebGPU shader-f16 support. Never forces a heavy model on a
+// low-memory device.
+export function recommendModelTier(support) {
+  const mem =
+    typeof navigator !== 'undefined' && typeof navigator.deviceMemory === 'number'
+      ? navigator.deviceMemory
+      : 0;
+  const cores =
+    typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number'
+      ? navigator.hardwareConcurrency
+      : 0;
+  const phone = isPhoneDevice() || isNativeApp();
+
+  if (phone) {
+    if (mem >= 8 && support?.f16) {
+      return {
+        tier: 'balanced',
+        reason: '8 GB+ memory phone with f16 GPU support.',
+      };
+    }
+    return {
+      tier: 'lite',
+      reason: 'Best speed and memory safety on phone hardware.',
+    };
+  }
+  if (mem >= 8 && cores >= 6 && support?.f16) {
+    return {
+      tier: 'full',
+      reason: 'Desktop/laptop with 8 GB+ memory and f16 GPU support.',
+    };
+  }
+  if (mem >= 4 || cores >= 4) {
+    return {
+      tier: 'balanced',
+      reason: 'Balanced speed and cooking quality for this device.',
+    };
+  }
+  return {
+    tier: 'lite',
+    reason: 'Lightest footprint for responsive answers on lower-memory devices.',
+  };
+}
+
 export function defaultTier() {
-  return isPhoneDevice() || isNativeApp() ? 'lite' : 'lite';
+  return isPhoneDevice() || isNativeApp() ? 'lite' : 'balanced';
 }
 
 let webllmModulePromise = null;

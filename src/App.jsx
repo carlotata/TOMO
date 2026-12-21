@@ -205,7 +205,9 @@ export default function App() {
     messages,
     loadChat,
     generating,
+    genState,
     ask,
+    retry,
     stop,
     clearChat,
   } = useNibChat({ prefsRef, haveRef, customItemsRef, online, nameOf });
@@ -446,7 +448,7 @@ export default function App() {
   const requestModelStep = useCallback(() => setOnboardingModelStep(true), []);
   const anyDismissible = Boolean(
     downloadConfirm ||
-          pendingDeleteId ||
+    pendingDeleteId ||
       recipeDraft ||
       quickRecipeId ||
       activeId ||
@@ -472,7 +474,6 @@ export default function App() {
     window.scrollTo(0, 0);
   }, []);
 
-  const createRecipe = useCallback(() => openRecipeEditor(), [openRecipeEditor]);
   const onRecipeLongPress = useCallback((recipe) => setQuickRecipeId(recipe.id), []);
 
   const skipToRecipes = (event) => {
@@ -616,6 +617,8 @@ export default function App() {
     },
     [nameOf]
   );
+
+  const createRecipe = useCallback(() => openRecipeEditor(), [openRecipeEditor]);
 
   const saveRecipeFromEditor = async (recipe) => {
     const exists = learnedRef.current.some((item) => item.id === recipe.id);
@@ -1229,7 +1232,9 @@ export default function App() {
         <ChatPanel
           messages={messages}
           generating={generating}
+          genState={genState}
           onAsk={ask}
+          onRetry={retry}
           onStop={stop}
           onClose={closeChat}
           onSaveRecipe={saveRecipeToBook}

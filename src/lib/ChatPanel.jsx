@@ -23,10 +23,28 @@ function sourceLabel(source, offlineChar, tierLabel, activeName) {
   return 'Tomo Cloud · online';
 }
 
-function thinkingText(source, offlineChar, activeName) {
-  if (source === 'local') return `${offlineChar.name} is waking the Tomo Model…`;
-  if (source === 'system') return `${activeName} is thinking…`;
-  return 'Nib is asking Tomo Cloud…';
+function thinkingText(source, offlineChar, activeName, genState) {
+  if (genState === 'INITIALIZING') return 'Preparing local AI…';
+  if (source === 'local') return `${activeName} is thinking`;
+  if (source === 'system') return `${activeName} is thinking`;
+  return 'Nib is thinking';
+}
+
+function ThinkingBubble({ text }) {
+  return (
+    <div
+      className="inline-flex items-center gap-2 rounded-xl rounded-tl-sm border border-line bg-panel px-3.5 py-2.5 text-sm font-semibold text-ink-soft"
+      role="status"
+      aria-live="polite"
+    >
+      <span>{text}</span>
+      <span className="thinking-dots" aria-hidden="true">
+        <span className="thinking-dot" />
+        <span className="thinking-dot" />
+        <span className="thinking-dot" />
+      </span>
+    </div>
+  );
 }
 
 function accentOf(recipe) {
@@ -36,7 +54,9 @@ function accentOf(recipe) {
 export default function ChatPanel({
   messages,
   generating,
+  genState,
   onAsk,
+  onRetry,
   onStop,
   onClose,
   onSaveRecipe,
@@ -70,12 +90,17 @@ export default function ChatPanel({
   const chatStyle = prefs.chatStyle === 'plain' ? 'plain' : 'bubble';
   const { mounted: sheetMounted, closing: sheetClosing } = useClosing(Boolean(sheet), 200);
   const profileName = prefs.profileName || '';
-  const mode = prefs.chatEngine === 'offline' ? 'offline' : 'online';
+  const mode = prefs.chatEngine === 'online' ? 'online' : 'offline';
   const offlineVariant = offlineVariantForTier(prefs.modelTier);
   const offlineChar = nibCharacter(offlineVariant);
   const activeVariant = nibVariantFor(prefs);
   const activeChar = nibCharacter(activeVariant);
-  const tierLabel = prefs.modelTier === 'full' ? 'Full' : 'Lite';
+  const tierLabel =
+    prefs.modelTier === 'full'
+      ? 'Full'
+      : prefs.modelTier === 'balanced'
+        ? 'Balanced'
+        : 'Lite';
   const { cached, downloadState: dl, support } = modelApi;
   const downloading = dl.phase === 'downloading';
   const loading = dl.phase === 'loading';
@@ -88,11 +113,11 @@ export default function ChatPanel({
       ? { label: `Downloading ${offlineChar.name} · ${pct}%`, dot: 'bg-basil animate-pulse' }
       : mode === 'online'
       ? online
-        ? { label: 'Online mode · Tomo Cloud' }
-        : { label: 'Online mode · no connection', dot: 'bg-tally' }
+        ? { label: 'TOMO ONLINE · Tomo Cloud', dot: 'bg-basil' }
+        : { label: 'TOMO ONLINE · no connection', dot: 'bg-tally' }
       : cached
-        ? { label: `Offline mode · ${activeChar.name} · Tomo Model ${tierLabel}`, dot: 'bg-basil' }
-        : { label: `Offline mode · ${activeChar.name} · model not downloaded`, dot: 'bg-tally' };
+        ? { label: `TOMO OFFLINE · ${activeChar.name} · ${tierLabel}`, dot: 'bg-basil' }
+        : { label: `TOMO OFFLINE · ${activeChar.name} · model not downloaded`, dot: 'bg-tally' };
 
   useEffect(() => {
     const node = scrollRef.current;
@@ -287,12 +312,9 @@ export default function ChatPanel({
                 </span>
                 <div className="min-w-0 flex-1 space-y-2">
                   {streaming && !hasText ? (
-                    <p
-                      className="rounded-xl rounded-tl-sm border border-line bg-panel px-3.5 py-2.5 text-sm font-semibold text-ink-soft"
-                      role="status"
-                    >
-                      {thinkingText(message.source, offlineChar, activeChar.name)}
-                    </p>
+                    <ThinkingBubble
+                      text={thinkingText(message.source, offlineChar, activeChar.name, genState)}
+                    />
                   ) : (
                     <div
                       className={
@@ -321,6 +343,15 @@ export default function ChatPanel({
                       <span>
                         {sourceLabel(message.source, offlineChar, tierLabel, activeChar.name)}
                       </span>
+                      {message.retryable && onRetry && (
+                        <button
+                          type="button"
+                          onClick={onRetry}
+                          className="ui-link text-label"
+                        >
+                          Retry
+                        </button>
+                      )}
                     </div>
                   )}
 
@@ -392,13 +423,13 @@ export default function ChatPanel({
           })}
 
           {busy && !messages.some((message) => message.id === generating) && (
-            <div className="flex animate-msg-in items-start gap-2.5" role="status">
+            <div className="flex animate-msg-in items-start gap-2.5">
               <span className="ui-avatar mt-0.5 size-8 rounded-md">
                 <Nib size={24} mood="think" variant={activeVariant} />
               </span>
-              <p className="rounded-xl rounded-tl-sm border border-line bg-panel px-3.5 py-2.5 text-sm font-semibold text-ink-soft">
-                {activeChar.name} is thinking…
-              </p>
+              <ThinkingBubble
+                text={genState === 'INITIALIZING' ? 'Preparing local AI…' : `${activeChar.name} is thinking`}
+              />
             </div>
           )}
         </div>

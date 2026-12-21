@@ -49,9 +49,20 @@ function cleanStoredMessages(list) {
     });
 }
 
-// Ask Nib chats directly with Tomo Cloud (Online mode) or the downloaded Tomo
-// Model (Offline mode). The kitchen, country and recent chat give context. If
-// the chosen mode cannot answer, Nib says so and how to fix it.
+// Explicit generation states for the chat thinking bubble.
+export const GEN_STATES = {
+  IDLE: 'IDLE',
+  INITIALIZING: 'INITIALIZING',
+  PROCESSING: 'PROCESSING',
+  GENERATING: 'GENERATING',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+  ERROR: 'ERROR',
+};
+
+// Ask Nib chats directly with the downloaded Tomo Model (Offline mode,
+// default) or Tomo Cloud (Online mode). The kitchen, country and recent chat
+// give context. If the chosen mode cannot answer, Nib says so and how to fix it.
 export function useNibChat({
   prefsRef,
   haveRef,
@@ -61,9 +72,11 @@ export function useNibChat({
 }) {
   const [messages, setMessages] = useState([]);
   const [generating, setGenerating] = useState(null);
+  const [genState, setGenState] = useState(GEN_STATES.IDLE);
   const messagesRef = useRef(messages);
   const busyRef = useRef(false);
   const abortRef = useRef(null);
+  const lastAskRef = useRef(null);
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -78,7 +91,7 @@ export function useNibChat({
     await saveMessage(forStorage(message));
   };
 
-  const appendSystemNote = async (text) => {
+  const appendSystemNote = async (text, retryable = false) => {
     const answer = {
       id: newId(),
       role: 'assistant',
@@ -86,6 +99,7 @@ export function useNibChat({
       paragraphs: [text],
       source: 'system',
       notice: '',
+      retryable,
       generated: [],
       createdAt: new Date().toISOString(),
       synced: false,
@@ -98,11 +112,13 @@ export function useNibChat({
     const text = String(raw ?? '').trim().slice(0, 500);
     if (!text || busyRef.current) return;
     busyRef.current = true;
+    lastAskRef.current = { text, options };
+    setGenState(GEN_STATES.INITIALIZING);
 
     const haveNow = new Set(haveRef.current);
     const customNow = customItemsRef.current;
     const prefsNow = prefsRef.current;
-    const mode = prefsNow.chatEngine === 'offline' ? 'offline' : 'online';
+    const mode = prefsNow.chatEngine === 'online' ? 'online' : 'offline';
     const history = messagesRef.current;
     const randomStyle = options.randomStyle || '';
     const now = new Date().toISOString();
@@ -144,7 +160,8 @@ export function useNibChat({
 
     if (!provider) {
       saveMessage(userMessage);
-      await appendSystemNote(blocked);
+      setGenState(GEN_STATES.ERROR);
+      await appendSystemNote(blocked, true);
       busyRef.current = false;
       return;
     }
@@ -204,8 +221,10 @@ export function useNibChat({
     };
     setMessages((previous) => [...previous, placeholder]);
     setGenerating(id);
+    setGenState(GEN_STATES.PROCESSING);
 
     let rawText = '';
+    let firstTokenSeen = false;
     let uiTimer = null;
     let lastUiAt = 0;
     const renderRaw = () => {
@@ -225,6 +244,10 @@ export function useNibChat({
     // Throttle chat re-renders while tokens stream so React work on the main
     // thread does not delay the next WebGPU step.
     const onToken = (token) => {
+      if (!firstTokenSeen) {
+        firstTokenSeen = true;
+        setGenState(GEN_STATES.GENERATING);
+      }
       rawText += token;
       const now = Date.now();
       if (now - lastUiAt >= 50) renderRaw();
@@ -254,14 +277,20 @@ export function useNibChat({
           generated: parseGenerated(rawText),
           streaming: false,
         });
+        setGenState(GEN_STATES.COMPLETED);
         return;
       }
       setMessages((previous) => previous.filter((item) => item.id !== id));
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        setGenState(GEN_STATES.CANCELLED);
+        return;
+      }
+      setGenState(GEN_STATES.ERROR);
       await appendSystemNote(
         provider === 'online'
           ? 'Tomo Cloud did not answer. Check your connection and try again.'
-          : 'The Tomo Model did not answer. Try again or switch to Online mode.'
+          : 'The Tomo Model did not answer. Try again or switch to Online mode.',
+        true
       );
     } catch (error) {
       clearUiTimer();
@@ -275,15 +304,21 @@ export function useNibChat({
           generated: parseGenerated(rawText),
           streaming: false,
         });
+        setGenState(GEN_STATES.CANCELLED);
         return;
       }
       setMessages((previous) => previous.filter((item) => item.id !== id));
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        setGenState(GEN_STATES.CANCELLED);
+        return;
+      }
+      setGenState(GEN_STATES.ERROR);
       const detail = error?.message ? ` (${String(error.message).slice(0, 120)})` : '';
       await appendSystemNote(
         provider === 'online'
           ? `Tomo Cloud could not answer just now. Check your connection and try again.${detail}`
-          : `The Tomo Model could not answer. Try again or switch to Online mode.${detail}`
+          : `The Tomo Model could not answer. Try again or switch to Online mode.${detail}`,
+        true
       );
     } finally {
       clearUiTimer();
@@ -293,8 +328,15 @@ export function useNibChat({
     }
   };
 
+  const retry = () => {
+    if (!lastAskRef.current || busyRef.current) return;
+    const { text, options } = lastAskRef.current;
+    ask(text, options);
+  };
+
   const stop = () => {
     abortRef.current?.abort();
+    setGenState(GEN_STATES.CANCELLED);
   };
 
   const clearChat = async () => {
@@ -302,6 +344,7 @@ export function useNibChat({
     abortRef.current = null;
     busyRef.current = false;
     setGenerating(null);
+    setGenState(GEN_STATES.IDLE);
     await clearMessages();
     setMessages([]);
   };
@@ -310,7 +353,9 @@ export function useNibChat({
     messages,
     loadChat: (list) => setMessages(cleanStoredMessages(list)),
     generating,
+    genState,
     ask,
+    retry,
     stop,
     clearChat,
   };

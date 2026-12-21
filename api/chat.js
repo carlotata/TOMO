@@ -11,15 +11,33 @@ const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const MAX_SYSTEM = 8000;
 const MAX_USER = 7000;
 const MAX_BODY_BYTES = 16000;
-const RATE_LIMIT_MAX = 15;
+const RATE_LIMIT_MAX = Math.max(1, Number(process.env.GEMINI_RATE_LIMIT_PER_MIN) || 15);
 const RATE_WINDOW_MS = 60_000;
-const DAILY_LIMIT_MAX = 200;
+const DAILY_LIMIT_MAX = Math.max(1, Number(process.env.GEMINI_IP_DAILY_LIMIT) || 200);
+const GLOBAL_DAILY_LIMIT = Math.max(1, Number(process.env.GEMINI_GLOBAL_DAILY_LIMIT) || 1000);
+const MAX_CONCURRENT = Math.max(1, Number(process.env.GEMINI_MAX_CONCURRENT) || 4);
+const MAX_OUTPUT_TOKENS = Math.min(2048, Math.max(100, Number(process.env.GEMINI_MAX_OUTPUT_TOKENS) || 1400));
 const DAY_MS = 24 * 60 * 60 * 1000;
 const UPSTREAM_TIMEOUT_MS = 30_000;
+const CIRCUIT_FAILURE_THRESHOLD = 3;
+const CIRCUIT_COOLDOWN_MS = 60_000;
+const AUTH_COOLDOWN_MS = 5 * 60_000;
 
 // IP -> recent request timestamps. Cleared lazily as entries age out.
 const hits = new Map();
 const dailyHits = new Map();
+
+// Global instance-level quota governor & circuit breaker.
+// Note: Vercel serverless instances do not share memory; for strict
+// cross-instance global limits, attach a shared store (e.g. Upstash Redis)
+// or configure Vercel Firewall rate limiting.
+let activeConcurrent = 0;
+let globalDayStart = Date.now();
+let globalDayRequests = 0;
+let globalDayEstTokens = 0;
+let circuitFailures = 0;
+let circuitOpenUntil = 0;
+let circuitReason = '';
 
 // Origins used by the Capacitor Android/iOS wrapper. They are allowed to call
 // the hosted function from inside the installed app.
@@ -162,6 +180,60 @@ function upstreamSignal(request) {
   return timeout;
 }
 
+function checkGlobalGovernor(now = Date.now()) {
+  if (now < circuitOpenUntil) {
+    return {
+      ok: false,
+      status: 503,
+      error: circuitReason || 'provider_cooldown',
+      retryAfter: Math.max(5, Math.ceil((circuitOpenUntil - now) / 1000)),
+    };
+  }
+  if (now - globalDayStart >= DAY_MS) {
+    globalDayStart = now;
+    globalDayRequests = 0;
+    globalDayEstTokens = 0;
+  }
+  if (globalDayRequests >= GLOBAL_DAILY_LIMIT) {
+    const retryAfter = Math.max(60, Math.ceil((DAY_MS - (now - globalDayStart)) / 1000));
+    return { ok: false, status: 429, error: 'global_quota_reached', retryAfter };
+  }
+  if (activeConcurrent >= MAX_CONCURRENT) {
+    return { ok: false, status: 503, error: 'server_busy', retryAfter: 3 };
+  }
+  return { ok: true };
+}
+
+function recordUpstreamSuccess() {
+  circuitFailures = 0;
+  circuitReason = '';
+}
+
+function recordUpstreamFailure(status, retryAfterHeader) {
+  const now = Date.now();
+  if (status === 401 || status === 403) {
+    circuitOpenUntil = now + AUTH_COOLDOWN_MS;
+    circuitReason = 'provider_auth_error';
+    return;
+  }
+  if (status === 429) {
+    const parsed = Number(retryAfterHeader);
+    const waitMs =
+      Number.isFinite(parsed) && parsed > 0
+        ? Math.min(parsed * 1000, AUTH_COOLDOWN_MS)
+        : CIRCUIT_COOLDOWN_MS;
+    circuitOpenUntil = now + waitMs;
+    circuitReason = 'provider_rate_limited';
+    return;
+  }
+  circuitFailures += 1;
+  if (circuitFailures >= CIRCUIT_FAILURE_THRESHOLD) {
+    circuitOpenUntil = now + CIRCUIT_COOLDOWN_MS;
+    circuitReason = 'provider_unavailable';
+    circuitFailures = 0;
+  }
+}
+
 export async function POST(request) {
   if (!isSameOrigin(request)) {
     return json(403, { error: 'forbidden_origin' });
@@ -178,6 +250,16 @@ export async function POST(request) {
   const declared = Number(request.headers.get('content-length') || 0);
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
     return json(413, { error: 'too_large' }, {}, request);
+  }
+
+  const governor = checkGlobalGovernor();
+  if (!governor.ok) {
+    return json(
+      governor.status,
+      { error: governor.error },
+      { 'Retry-After': String(governor.retryAfter) },
+      request
+    );
   }
 
   const limit = rateLimit(clientIp(request));
@@ -210,10 +292,14 @@ export async function POST(request) {
     generationConfig: {
       temperature: 0.8,
       topP: 0.95,
-      maxOutputTokens: 1400,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
     },
   };
   if (system) payload.systemInstruction = { parts: [{ text: system }] };
+
+  activeConcurrent += 1;
+  globalDayRequests += 1;
+  globalDayEstTokens += Math.ceil((system.length + user.length) / 4);
 
   let upstream;
   try {
@@ -232,11 +318,25 @@ export async function POST(request) {
       }
     );
   } catch {
+    activeConcurrent = Math.max(0, activeConcurrent - 1);
+    recordUpstreamFailure(502);
     return json(502, { error: 'upstream_unreachable' }, {}, request);
   }
   if (!upstream.ok || !upstream.body) {
+    activeConcurrent = Math.max(0, activeConcurrent - 1);
+    const retryAfter = upstream.headers.get('retry-after');
+    recordUpstreamFailure(upstream.status, retryAfter);
+    if (upstream.status === 429) {
+      return json(
+        429,
+        { error: 'provider_rate_limited' },
+        retryAfter ? { 'Retry-After': String(Math.max(1, Math.min(300, Number(retryAfter) || 60))) } : { 'Retry-After': '60' },
+        request
+      );
+    }
     return json(502, { error: 'upstream_error' }, {}, request);
   }
+  recordUpstreamSuccess();
 
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
@@ -283,6 +383,7 @@ export async function POST(request) {
       } catch {
         // Upstream stream broke, or the client went away.
       } finally {
+        activeConcurrent = Math.max(0, activeConcurrent - 1);
         try {
           controller.close();
         } catch {

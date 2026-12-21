@@ -15,6 +15,12 @@ export const CHARACTERS = {
     modelLabel: 'Tomo Model · Lite',
     description: 'Pip is the small and quick Offline Lite sprite.',
   },
+  balanced: {
+    id: 'balanced',
+    name: 'Pip',
+    modelLabel: 'Tomo Model · Balanced',
+    description: 'Pip runs the Balanced offline model for practical speed and cooking quality.',
+  },
   full: {
     id: 'full',
     name: 'Pom',
@@ -28,7 +34,9 @@ export function nibCharacter(variant) {
 }
 
 export function offlineVariantForTier(tier) {
-  return tier === 'full' ? 'full' : 'lite';
+  if (tier === 'full') return 'full';
+  if (tier === 'balanced') return 'balanced';
+  return 'lite';
 }
 
 export function nibVariantFor(prefs) {
