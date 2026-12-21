@@ -532,8 +532,8 @@ export default function Onboarding({
               <div className="mt-4 rounded-xl border border-line-strong bg-panel p-4">
                 <p className="text-sm font-semibold text-ink">
                   {kitchenStyle === 'images'
-                    ? 'Images: a picture tile for every ingredient.'
-                    : 'Accordion: groups fold open and closed like a list.'}
+                    ? 'Images: picture tiles tucked inside collapsible groups.'
+                    : 'Accordion: compact text chips in collapsible groups.'}
                 </p>
                 <p className="mt-1 text-sm text-ink-mute text-pretty">
                   Pair it with Ask Nib when you want a meal from what you ticked.

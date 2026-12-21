@@ -417,8 +417,8 @@ export default function SystemSettings({
           <section className="border-t border-line pt-4">
             <h3 className="text-body font-semibold text-ink">Kitchen style</h3>
             <p className="mb-2 mt-0.5 text-sm text-ink-mute text-pretty">
-              Accordion folds groups like a list. Images shows a picture tile
-              for each ingredient.
+              Accordion shows compact text chips. Images shows picture tiles
+              inside collapsible groups.
             </p>
             <KitchenStylePicker
               value={draft.kitchenStyle}

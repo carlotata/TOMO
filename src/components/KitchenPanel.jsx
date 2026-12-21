@@ -292,27 +292,46 @@ export default memo(function KitchenPanel({
         </div>
       ) : imageMode ? (
         <div className="mt-3">
-          {groups.map((group) => (
-            <section key={group.id} className="border-t border-line py-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="flex items-center gap-2 text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
+          {groups.map((group, index) => {
+            const forceOpen = mineView || q.length > 0 || categoryFilter !== 'all';
+            const defaultOpen = group.isLocal || group.id === 'custom' || index === 0;
+            const open = forceOpen || (groupOpen[group.id] ?? defaultOpen);
+            return (
+            <section key={group.id} className="border-t border-line py-2">
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() =>
+                  setGroupOpen((prev) => ({ ...prev, [group.id]: !open }))
+                }
+                className="flex min-h-12 w-full items-center justify-between gap-2 text-left"
+              >
+                <span className="flex items-center gap-2 text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
                   {group.label}
                   {group.isLocal && (
                     <span className="rounded bg-basil-tint px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] text-basil-deep">
                       Home
                     </span>
                   )}
-                </h3>
-                <span className="text-label font-semibold tabular text-ink-mute">
+                </span>
+                <span className="flex items-center gap-2 text-label font-semibold tabular text-ink-mute">
                   {!mineView &&
                     group.pickedCount > 0 &&
                     group.items.length > group.pickedCount && (
-                      <span className="mr-2 text-basil">{group.pickedCount} in kitchen</span>
+                      <span className="text-basil">{group.pickedCount} in kitchen</span>
                     )}
-                  {group.items.length}
+                  <span>{group.items.length}</span>
+                  <IconChevron
+                    width={16}
+                    height={16}
+                    className={`flex-none text-ink-mute transition-transform duration-200 ${
+                      open ? 'rotate-180' : ''
+                    }`}
+                  />
                 </span>
-              </div>
-              <div className="mt-2 grid grid-cols-3 gap-2">
+              </button>
+              {open && (
+              <div className="mt-2 pb-1 grid grid-cols-3 gap-2">
                 {group.items.map((item) => {
                   const picked = have.has(item.id);
                   const custom = group.id === 'custom';
@@ -360,8 +379,10 @@ export default memo(function KitchenPanel({
                   );
                 })}
               </div>
+              )}
             </section>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="mt-3">
