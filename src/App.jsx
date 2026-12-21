@@ -232,7 +232,11 @@ export default function App() {
   const requestDownload = useCallback(
     (tierOverride) => {
       const wanted =
-        tierOverride === 'full' || tierOverride === 'lite' ? tierOverride : null;
+        tierOverride === 'full' ||
+        tierOverride === 'balanced' ||
+        tierOverride === 'lite'
+          ? tierOverride
+          : null;
       if (!isNativeApp()) {
         rawModelApi.download(wanted || undefined);
         return;

@@ -319,7 +319,7 @@ export async function POST(request) {
     );
   } catch {
     activeConcurrent = Math.max(0, activeConcurrent - 1);
-    recordUpstreamFailure(502);
+    if (!request.signal?.aborted) recordUpstreamFailure(502);
     return json(502, { error: 'upstream_unreachable' }, {}, request);
   }
   if (!upstream.ok || !upstream.body) {

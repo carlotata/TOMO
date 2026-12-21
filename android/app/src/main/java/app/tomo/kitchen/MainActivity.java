@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TomoUpdaterPlugin.class);
         registerPlugin(TomoRemindersPlugin.class);
         registerPlugin(TomoDownloadPlugin.class);
+        registerPlugin(TomoLlmPlugin.class);
         super.onCreate(savedInstanceState);
 
         EdgeToEdge.enable(this);

@@ -45,6 +45,7 @@ public class TomoLlmPlugin extends Plugin {
     private volatile LlamaModel activeModel = null;
     private volatile String activeModelId = null;
     private volatile boolean downloading = false;
+    private volatile HttpURLConnection activeConnection = null;
 
     private File ggufDir() {
         Context ctx = getContext();
@@ -131,6 +132,10 @@ public class TomoLlmPlugin extends Plugin {
             call.reject("modelId and url are required.");
             return;
         }
+        if (downloading) {
+            call.reject("A model download is already in progress.");
+            return;
+        }
         downloadCancelled.set(false);
         downloading = true;
 
@@ -149,6 +154,7 @@ public class TomoLlmPlugin extends Plugin {
                 }
                 URL url = new URL(urlStr);
                 conn = (HttpURLConnection) url.openConnection();
+                activeConnection = conn;
                 conn.setInstanceFollowRedirects(true);
                 conn.setConnectTimeout(30_000);
                 conn.setReadTimeout(60_000);
@@ -215,6 +221,7 @@ public class TomoLlmPlugin extends Plugin {
                 downloading = false;
                 call.reject(e.getMessage() != null ? e.getMessage() : "GGUF download failed");
             } finally {
+                activeConnection = null;
                 if (conn != null) conn.disconnect();
             }
         });
@@ -223,11 +230,22 @@ public class TomoLlmPlugin extends Plugin {
     @PluginMethod
     public void cancelDownload(PluginCall call) {
         downloadCancelled.set(true);
+        HttpURLConnection conn = activeConnection;
+        if (conn != null) {
+            try {
+                conn.disconnect();
+            } catch (Exception ignored) {
+            }
+        }
         call.resolve();
     }
 
     @PluginMethod
     public void deleteModel(PluginCall call) {
+        if (downloading) {
+            call.reject("Cannot delete while a download is running.");
+            return;
+        }
         String modelId = call.getString("modelId", "");
         inferenceExecutor.execute(() -> {
             synchronized (modelLock) {
@@ -356,17 +374,28 @@ public class TomoLlmPlugin extends Plugin {
     protected void handleOnDestroy() {
         generationCancelled.set(true);
         downloadCancelled.set(true);
-        synchronized (modelLock) {
-            if (activeModel != null) {
-                try {
-                    activeModel.close();
-                } catch (Exception ignored) {
-                }
-                activeModel = null;
-                activeModelId = null;
+        HttpURLConnection conn = activeConnection;
+        if (conn != null) {
+            try {
+                conn.disconnect();
+            } catch (Exception ignored) {
             }
         }
-        inferenceExecutor.shutdownNow();
+        // Close native model on the inference executor so it never races with
+        // an active generateChat() loop (prevents native use-after-free).
+        inferenceExecutor.execute(() -> {
+            synchronized (modelLock) {
+                if (activeModel != null) {
+                    try {
+                        activeModel.close();
+                    } catch (Exception ignored) {
+                    }
+                    activeModel = null;
+                    activeModelId = null;
+                }
+            }
+        });
+        inferenceExecutor.shutdown();
         downloadExecutor.shutdownNow();
         super.handleOnDestroy();
     }

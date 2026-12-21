@@ -63,7 +63,7 @@ export function useDailyIdeas({
         setIdeasError(
           mode === 'online'
             ? 'Connect to the internet, then ask Nib for today\u2019s ideas.'
-            : 'The Tomo Model is not ready. Download it in Menu or switch to Online mode.'
+            : 'Offline Tomo Model is not ready on this device. Download it in the Android app (APK) or switch to Online mode.'
         );
         return;
       }

@@ -114,7 +114,7 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
   } else if (ready) {
     verdict = 'Ready offline';
     verdictText =
-      'Tomo runs as an installed web app (PWA) with no internet. For Nib chat with no internet, download the Tomo Model in Chat settings.';
+      'Tomo runs as an installed web app (PWA) with no internet for your kitchen and saved recipes. For offline Ask Nib AI, install the Android app (APK).';
   } else if (result && result.savedOk) {
     verdict = 'Saved, not installed';
     verdictText =
@@ -129,7 +129,7 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
   const modelCached = Boolean(modelApi?.cached);
   const modelText =
     modelApi?.support?.phase === 'unsupported'
-      ? 'Not supported in this browser'
+      ? 'Android app (APK) only'
       : modelCached
         ? 'Downloaded'
         : modelApi?.downloadState?.phase === 'downloading'

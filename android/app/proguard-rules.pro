@@ -18,4 +18,6 @@
 
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep native llama.cpp JNI classes and Capacitor plugin methods in release builds.
+-keep class net.ladenthin.llama.** { *; }
+-keep class app.tomo.kitchen.TomoLlmPlugin { *; }

@@ -140,12 +140,14 @@ export function useNibChat({
       if (online) provider = 'online';
       else
         blocked =
-          'You are offline. Nib needs the internet in Online mode. Switch to Offline mode in Chat settings, or connect and try again.';
+          'You are offline. Nib needs the internet in Online mode. Reconnect, or use Offline mode in the Android app (APK).';
     } else {
       const support = await checkWebGpu();
       if (!support.ok) {
         blocked =
-          'This browser cannot run the Tomo Model. Switch to Online mode in Chat settings.';
+          support.reason === 'apk-update-needed'
+            ? 'Update to the latest Android app (APK) to use the offline Tomo Model, or switch to Online mode in Chat settings.'
+            : 'Offline Tomo Model runs natively in the Android app (APK). Switch to Online mode in Chat settings.';
       } else {
         const candidate = pickModel(support, prefsNow.modelTier);
         if (await modelCached(candidate)) {

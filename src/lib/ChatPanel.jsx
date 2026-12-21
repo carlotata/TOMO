@@ -200,7 +200,9 @@ export default function ChatPanel({
           <div className="flex-none border-b border-line bg-basil-tint px-4 py-2.5">
             <p className="text-sm font-semibold text-ink">
               {support.phase === 'unsupported'
-                ? 'Tomo Model is not supported in this browser.'
+                ? support.reason === 'apk-update-needed'
+                  ? 'Update the Android app (APK) for offline AI.'
+                  : 'Offline Tomo Model runs in the Android app (APK).'
                 : 'Download the Tomo Model for offline answers.'}
             </p>
             <p className="mt-0.5 text-sm text-ink-soft text-pretty">

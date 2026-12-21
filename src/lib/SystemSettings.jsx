@@ -674,7 +674,7 @@ export default function SystemSettings({
             <p className="text-sm text-ink-mute text-pretty">
               {kind === 'apk'
                 ? 'Android app updates: Tomo downloads the new app files over the air. When an update needs new Android code, it asks you to install a new APK instead. Your kitchen, recipes and model stay on this device.'
-                : 'Website updates: Update now reloads the page with the latest files and refreshes the offline copy. Your kitchen, recipes and model stay in this browser.'}
+                : 'Website updates: Update now reloads the page with the latest files and refreshes the offline copy. Your kitchen and saved recipes stay in this browser.'}
             </p>
             <p className="text-sm text-ink-mute text-pretty">
               Online answers need the latest version and an internet connection.

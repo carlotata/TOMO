@@ -106,8 +106,8 @@ export default function Terms() {
               model host and stored on your device. It runs on your device and
               sends nothing to Tomo or to the AI provider. You can delete the
               model in Chat settings at any time. The model can make mistakes.
-              If it is not downloaded or your browser cannot run it, Nib asks
-              you to download it or switch to Online mode.
+              If it is not downloaded or you are on the website, Nib asks you to
+              download it in the Android app (APK) or switch to Online mode.
             </p>
           </section>
 

@@ -18,16 +18,6 @@ const PACKAGE_JSON = JSON.parse(
 const APP_VERSION = PACKAGE_JSON.version;
 const NATIVE_MIN = PACKAGE_JSON.nativeMin || APP_VERSION;
 
-const WEBLLM_HINT = '@mlc-ai/web-llm';
-
-// True for the lazy WebLLM library chunk. That chunk is large and only needed
-// after the cook downloads the Tomo Model, so the service worker skips it.
-function isWebllmChunk(item) {
-  if (!item || item.type !== 'chunk') return false;
-  const ids = Object.keys(item.modules || {});
-  return ids.some((id) => id.includes(WEBLLM_HINT)) || /(^|\/)lib-/.test(item.fileName || '');
-}
-
 // Static import closure of the app entry and the workspace App chunk: the
 // shell JS and CSS the app needs to boot. Lazy route and panel chunks are
 // left out and get cached at runtime by the service worker fetch handler.
@@ -100,7 +90,6 @@ function tomoServiceWorker() {
       const shellFiles = collectShellFiles(bundle);
       const precacheBuilt = builtEntries
         .filter(([file]) => /\.(js|css|woff2?|ttf)$/.test(file))
-        .filter(([, item]) => !isWebllmChunk(item))
         .filter(([file]) => shellFiles.has(file) || /\.(woff2?|ttf)$/.test(file))
         .map(([file]) => '/' + file)
         .sort();

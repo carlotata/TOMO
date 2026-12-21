@@ -194,7 +194,7 @@ export default function ChatSettings({
 
         {support.phase === 'checking' && (
           <p className="mt-2 text-sm text-ink-mute" role="status">
-            Checking this browser…
+            Checking this device…
           </p>
         )}
 

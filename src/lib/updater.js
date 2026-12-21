@@ -65,7 +65,10 @@ export async function checkForUpdate() {
     ? `${LIVE_ORIGIN}/version.json?t=${Date.now()}`
     : `/version.json?t=${Date.now()}`;
   try {
-    const res = await fetch(url, { cache: 'no-store' });
+    const res = await fetch(url, {
+      cache: 'no-store',
+      signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(15_000) : undefined,
+    });
     if (!res.ok) return { available: false, reason: 'offline' };
     const data = await res.json();
     const remoteBuild = String(data?.build || '');
