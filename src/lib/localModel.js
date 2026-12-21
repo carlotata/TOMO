@@ -1,7 +1,8 @@
 // Optional on-device language model through WebLLM (WebGPU).
 // The library and the model weights load only when the cook turns this on.
-// Two tiers keep the download honest: Lite is fast and about 380 MB, Full is
-// smarter and needs about 1.6 GB of memory. Nothing runs without WebGPU.
+// Three tiers keep the download honest: Lite is fast (~380 MB), Balanced is
+// practical everyday quality (~640 MB), and Full is smarter (~1.6 GB). Nothing
+// runs on the web without WebGPU.
 
 import { isPhoneDevice, isNativeApp } from './platform.js';
 import {
@@ -47,10 +48,6 @@ export const FULL_MODEL = {
   label: 'Tomo Model · Full',
   sizeText: 'about 1.6 GB',
 };
-
-// Kept for older imports.
-export const PHONE_MODEL = LITE_MODEL;
-export const DESKTOP_MODEL = FULL_MODEL;
 
 export const MODEL_TIERS = [
   {

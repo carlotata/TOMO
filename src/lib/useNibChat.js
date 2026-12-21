@@ -208,12 +208,15 @@ export function useNibChat({
       });
     }
     saveMessage(forStorage(userMessage));
+    const messageVariant =
+      provider === 'local' ? offlineVariantForTier(prefsNow.modelTier) : 'online';
     const placeholder = {
       id,
       role: 'assistant',
       threadId: 'main',
       paragraphs: [],
       source: provider,
+      variant: messageVariant,
       notice: '',
       createdAt: new Date().toISOString(),
       synced: false,

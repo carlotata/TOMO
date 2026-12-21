@@ -730,9 +730,9 @@ export default function Landing() {
               <ul className="mt-3 list-none space-y-1.5 border-t border-line p-0 pt-3 text-sm text-ink-soft">
                 <li className="flex items-start gap-2">
                   <IconCheck width={14} height={14} className="mt-1 flex-none text-basil" />
-                  Two sizes: Lite (about 380 MB, faster) and Full (about
-                  1.6 GB, smarter). Download on web or Android, and cancel any
-                  time.
+                  Three sizes: Lite (~380 MB, fastest), Balanced (~640 MB,
+                  everyday mix), and Full (~1.6 GB, best quality). Download on
+                  web or Android, and cancel any time.
                 </li>
                 <li className="flex items-start gap-2">
                   <IconCheck width={14} height={14} className="mt-1 flex-none text-basil" />

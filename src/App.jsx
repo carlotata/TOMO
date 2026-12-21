@@ -1023,7 +1023,7 @@ export default function App() {
                     download
                     className="inline-flex min-h-11 items-center rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
                   >
-                    Get APK
+                    Install
                   </a>
                 ) : (
                   <button

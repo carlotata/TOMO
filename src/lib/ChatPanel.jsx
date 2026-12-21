@@ -297,7 +297,9 @@ export default function ChatPanel({
             const hasText = paragraphs.some((part) => part && part.trim());
             const streaming = Boolean(message.streaming);
             const shown = paragraphs;
-            const messageVariant = message.source === 'local' ? offlineVariant : 'online';
+            const messageVariant =
+              message.variant ||
+              (message.source === 'local' ? offlineVariant : 'online');
             const messageChar = nibCharacter(messageVariant);
 
             return (

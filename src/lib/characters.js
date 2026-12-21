@@ -17,9 +17,9 @@ export const CHARACTERS = {
   },
   balanced: {
     id: 'balanced',
-    name: 'Pip',
+    name: 'Pod',
     modelLabel: 'Tomo Model · Balanced',
-    description: 'Pip runs the Balanced offline model for practical speed and cooking quality.',
+    description: 'Pod runs the Balanced offline model for practical speed and cooking quality.',
   },
   full: {
     id: 'full',

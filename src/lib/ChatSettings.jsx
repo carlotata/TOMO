@@ -180,7 +180,7 @@ export default function ChatSettings({
             onChange={(value) => updatePrefs({ modelTier: value })}
             options={[
               { id: 'lite', label: 'Lite · Pip', size: '~380 MB', hint: 'Fastest · lowest memory' },
-              { id: 'balanced', label: 'Balanced · Pip', size: '~640 MB', hint: 'Best everyday mix' },
+              { id: 'balanced', label: 'Balanced · Pod', size: '~640 MB', hint: 'Best everyday mix' },
               { id: 'full', label: 'Full · Pom', size: '~1.6 GB', hint: 'Best quality · more RAM' },
             ]}
           />
