@@ -130,3 +130,114 @@ export function ingredientSlug(id) {
 export function ingredientImage(id) {
   return `/ingredients/${ingredientSlug(id)}.svg`;
 }
+
+// Home-country pantry staples shown under a clearly badged "Local staples"
+// group in Kitchen when the cook picks that country.
+export const COUNTRY_STAPLES = {
+  Philippines: [
+    { id: 'magic sarap', name: 'Magic Sarap' },
+    { id: 'vetsin', name: 'Vetsin (MSG)' },
+    { id: 'calamansi', name: 'Calamansi' },
+    { id: 'patis', name: 'Patis (fish sauce)' },
+    { id: 'knorr liquid seasoning', name: 'Liquid seasoning' },
+    { id: 'sinigang mix', name: 'Sinigang mix' },
+    { id: 'banana ketchup', name: 'Banana ketchup' },
+    { id: 'oyster sauce', name: 'Oyster sauce' },
+    { id: 'bagoong', name: 'Bagoong (shrimp paste)' },
+    { id: 'bay leaves', name: 'Laurel (bay leaves)' },
+    { id: 'liver spread', name: 'Liver spread' },
+    { id: 'evaporated milk', name: 'Evaporated milk' },
+  ],
+  Japan: [
+    { id: 'dashi', name: 'Dashi' },
+    { id: 'miso', name: 'Miso paste' },
+    { id: 'mirin', name: 'Mirin' },
+    { id: 'cooking sake', name: 'Cooking sake' },
+    { id: 'panko', name: 'Panko' },
+    { id: 'nori', name: 'Nori' },
+    { id: 'sesame oil', name: 'Sesame oil' },
+    { id: 'furikake', name: 'Furikake' },
+  ],
+  'South Korea': [
+    { id: 'gochujang', name: 'Gochujang' },
+    { id: 'gochugaru', name: 'Gochugaru' },
+    { id: 'doenjang', name: 'Doenjang' },
+    { id: 'kimchi', name: 'Kimchi' },
+    { id: 'sesame oil', name: 'Sesame oil' },
+    { id: 'tteok', name: 'Rice cakes (tteok)' },
+  ],
+  India: [
+    { id: 'garam masala', name: 'Garam masala' },
+    { id: 'turmeric', name: 'Turmeric' },
+    { id: 'cumin seeds', name: 'Cumin seeds' },
+    { id: 'ghee', name: 'Ghee' },
+    { id: 'curry leaves', name: 'Curry leaves' },
+    { id: 'tamarind', name: 'Tamarind' },
+  ],
+  Thailand: [
+    { id: 'fish sauce', name: 'Fish sauce' },
+    { id: 'oyster sauce', name: 'Oyster sauce' },
+    { id: 'lemongrass', name: 'Lemongrass' },
+    { id: 'thai basil', name: 'Thai basil' },
+    { id: 'curry paste', name: 'Curry paste' },
+    { id: 'palm sugar', name: 'Palm sugar' },
+  ],
+  Vietnam: [
+    { id: 'nuoc mam', name: 'Fish sauce (nuoc mam)' },
+    { id: 'lemongrass', name: 'Lemongrass' },
+    { id: 'hoisin sauce', name: 'Hoisin sauce' },
+    { id: 'sriracha', name: 'Sriracha' },
+    { id: 'star anise', name: 'Star anise' },
+    { id: 'rice noodles', name: 'Rice noodles' },
+  ],
+  Indonesia: [
+    { id: 'kecap manis', name: 'Kecap manis' },
+    { id: 'sambal', name: 'Sambal' },
+    { id: 'terasi', name: 'Terasi (shrimp paste)' },
+    { id: 'shallots', name: 'Shallots' },
+    { id: 'lemongrass', name: 'Lemongrass' },
+    { id: 'candlenut', name: 'Candlenut' },
+  ],
+  Mexico: [
+    { id: 'cumin', name: 'Cumin' },
+    { id: 'chipotle', name: 'Chipotle' },
+    { id: 'corn tortillas', name: 'Corn tortillas' },
+    { id: 'cilantro', name: 'Cilantro' },
+    { id: 'salsa verde', name: 'Salsa verde' },
+    { id: 'queso fresco', name: 'Queso fresco' },
+  ],
+  Italy: [
+    { id: 'parmesan', name: 'Parmesan' },
+    { id: 'olive oil', name: 'Olive oil' },
+    { id: 'balsamic vinegar', name: 'Balsamic vinegar' },
+    { id: 'oregano', name: 'Oregano' },
+    { id: 'basil', name: 'Basil' },
+    { id: 'passata', name: 'Passata' },
+  ],
+  'United States': [
+    { id: 'worcestershire sauce', name: 'Worcestershire sauce' },
+    { id: 'mustard', name: 'Mustard' },
+    { id: 'paprika', name: 'Paprika' },
+    { id: 'hot sauce', name: 'Hot sauce' },
+    { id: 'ketchup', name: 'Ketchup' },
+    { id: 'bouillon cube', name: 'Bouillon cube' },
+  ],
+  'United Kingdom': [
+    { id: 'worcestershire sauce', name: 'Worcestershire sauce' },
+    { id: 'stock cube', name: 'Stock cube' },
+    { id: 'english mustard', name: 'Mustard' },
+    { id: 'marmite', name: 'Marmite' },
+    { id: 'hp sauce', name: 'Brown sauce' },
+    { id: 'baked beans', name: 'Baked beans' },
+  ],
+};
+
+export function countryStaplesFor(country) {
+  return (country && COUNTRY_STAPLES[country]) || [];
+}
+
+export const COUNTRY_STAPLE_MAP = Object.fromEntries(
+  Object.values(COUNTRY_STAPLES)
+    .flat()
+    .map((item) => [item.id, item])
+);

@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import { GROUPS, INGREDIENT_MAP, ingredientImage } from '../lib/ingredients.js';
+import { GROUPS, INGREDIENT_MAP, countryStaplesFor, ingredientImage } from '../lib/ingredients.js';
 import SelectMenu from './SelectMenu.jsx';
 import {
   IconChevron,
@@ -40,6 +40,7 @@ export default memo(function KitchenPanel({
   have,
   customItems,
   kitchenStyle = 'accordion',
+  country = '',
   onToggle,
   onAddCustom,
   onRemoveCustom,
@@ -70,13 +71,23 @@ export default memo(function KitchenPanel({
     if (!hasAnything && view === 'mine') setView('all');
   }, [hasAnything, view]);
 
-  const baseGroups = useMemo(
-    () =>
-      customItems.length > 0
-        ? [{ id: 'custom', label: 'My items', items: customItems }, ...GROUPS]
-        : GROUPS,
-    [customItems]
-  );
+  const localStaples = useMemo(() => countryStaplesFor(country), [country]);
+
+  const baseGroups = useMemo(() => {
+    const list = [];
+    if (customItems.length > 0) {
+      list.push({ id: 'custom', label: 'My items', items: customItems });
+    }
+    if (localStaples.length > 0) {
+      list.push({
+        id: 'local',
+        label: `Local staples · ${country}`,
+        isLocal: true,
+        items: localStaples,
+      });
+    }
+    return [...list, ...GROUPS];
+  }, [customItems, localStaples, country]);
 
   // "My kitchen" shows only the ticked items, still under their groups. A
   // search always looks at the full list, so the cook can find and add more.
@@ -282,8 +293,13 @@ export default memo(function KitchenPanel({
           {groups.map((group) => (
             <section key={group.id} className="border-t border-line py-3">
               <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
+                <h3 className="flex items-center gap-2 text-label font-bold uppercase tracking-[0.08em] text-ink-soft">
                   {group.label}
+                  {group.isLocal && (
+                    <span className="rounded bg-basil-tint px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] text-basil-deep">
+                      Home
+                    </span>
+                  )}
                 </h3>
                 <span className="text-label font-semibold tabular text-ink-mute">
                   {!mineView &&
@@ -310,7 +326,7 @@ export default memo(function KitchenPanel({
                             : 'border-line-strong bg-paper hover:border-ink'
                         }`}
                       >
-                        {custom ? (
+                        {custom || group.isLocal ? (
                           <span
                             className="grid size-12 place-items-center rounded-lg bg-panel font-display text-title font-extrabold uppercase leading-none text-ink-deep"
                             aria-hidden="true"

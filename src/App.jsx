@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { INGREDIENT_MAP } from './lib/ingredients.js';
+import { COUNTRY_STAPLE_MAP, INGREDIENT_MAP } from './lib/ingredients.js';
 import { clampServings } from './lib/servings.js';
 import { applyAppUpdate, checkForUpdate, getCurrentVersion } from './lib/updater.js';
 import {
@@ -196,6 +196,7 @@ export default function App() {
     (id, customList = customItems) =>
       (customList || []).find((item) => item.id === id)?.name ||
       INGREDIENT_MAP[id]?.name ||
+      COUNTRY_STAPLE_MAP[id]?.name ||
       id,
     [customItems]
   );
@@ -1188,6 +1189,7 @@ export default function App() {
                 have={have}
                 customItems={customItems}
                 kitchenStyle={prefs.kitchenStyle}
+                country={prefs.country}
                 onToggle={toggle}
                 onAddCustom={addCustomItem}
                 onRemoveCustom={removeCustomItem}
