@@ -1076,7 +1076,7 @@ export default function App() {
                   rel="noopener noreferrer"
                   className="inline-flex min-h-9 items-center rounded-md border border-cream/40 px-2.5 text-label font-bold uppercase tracking-[0.06em] text-cream transition-colors hover:bg-cream/15"
                 >
-                  Get APK
+                  Install
                 </a>
               )}
               <button
