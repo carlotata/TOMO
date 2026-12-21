@@ -239,7 +239,9 @@ or `src/lib/scoreRecipes.js` changes.
   (`src/lib/modelOpfs.js`). WebLLM then loads from OPFS with no second
   network download. If the app was in the background when the service
   finished, `modelCached()` imports the bundle on the next open. Delete also
-  cancels the service and removes the native copy. `nativeMin` is 1.3.0
+  cancels the service and removes the native copy. `nativeMin` is 1.3.1 (the start call now writes the first status itself and
+  JS ignores an empty status for 15 s, so the first download no longer fails
+  at once; Android also needs `startForeground()` before any `stopSelf()`)
   because older APKs lack these plugin methods.
   The WebLLM chunk is lazy and not
   precached by the service worker.

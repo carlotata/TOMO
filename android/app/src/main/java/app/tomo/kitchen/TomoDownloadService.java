@@ -227,6 +227,13 @@ public class TomoDownloadService extends Service {
                 modelUrl == null || modelUrl.isEmpty() ||
                 modelLibUrl == null || modelLibUrl.isEmpty()
             ) {
+                // startForegroundService() requires startForeground() first,
+                // or Android kills the app for not starting it in time.
+                try {
+                    startForeground(NOTIF_ID, buildProgress(this, "Tomo Model", 0, true));
+                } catch (Exception ignored) {
+                    // Nothing more to do; stop right away.
+                }
                 stopSelf();
                 return START_NOT_STICKY;
             }

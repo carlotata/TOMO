@@ -285,9 +285,20 @@ async function runNativeDownload(model, id, webllm, hooks) {
     hooks.onState({ progress: 0, text: 'Starting download…' });
     await startNativeModelDownload({ ...spec, label: model?.label });
   }
+  const startedAt = Date.now();
   for (;;) {
     checkStop();
     const next = await getNativeModelDownloadStatus();
+    // The service writes its first status a moment after start. Ignore an
+    // empty or older status for a short time instead of calling it a failure.
+    if (
+      Date.now() - startedAt < NATIVE_START_GRACE_MS &&
+      (next.phase === 'idle' || next.modelId !== id)
+    ) {
+      hooks.armTimer?.();
+      await sleep(300);
+      continue;
+    }
     if (next.phase === 'downloading' && next.modelId === id) {
       const total = Number(next.totalBytes) || 0;
       const done = Number(next.doneBytes) || 0;
@@ -398,6 +409,7 @@ const LOAD_FROM_CACHE_TIMEOUT_MS = 90_000;
 // minutes for one large shard. This is only a safety net for a dead download.
 const DOWNLOAD_STALL_TIMEOUT_MS = 15 * 60_000;
 const SETTLE_WAIT_MS = 15_000;
+const NATIVE_START_GRACE_MS = 15_000;
 const DELETE_TIMEOUT_MS = 15_000;
 const FIRST_TOKEN_TIMEOUT_MS = 120_000;
 const NEXT_TOKEN_TIMEOUT_MS = 60_000;

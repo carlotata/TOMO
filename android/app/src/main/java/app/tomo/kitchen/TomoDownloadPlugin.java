@@ -38,6 +38,23 @@ public class TomoDownloadPlugin extends Plugin {
             call.reject("Missing model download details.");
             return;
         }
+        // Write the first status now. Android starts the service a little
+        // later, and JS polls at once; without this it read an empty or old
+        // (cancelled / error) status and reported a failed download.
+        try {
+            JSONObject first = new JSONObject();
+            first.put("modelId", modelId);
+            first.put("label", label == null ? "Tomo Model" : label);
+            first.put("phase", "downloading");
+            first.put("doneBytes", 0);
+            first.put("totalBytes", 0);
+            first.put("text", "Starting download…");
+            first.put("error", "");
+            first.put("updatedAt", System.currentTimeMillis());
+            TomoModelStore.writeStatus(ctx, first.toString());
+        } catch (Exception ignored) {
+            // Status is best-effort; the service writes its own.
+        }
         try {
             TomoDownloadService.startDownload(
                 ctx,
@@ -73,7 +90,7 @@ public class TomoDownloadPlugin extends Plugin {
             if (
                 "downloading".equals(phase) &&
                 !TomoDownloadService.isRunning() &&
-                System.currentTimeMillis() - updatedAt > 3000
+                System.currentTimeMillis() - updatedAt > 20000
             ) {
                 phase = "error";
                 ret.put("error", "The download stopped. Tap to try again.");
