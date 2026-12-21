@@ -1496,7 +1496,9 @@ function UpdatingScreen({ progress, fromVersion = '', toVersion = '', country = 
   const text = progress?.text || 'Preparing update…';
   const detail = progress?.detail || '';
   const facts = useMemo(() => buildFactsFor(country), [country]);
-  const [factIndex, setFactIndex] = useState(0);
+  const [factIndex, setFactIndex] = useState(() =>
+    Math.floor(Math.random() * Math.max(1, buildFactsFor(country).length))
+  );
 
   useEffect(() => {
     const id = window.setInterval(() => {
