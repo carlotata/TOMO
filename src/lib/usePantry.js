@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { INGREDIENT_MAP } from './ingredients.js';
+import { COUNTRY_STAPLE_MAP, INGREDIENT_MAP } from './ingredients.js';
 
 const STORAGE_KEY = 'cook-from-what-you-have:pantry';
 const CUSTOM_ITEMS_KEY = 'cook-from-what-you-have:custom-items';
@@ -45,7 +45,9 @@ function loadPantry(customList) {
     const customIds = new Set((customList || []).map((item) => item.id));
     return new Set(
       saved.filter(
-        (id) => typeof id === 'string' && (INGREDIENT_MAP[id] || customIds.has(id))
+        (id) =>
+          typeof id === 'string' &&
+          (INGREDIENT_MAP[id] || COUNTRY_STAPLE_MAP[id] || customIds.has(id))
       )
     );
   } catch {
