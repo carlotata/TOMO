@@ -688,6 +688,18 @@ input[type='search']::-webkit-search-decoration {
   }
 }
 
+/* Long chat threads and recipe rows stay out of layout/paint until near the
+   viewport, which keeps scrolling smooth on low-end phones. */
+.ui-cv-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
+
+.ui-cv-message {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 110px;
+}
+
 @keyframes progress-stripe {
   0% {
     background-position: 100% 0;
@@ -697,9 +709,12 @@ input[type='search']::-webkit-search-decoration {
   }
 }
 
-/* Menu drops out of the header line like a label pulled from a pocket. */
+/* Menu drops from the header line like a label pulled from a pocket.
+   Transform and opacity only so low-end phones composite it instead of
+   repainting the whole panel and shadow every frame. */
 .menu-panel {
-  animation: menu-slide-down 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  transform-origin: top;
+  animation: menu-slide-down 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 @media (min-width: 640px) {
@@ -710,28 +725,28 @@ input[type='search']::-webkit-search-decoration {
 
 @keyframes menu-slide-down {
   from {
-    clip-path: inset(0 0 100% 0);
-    opacity: 0.65;
+    transform: translateY(-12px) scaleY(0.96);
+    opacity: 0;
   }
   to {
-    clip-path: inset(0 0 0 0);
+    transform: translateY(0) scaleY(1);
     opacity: 1;
   }
 }
 
-/* Closing the Menu: a faster wipe back up into the header line. */
+/* Closing the Menu: a faster lift back up into the header line. */
 .menu-panel-out {
-  animation: menu-slide-up 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: menu-slide-up 160ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 @keyframes menu-slide-up {
   from {
-    clip-path: inset(0 0 0 0);
+    transform: translateY(0) scaleY(1);
     opacity: 1;
   }
   to {
-    clip-path: inset(0 0 100% 0);
-    opacity: 0.7;
+    transform: translateY(-12px) scaleY(0.96);
+    opacity: 0;
   }
 }
 

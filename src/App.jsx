@@ -31,6 +31,16 @@ import Nib from './lib/Nib.jsx';
 import Splash, { dismissBootSplash } from './lib/Splash.jsx';
 const loadOnboarding = () => import('./Onboarding.jsx');
 const Onboarding = lazy(loadOnboarding);
+// Warm the overlay chunks after first paint so the first tap opens at once,
+// without making boot wait for them.
+function preloadOverlayChunks() {
+  import('./components/RecipeDrawer.jsx').catch(() => {});
+  import('./components/QuickActions.jsx').catch(() => {});
+  import('./components/ConfirmDialog.jsx').catch(() => {});
+  import('./components/RecipeEditor.jsx').catch(() => {});
+  import('./components/Randomizer.jsx').catch(() => {});
+  import('./lib/OfflineCheck.jsx').catch(() => {});
+}
 const KitchenPanel = lazy(() => import('./components/KitchenPanel.jsx'));
 const Randomizer = lazy(() => import('./components/Randomizer.jsx'));
 const RecipeList = lazy(() => import('./components/RecipeList.jsx'));
@@ -156,6 +166,8 @@ export default function App() {
   const [updateProgress, setUpdateProgress] = useState(null);
   const [updateError, setUpdateError] = useState('');
   const [onboardingModelStep, setOnboardingModelStep] = useState(false);
+  const [onboardingTier, setOnboardingTier] = useState('lite');
+  const [pendingDownloadTier, setPendingDownloadTier] = useState(null);
   const [activeId, setActiveId] = useState(() => {
     const saved = readSession(ACTIVE_RECIPE_KEY, null);
     return typeof saved === 'string' && saved ? saved : null;
@@ -172,59 +184,82 @@ export default function App() {
   const [systemOpen, setSystemOpen] = useState(false);
   const [systemClosing, setSystemClosing] = useState(false);
   const [randomizerOpen, setRandomizerOpen] = useState(false);
+  const [offlineMounted, setOfflineMounted] = useState(false);
+  const [editorMounted, setEditorMounted] = useState(false);
+  const [randomizerMounted, setRandomizerMounted] = useState(false);
   const [learned, setLearned] = useState([]);
   const [recipeDraft, setRecipeDraft] = useState(null);
   const [headerHidden, setHeaderHidden] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(0);
 
-  const nameOf = (id, customList = customItems) =>
-    (customList || []).find((item) => item.id === id)?.name ||
-    INGREDIENT_MAP[id]?.name ||
-    id;
+  const nameOf = useCallback(
+    (id, customList = customItems) =>
+      (customList || []).find((item) => item.id === id)?.name ||
+      INGREDIENT_MAP[id]?.name ||
+      id,
+    [customItems]
+  );
 
   const online = useOnlineStatus();
   const {
     messages,
     loadChat,
-    input,
-    setInput,
     generating,
     ask,
     stop,
     clearChat,
   } = useNibChat({ prefsRef, haveRef, customItemsRef, online, nameOf });
+  // Stable indirection so memoized panels do not re-render when the chat
+  // callbacks are rebuilt on every streamed token.
+  const askRef = useRef(ask);
+  askRef.current = ask;
 
   const onboardingOpen =
     hydrated && (prefs.onboardingVersion !== ONBOARDING_VERSION || !prefs.onboarded);
 
   // Check WebGPU only in Offline mode or once the onboarding model step opens.
+  // While onboarding is open, follow the size picked in the guide.
+  const activeModelTier = onboardingOpen ? onboardingTier : prefs.modelTier;
   const rawModelApi = useLocalModel(
-    prefs.modelTier,
-    prefs.chatEngine === 'offline' || onboardingModelStep
+    activeModelTier,
+    prefs.chatEngine === 'offline' || onboardingModelStep,
+    prefs.chatEngine === 'offline' && !onboardingOpen
   );
   // Downloads on Android first open a confirm dialog that shows whether
   // notifications are on or off. Web starts at once.
-  const requestDownload = useCallback(() => {
-    if (!isNativeApp()) {
-      rawModelApi.download();
-      return;
-    }
-    setDownloadConfirm(true);
-  }, [rawModelApi]);
+  const requestDownload = useCallback(
+    (tierOverride) => {
+      const wanted =
+        tierOverride === 'full' || tierOverride === 'lite' ? tierOverride : null;
+      if (!isNativeApp()) {
+        rawModelApi.download(wanted || undefined);
+        return;
+      }
+      setPendingDownloadTier(wanted);
+      setDownloadConfirm(true);
+    },
+    [rawModelApi]
+  );
   const modelApi = { ...rawModelApi, download: requestDownload };
   const startDownloadNow = () => {
     setDownloadConfirm(false);
-    rawModelApi.download();
+    rawModelApi.download(pendingDownloadTier || undefined);
   };
 
   const { ideas, ideasLoading, ideasError, fetchIdeas } = useDailyIdeas({
     enabled: hydrated && !onboardingOpen,
+    // Fill ideas automatically only in Online mode while connected. Offline
+    // fills them on tap so the model is not busy when the cook opens chat.
+    auto: prefs.chatEngine !== 'offline' && online,
     prefsRef,
     haveRef,
     customItemsRef,
     online,
     nameOf,
   });
+  const fetchIdeasRef = useRef(fetchIdeas);
+  fetchIdeasRef.current = fetchIdeas;
+  const requestIdeas = useCallback(() => fetchIdeasRef.current(), []);
 
   const learnedRef = useRef([]);
   const lastTabRef = useRef(mobileTab === 'recipes' ? 'recipes' : 'kitchen');
@@ -387,6 +422,27 @@ export default function App() {
   useEffect(() => {
     if (onboardingOpen) loadOnboarding();
   }, [onboardingOpen]);
+
+  // Keep closed overlay chunks out of boot, then warm them once the app is idle.
+  useEffect(() => {
+    if (offlineOpen) setOfflineMounted(true);
+  }, [offlineOpen]);
+  useEffect(() => {
+    if (recipeDraft) setEditorMounted(true);
+  }, [recipeDraft]);
+  useEffect(() => {
+    if (randomizerOpen) setRandomizerMounted(true);
+  }, [randomizerOpen]);
+  useEffect(() => {
+    if (booting || !hydrated) return undefined;
+    const run = () => preloadOverlayChunks();
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(run, { timeout: 2500 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(run, 1200);
+    return () => window.clearTimeout(id);
+  }, [booting, hydrated]);
   const requestModelStep = useCallback(() => setOnboardingModelStep(true), []);
   const anyDismissible = Boolean(
     downloadConfirm ||
@@ -410,11 +466,14 @@ export default function App() {
     });
   };
 
-  const goKitchen = () => {
+  const goKitchen = useCallback(() => {
     lastTabRef.current = 'kitchen';
     setMobileTab('kitchen');
     window.scrollTo(0, 0);
-  };
+  }, []);
+
+  const createRecipe = useCallback(() => openRecipeEditor(), [openRecipeEditor]);
+  const onRecipeLongPress = useCallback((recipe) => setQuickRecipeId(recipe.id), []);
 
   const skipToRecipes = (event) => {
     event.preventDefault();
@@ -454,28 +513,33 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
-  const openAsk = () => {
+  const openAsk = useCallback(() => {
     setChatOpen(true);
     setChatSheet(null);
-  };
+  }, []);
 
-  const askWithKitchen = () => {
-    openAsk();
-    if (haveRef.current.size > 0) ask('What can I cook now?');
-  };
+  const openRandomizer = useCallback(() => setRandomizerOpen(true), []);
 
-  const randomizeMeal = (rawList) => {
-    const typed = String(rawList || '').trim().slice(0, 600);
-    const names = [...haveRef.current].map((id) => nameOf(id, customItemsRef.current));
-    const list = typed || names.join(', ');
-    if (!list) return;
-    const styles = RANDOM_STYLES;
-    const style = styles[Math.floor(Math.random() * styles.length)];
-    const prompt = `Randomizer: pick one meal and cooking style for these ingredients I have: ${list}. Surprise me.`;
-    setRandomizerOpen(false);
+  const askWithKitchen = useCallback(() => {
     openAsk();
-    ask(prompt, { randomStyle: style });
-  };
+    if (haveRef.current.size > 0) askRef.current('What can I cook now?');
+  }, [openAsk]);
+
+  const randomizeMeal = useCallback(
+    (rawList) => {
+      const typed = String(rawList || '').trim().slice(0, 600);
+      const names = [...haveRef.current].map((id) => nameOf(id, customItemsRef.current));
+      const list = typed || names.join(', ');
+      if (!list) return;
+      const styles = RANDOM_STYLES;
+      const style = styles[Math.floor(Math.random() * styles.length)];
+      const prompt = `Randomizer: pick one meal and cooking style for these ingredients I have: ${list}. Surprise me.`;
+      setRandomizerOpen(false);
+      openAsk();
+      askRef.current(prompt, { randomStyle: style });
+    },
+    [nameOf, openAsk]
+  );
 
   const randomizeSaved = () => {
     const pool = [...(learnedRef.current || [])].sort(() => Math.random() - 0.5);
@@ -484,13 +548,16 @@ export default function App() {
     setActiveId(pool[0].id);
   };
 
-  const useIdea = (idea) => {
-    if (!idea) return;
-    openAsk();
-    ask(
-      `Give me a full recipe for ${idea.title}.${idea.serves ? ` It serves ${idea.serves}.` : ''} Use what I have where possible. Include amounts, times and what to look out for.`
-    );
-  };
+  const useIdea = useCallback(
+    (idea) => {
+      if (!idea) return;
+      openAsk();
+      askRef.current(
+        `Give me a full recipe for ${idea.title}.${idea.serves ? ` It serves ${idea.serves}.` : ''} Use what I have where possible. Include amounts, times and what to look out for.`
+      );
+    },
+    [openAsk]
+  );
 
   const saveRecipeToBook = async (recipe) => {
     if (!recipe || !recipe.id) return;
@@ -508,43 +575,47 @@ export default function App() {
     commitLearned([toSave, ...learnedRef.current]);
   };
 
-  const openRecipeEditor = (recipe = null) => {
-    if (recipe) {
-      setRecipeDraft({
-        id: recipe.id,
-        title: recipe.title,
-        description: recipe.description || '',
-        time: recipe.time,
-        serves: recipe.serves ?? clampServings(prefs.servings),
-        level: recipe.level,
-        category: recipe.category,
-        ingredients: recipe.ingredients,
-        ingredientsText: recipe.ingredients
-          .map((id) => nameOf(id, customItemsRef.current))
-          .join(', '),
-        stepsText: recipe.steps.join('\n'),
-        accent: recipe.accent || ACCENTS[0],
-        source: recipe.source === 'tomo' ? 'tomo' : 'own',
-        createdAt: recipe.createdAt,
-      });
-    } else {
-      setRecipeDraft({
-        id: `user-${newId()}`,
-        title: '',
-        description: '',
-        time: 20,
-        serves: clampServings(prefs.servings),
-        level: 'Easy',
-        category: 'Quick bite',
-        ingredients: [],
-        ingredientsText: '',
-        stepsText: '',
-        accent: ACCENTS[learnedRef.current.length % ACCENTS.length],
-        source: 'own',
-        createdAt: new Date().toISOString(),
-      });
-    }
-  };
+  const openRecipeEditor = useCallback(
+    (recipe = null) => {
+      const currentPrefs = prefsRef.current;
+      if (recipe) {
+        setRecipeDraft({
+          id: recipe.id,
+          title: recipe.title,
+          description: recipe.description || '',
+          time: recipe.time,
+          serves: recipe.serves ?? clampServings(currentPrefs.servings),
+          level: recipe.level,
+          category: recipe.category,
+          ingredients: recipe.ingredients,
+          ingredientsText: recipe.ingredients
+            .map((id) => nameOf(id, customItemsRef.current))
+            .join(', '),
+          stepsText: recipe.steps.join('\n'),
+          accent: recipe.accent || ACCENTS[0],
+          source: recipe.source === 'tomo' ? 'tomo' : 'own',
+          createdAt: recipe.createdAt,
+        });
+      } else {
+        setRecipeDraft({
+          id: `user-${newId()}`,
+          title: '',
+          description: '',
+          time: 20,
+          serves: clampServings(currentPrefs.servings),
+          level: 'Easy',
+          category: 'Quick bite',
+          ingredients: [],
+          ingredientsText: '',
+          stepsText: '',
+          accent: ACCENTS[learnedRef.current.length % ACCENTS.length],
+          source: 'own',
+          createdAt: new Date().toISOString(),
+        });
+      }
+    },
+    [nameOf]
+  );
 
   const saveRecipeFromEditor = async (recipe) => {
     const exists = learnedRef.current.some((item) => item.id === recipe.id);
@@ -605,7 +676,7 @@ export default function App() {
     addItems(starterHave);
     scheduleMealReminders(Boolean(mealReminders));
     if (chatEngine === 'online') modelApi.release();
-    if (downloadNow) modelApi.download();
+    if (downloadNow) modelApi.download(modelTier);
   };
 
   // Settings save only applies when the cook taps Save changes.
@@ -626,6 +697,7 @@ export default function App() {
     setSystemOpen(false);
     setSystemClosing(false);
     setChatOpen(false);
+    setOnboardingTier(prefs.modelTier === 'full' ? 'full' : 'lite');
     updatePrefs({ onboardingVersion: 0 });
   };
 
@@ -880,6 +952,8 @@ export default function App() {
         <Suspense fallback={<Splash />}>
           <Onboarding
             modelApi={modelApi}
+            initialTier={prefs.modelTier}
+            onModelTierChange={setOnboardingTier}
             onFinish={finishOnboarding}
             onSkip={skipOnboarding}
             onModelStep={requestModelStep}
@@ -923,8 +997,10 @@ export default function App() {
               >
                 {updateError ||
                   (updateInfo?.needsApk
-                    ? 'A new Android app version is ready.'
-                    : 'A new version of Tomo is ready.')}
+                    ? 'A new Android app (APK) version is ready.'
+                    : isNativeApp()
+                      ? 'A new Android app update is ready.'
+                      : 'A new version of the Tomo website is ready.')}
               </p>
               <div className="flex flex-none items-center gap-2">
                 {updateInfo?.needsApk ? (
@@ -959,7 +1035,7 @@ export default function App() {
 
         <header
           ref={headerRef}
-          className={`on-tomato sticky top-0 z-30 flex-none bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] will-change-transform ${
+          className={`on-tomato sticky top-0 z-30 flex-none bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
             headerHidden ? '-translate-y-full' : 'translate-y-0'
           }`}
         >
@@ -1068,7 +1144,7 @@ export default function App() {
                 onClearAll={clearAll}
                 onPickStaples={pickStarterStaples}
                 onAsk={askWithKitchen}
-                onRandomize={() => setRandomizerOpen(true)}
+                onRandomize={openRandomizer}
               />
             </Suspense>
           </aside>
@@ -1089,17 +1165,17 @@ export default function App() {
                 closest={closest}
                 cookedLog={cookedLog}
                 onOpen={setActiveId}
-                onCreate={() => openRecipeEditor()}
+                onCreate={createRecipe}
                 onAsk={openAsk}
-                onRandomize={() => setRandomizerOpen(true)}
+                onRandomize={openRandomizer}
                 onGoKitchen={goKitchen}
-                onLongPress={(recipe) => setQuickRecipeId(recipe.id)}
+                onLongPress={onRecipeLongPress}
                 ideas={ideas}
                 ideasLoading={ideasLoading}
                 ideasError={ideasError}
-                onGetIdeas={fetchIdeas}
+                onGetIdeas={requestIdeas}
                 onUseIdea={useIdea}
-                nameOf={(id) => nameOf(id)}
+                nameOf={nameOf}
               />
             </Suspense>
           </section>
@@ -1153,8 +1229,6 @@ export default function App() {
         <ChatPanel
           messages={messages}
           generating={generating}
-          input={input}
-          setInput={setInput}
           onAsk={ask}
           onStop={stop}
           onClose={closeChat}
@@ -1181,23 +1255,25 @@ export default function App() {
             !pendingDeleteId &&
             !randomizerOpen
           }
-          nameOf={(id) => nameOf(id)}
+          nameOf={nameOf}
         />
       )}
 
-      <Randomizer
-        open={randomizerOpen}
-        pantryNames={[...have].map((id) => nameOf(id))}
-        country={prefs.country}
-        savedRecipes={learned.map((recipe) => ({
-          id: recipe.id,
-          title: recipe.title,
-          source: recipe.source,
-        }))}
-        onClose={() => setRandomizerOpen(false)}
-        onSubmit={randomizeMeal}
-        onRandomSaved={randomizeSaved}
-      />
+      {randomizerMounted && (
+        <Randomizer
+          open={randomizerOpen}
+          pantryNames={[...have].map((id) => nameOf(id))}
+          country={prefs.country}
+          savedRecipes={learned.map((recipe) => ({
+            id: recipe.id,
+            title: recipe.title,
+            source: recipe.source,
+          }))}
+          onClose={() => setRandomizerOpen(false)}
+          onSubmit={randomizeMeal}
+          onRandomSaved={randomizeSaved}
+        />
+      )}
 
       {active && (
         <RecipeDrawer
@@ -1211,7 +1287,7 @@ export default function App() {
           onToggleIngredient={toggle}
           onEdit={openRecipeEditor}
           onDelete={(id) => setPendingDeleteId(id)}
-          nameOf={(id) => nameOf(id)}
+          nameOf={nameOf}
         />
       )}
 
@@ -1228,16 +1304,18 @@ export default function App() {
         />
       )}
 
-      <RecipeEditor
-        open={Boolean(recipeDraft)}
-        key={recipeDraft?.id || 'editor'}
-        draft={recipeDraft}
-        isExisting={editingExisting}
-        customItems={customItems}
-        trapFocus={!pendingDeleteId}
-        onClose={() => setRecipeDraft(null)}
-        onSave={saveRecipeFromEditor}
-      />
+      {editorMounted && (
+        <RecipeEditor
+          open={Boolean(recipeDraft)}
+          key={recipeDraft?.id || 'editor'}
+          draft={recipeDraft}
+          isExisting={editingExisting}
+          customItems={customItems}
+          trapFocus={!pendingDeleteId}
+          onClose={() => setRecipeDraft(null)}
+          onSave={saveRecipeFromEditor}
+        />
+      )}
 
       {quickRecipe && (
         <QuickActions
@@ -1284,11 +1362,13 @@ export default function App() {
         />
       )}
 
-                <OfflineDialog
-            open={offlineOpen}
-            modelApi={modelApi}
-            onClose={() => setOfflineOpen(false)}
-          />
+          {offlineMounted && (
+            <OfflineDialog
+              open={offlineOpen}
+              modelApi={modelApi}
+              onClose={() => setOfflineOpen(false)}
+            />
+          )}
           </Suspense>
 
           <DownloadConfirm

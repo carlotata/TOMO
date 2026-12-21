@@ -51,7 +51,7 @@ or `src/lib/scoreRecipes.js` changes.
    pictograms). Do not add a recipe data file or a keyword retrieval fallback
    unless the user asks.
 2. **Design tokens are locked.** Colours and type tokens live in
-   `src/index.css` `@theme` and in `DESIGN.md`. Do not add new hues. Use
+   `src/index.css` `@theme` and in `docs/DESIGN.md`. Do not add new hues. Use
    existing tokens and Tailwind or `.ui-*` classes. Follow the "Pantry Label
    Index" style: flat tomato masthead, white ground, ink rules, squared
    controls, no pill shapes, no emoji icons (use `src/lib/icons.jsx`).
@@ -168,10 +168,12 @@ or `src/lib/scoreRecipes.js` changes.
   hamburger opens `SystemSettings` as a top drop-down attached under the
   measured header height, not a bottom sheet. The header measurement reruns
   when onboarding closes and the workspace mounts, so the first Menu open
-  hangs under the header too. The Menu drops with a clip-path
-  reveal and wipes back up on close (180ms). Any render or lazy-chunk failure
-  renders the paper error card with a Reload Tomo button (`AppErrorBoundary` in
-  `src/main.jsx`) instead of a white screen. Header hides on scroll down and
+  hangs under the header too. The Menu drops with a transform/opacity
+  slide (`menu-panel`, 220ms) and lifts back up on close (160ms). Any render
+  or lazy-chunk failure renders the paper error card with a Reload Tomo button
+  (`AppErrorBoundary` in `src/main.jsx`) instead of a white screen. The error
+  card names the Android app (APK) only in the APK; web users are told to
+  update or reinstall the website. Header hides on scroll down and
   slides back on scroll up. The phone tab, open chat and open recipe drawer are
   kept in `sessionStorage` (`tomo:mobile-tab`, `tomo:chat-open`,
   `tomo:active-recipe`) so a reload stays on the same page. Kitchen, Recipes
@@ -186,9 +188,11 @@ or `src/lib/scoreRecipes.js` changes.
 - Ask Nib flow: pick the provider from `prefs.chatEngine`. Online mode uses
   Tomo Cloud when the browser is online; Offline mode uses the Tomo Model when
   WebGPU is available and the model is cached. Prompt includes kitchen names,
-     country, usual servings, recent messages and randomizer style. The chat
+  country, usual servings, recent messages and randomizer style. The chat
   UI uses the matching sprite and name for the mode: Nib online, Pip for
-  Offline Lite and Pom for Offline Full. Recipe answers state servings
+  Offline Lite and Pom for Offline Full. In Offline mode the kitchen list and
+  randomizer style travel in the new user turn, so ticking an item does not
+  change the system prompt and reset the KV cache. Recipe answers state servings
   and detailed steps with times, amounts, heat, doneness and what to look out
   for. Messages save to IndexedDB only. Nib may add up to 2 hidden `LEARN:`
   recipes in an answer; `splitAnswer()` hides them from the first LEARN marker
@@ -196,7 +200,13 @@ or `src/lib/scoreRecipes.js` changes.
   it is inline or spans lines. They save locally in IndexedDB (`learned`) when
   `prefs.learnRecipes` is on. A Stop button aborts the stream. Today's ideas
   use `IDEAS_SYSTEM`, `buildIdeasPrompt()` and `parseIdeas()` (compact JSON
-  array, salvage of complete objects if truncated).
+  array, salvage of complete objects if truncated). The prompt asks for five
+  ideas; `parseIdeas()` keeps up to six valid objects. Automatic idea fetching
+  runs only in Online mode while connected; in Offline mode the cook taps
+  "Suggest meals" so generation does not warm or reset the model before chat.
+  Kitchen tiles, recipe rows and chat messages are memoized; long rows and
+  messages use `content-visibility: auto` (`.ui-cv-row`, `.ui-cv-message`);
+  heavy overlays mount only when opened and their chunks preload after idle.
 - Default online model is `gemini-3.5-flash-lite` (override with
   `GEMINI_MODEL`). `api/chat.js` streams plain text from Gemini with
   temperature 0.8, topP 0.95 and 1400 output tokens (enough for detailed steps
@@ -211,11 +221,18 @@ or `src/lib/scoreRecipes.js` changes.
   `localSystemPrompt()` so the steps and the hidden LEARN recipe line fit.
   Local answers send true multi-turn messages (`buildLocalMessages()`), with
   the exact raw assistant reply saved on local messages so WebLLM can reuse
-  its KV cache between turns. The local history window holds up to 4 recent
-  exchanges and trims to 2 exchanges with a stable start, so the conversation
-  prefix matches between trims. Chat UI updates while streaming are throttled
-  to 50 ms to keep the main thread free for WebGPU. WebGPU is checked only when Offline mode is active or the onboarding
-  model step opens (`useLocalModel(tier, enabled)`). Nothing downloads until
+  its KV cache between turns. `localSystemPrompt()` holds only country,
+  servings and the active character name. The local history window grows to
+  12 turns (6 exchanges), then drops to 8 with a fixed start for three
+  exchanges so the prompt prefix matches between trims and WebLLM keeps its
+  KV cache. Chat UI updates while streaming are throttled
+  to 50 ms to keep the main thread free for WebGPU. The stream uses one
+  resettable watchdog timer (first token 120s, next token 60s), not a timer per
+  token. When Offline mode is active and the selected model is cached,
+  `useLocalModel` warms the engine in an idle callback after mount (never
+  starting a network download). WebGPU is checked only when Offline mode is
+  active or the onboarding
+  model step opens (`useLocalModel(tier, enabled, warm)`). Nothing downloads until
   the user confirms in onboarding, Menu or Chat settings; download works on
   web and Android and has a Cancel button
   (`cancelDownload()`) and Delete model. Download state is tracked with a
@@ -235,11 +252,21 @@ or `src/lib/scoreRecipes.js` changes.
   wake lock, progress notification) in Java, not in WebView JS. It writes the
   model files under `filesDir/model_store` keyed by the SHA-256 of each URL.
   When the WebView is active, `localModel.js` reads the saved files through the
-  `TomoDownload` plugin in chunks and copies them into the WebLLM OPFS cache
-  (`src/lib/modelOpfs.js`). WebLLM then loads from OPFS with no second
+  `TomoDownload` plugin in 1 MiB chunks (`.modelOpfs.CHUNK_SIZE`, matching the
+  plugin's read limit) and copies them into the WebLLM OPFS cache
+  (`src/lib/modelOpfs.js`). Progress is mapped so the bar never stalls at 99%:
+  native network 0–85%, OPFS import 85–98%, model load 98–100%. WebLLM then
+  loads from OPFS with no second
   network download. If the app was in the background when the service
-  finished, `modelCached()` imports the bundle on the next open. Delete also
-  cancels the service and removes the native copy. `nativeMin` is 1.3.2 (1.3.2: exact-alarm permission and non-exported reminder receiver; the start call writes the first status itself and
+  finished, `modelCached()` imports the bundle on the next open, with its own
+  saving progress. Switching between Lite and Full while a download or load is
+  running cancels the old model (`cancelStaleDownload`), waits for it to
+  settle, unloads the old engine, and starts the selected size; progress for
+  the other size is hidden. Onboarding lifts the picked size into `App`
+  (`onboardingTier`) so checking, downloading and the hook all follow the
+  guide's choice. Delete also cancels the service and removes the native copy.
+  The download state has `downloading` and `loading` phases; every model UI
+  treats both as busy. `nativeMin` is 1.3.2 (1.3.2: exact-alarm permission and non-exported reminder receiver; the start call writes the first status itself and
   JS ignores an empty status for 15 s, so the first download no longer fails
   at once; Android also needs `startForeground()` before any `stopSelf()`). The offline model runs in a Web Worker (`src/lib/llm.worker.js`) with a main-thread fallback
   because older APKs lack these plugin methods.
@@ -294,7 +321,7 @@ or `src/lib/scoreRecipes.js` changes.
   APKs registered the cache-first worker on `https://localhost`, and it served
   the previous `/index.html` after the OTA sync (a redirect was not the cause;
   `/index.html` returns 200; a simulation of the plugin download loop saved all
-  115 files from live `version.json` with a matching `App` build constant).
+  116 files from live `version.json` with a matching `App` build constant).
   Android then calls `TomoUpdater.syncUpdate` with the fixed origin. The plugin
   reports live progress (`phase`, `filesDone`, `filesTotal`, `bytes`,
   `percent`) through `TomoUpdater.getProgress()`. The UpdatingScreen polls it
@@ -341,7 +368,7 @@ or `src/lib/scoreRecipes.js` changes.
   `https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk`. Do not use
   the `latest` path; a newer release without the APK would break it. The
   landing page keeps the release page as a fallback link. Upload each new APK
-  to the `apk` release tag. Keep the   manifest (`allowBackup="false"`, `adjustResize`,
+  to the `apk` release tag. Keep the manifest (`allowBackup="false"`, `adjustResize`,
   `SCHEDULE_EXACT_ALARM`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`,
   `WAKE_LOCK`), light theme (`styles.xml`), EdgeToEdge with system-bar
   insets injected as `--sa-*` CSS variables (before first paint via URL params),
@@ -379,6 +406,17 @@ the app assets change.
   in every prompt. Chat is a single local thread
   (`threadId: 'main'`); Clear chat history removes every saved message. Chat
   settings open in a sheet inside the chat panel.
+- Platform clarity (`src/lib/platform.js`): `isNativeApp()` (Capacitor or
+  `capacitor:` / Android WebView localhost) is the single native check, shared
+  by `main.jsx`, `App.jsx`, `Landing.jsx`, `SystemSettings.jsx`,
+  `ChatSettings.jsx` and `Onboarding.jsx`. `platformKind()` returns `'apk'`
+  (Android app installed from the APK), `'pwa'` (the website installed to the
+  home screen as a web app) or `'web'` (the website in a browser tab);
+  `platformName(kind)` gives the matching label. Settings, Offline check, the
+  update notice, error card, download copy and landing page use these words
+  so the website/PWA and the separate Android APK are never confused. Offline
+  check hides the PWA install steps in the APK and explains that the APK bundles
+  its own files.
 - `localStorage` keys: `cook-from-what-you-have:pantry`,
   `cook-from-what-you-have:custom-items`, `tomo:cooked-log` (maps recipe id
   to ISO cooked time; legacy `tomo:cooked-ids` is migrated once and removed),

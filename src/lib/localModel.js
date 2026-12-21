@@ -162,10 +162,30 @@ function clearAllReadyMarkers() {
 }
 
 // Candidate ids to try for a given model, in order.
-function candidateIds(model) {
+export function idsForModel(model) {
   return [model?.id, model?.altId, model?.fallbackId].filter(
     (id, index, list) => id && list.indexOf(id) === index
   );
+}
+const candidateIds = idsForModel;
+
+// Progress shares for a native download: network 0..85%, copying the saved
+// files into OPFS 85..98%, loading the model 98..100%. The percentages add up
+// so the bar never sits at 99% while saving.
+const NATIVE_NETWORK_END = 0.85;
+const NATIVE_SAVE_END = 0.98;
+const IDLE_STATE = {
+  phase: 'idle',
+  modelId: null,
+  tier: null,
+  progress: 0,
+  text: '',
+  error: '',
+};
+function supersededError() {
+  const error = new Error('Superseded');
+  error.code = 'superseded';
+  return error;
 }
 
 // True when the WebLLM cache already holds complete files for any candidate.
@@ -204,53 +224,63 @@ function nativeModelSpec(webllm, id) {
 
 // Copies a bundle downloaded by the Android foreground service into the
 // WebLLM OPFS cache, then removes the native copy.
-async function importNativeBundle(model, id) {
+async function importNativeBundle(model, id, options = {}) {
+  const { isStale, report = true } = options;
   const bundle = await getNativeModelBundle(id);
   if (!bundle?.complete || !Array.isArray(bundle.files) || bundle.files.length === 0) {
     return false;
   }
+  if (isStale?.()) throw supersededError();
   const tier = model?.tier || null;
-  setDownloadState({
+  const epoch = cacheEpoch;
+  const stale = () => isStale?.() || epoch !== cacheEpoch;
+  const update = (patch) => {
+    if (!report || stale()) return;
+    setDownloadState({ ...patch, modelId: id, tier, error: '' });
+  };
+  update({
     phase: 'downloading',
-    modelId: id,
-    tier,
-    progress: 0.9,
-    text: 'Saving model files…',
-    error: '',
+    progress: NATIVE_NETWORK_END,
+    text: 'Saving model files… 0%',
   });
   try {
     let lastUpdate = 0;
     await importModelBundleToOpfs({
       files: bundle.files,
       readChunk: (args) => readNativeModelChunk({ modelId: id, ...args }),
-      onProgress: ({ doneBytes, totalBytes, doneFiles, fileCount }) => {
+      shouldAbort: stale,
+      onProgress: ({ doneBytes, totalBytes }) => {
+        if (stale()) return;
         const ratio = totalBytes > 0 ? Math.min(1, Math.max(0, doneBytes / totalBytes)) : 0;
         const now = Date.now();
-        if (now - lastUpdate < 200 && ratio < 1) return;
+        if (now - lastUpdate < 150 && ratio < 1) return;
         lastUpdate = now;
-        setDownloadState({
+        update({
           phase: 'downloading',
-          modelId: id,
-          tier,
-          progress: 0.9 + ratio * 0.09,
-          text: `Saving model files… ${doneFiles}/${fileCount}`,
-          error: '',
+          progress: NATIVE_NETWORK_END + ratio * (NATIVE_SAVE_END - NATIVE_NETWORK_END),
+          text: `Saving model files… ${Math.round(ratio * 100)}%`,
         });
       },
     });
+    if (stale()) throw supersededError();
     await discardNativeModelBundle(id);
+    if (epoch !== cacheEpoch) throw supersededError();
     writeReadyMarker(id, true);
-    setDownloadState({ phase: 'idle', modelId: null, tier, progress: 0, text: '', error: '' });
+    if (report && !isStale?.()) {
+      setDownloadState({ ...IDLE_STATE, tier });
+    }
     return true;
   } catch (error) {
-    setDownloadState({
-      phase: 'error',
-      modelId: id,
-      tier,
-      progress: 0,
-      text: '',
-      error: String(error?.message || error || 'Could not save the model files.'),
-    });
+    if (!stale() && report) {
+      setDownloadState({
+        phase: 'error',
+        modelId: id,
+        tier,
+        progress: 0,
+        text: '',
+        error: String(error?.message || error || 'Could not save the model files.'),
+      });
+    }
     throw error;
   }
 }
@@ -277,7 +307,10 @@ async function runNativeDownload(model, id, webllm, hooks) {
   };
   const existing = await getNativeModelBundle(id);
   if (existing?.complete && Array.isArray(existing.files) && existing.files.length > 0) {
-    const imported = await importNativeBundle(model, id);
+    const imported = await importNativeBundle(model, id, {
+      isStale: () => Boolean(hooks.stopReason?.()),
+      report: true,
+    });
     if (imported) return { imported: true };
   }
   const status = await getNativeModelDownloadStatus();
@@ -302,10 +335,14 @@ async function runNativeDownload(model, id, webllm, hooks) {
     if (next.phase === 'downloading' && next.modelId === id) {
       const total = Number(next.totalBytes) || 0;
       const done = Number(next.doneBytes) || 0;
-      const progress = total > 0 ? Math.min(1, Math.max(0, done / total)) : 0;
+      const ratio = total > 0 ? Math.min(1, Math.max(0, done / total)) : 0;
+      const rawText = String(next.text || '').trim();
+      const text = rawText && !/^\d+%$/.test(rawText)
+        ? rawText
+        : 'Downloading model files…';
       hooks.onState({
-        progress,
-        text: String(next.text || 'Downloading model files…'),
+        progress: ratio * NATIVE_NETWORK_END,
+        text,
       });
       hooks.armTimer?.();
       await sleep(500);
@@ -323,7 +360,11 @@ async function runNativeDownload(model, id, webllm, hooks) {
     error.code = 'stalled';
     throw error;
   }
-  const imported = await importNativeBundle(model, id);
+  checkStop();
+  const imported = await importNativeBundle(model, id, {
+    isStale: () => Boolean(hooks.stopReason?.()),
+    report: true,
+  });
   if (!imported) {
     const error = new Error('The model files are missing. Try the download again.');
     error.code = 'stalled';
@@ -335,12 +376,14 @@ async function runNativeDownload(model, id, webllm, hooks) {
 // Checks both our completion marker and the browser cache that WebLLM uses.
 // Requiring the completion marker prevents a partial/aborted download (where
 // only the config JSON was cached at 0%) from showing up as "Downloaded".
-export async function modelCached(model) {
+export async function modelCached(model, options = {}) {
   if (!model?.id) return false;
   const ids = candidateIds(model);
+  const { isStale } = options;
   if (isNativeModelDownload()) {
     // A native download may have finished while WebView was in the background.
     for (const id of ids) {
+      if (isStale?.()) return false;
       try {
         if (readReadyMarker(id)) {
           // Trust the completion marker; verify the cache only when possible.
@@ -355,7 +398,7 @@ export async function modelCached(model) {
         }
         const bundle = await getNativeModelBundle(id);
         if (bundle?.complete && Array.isArray(bundle.files) && bundle.files.length > 0) {
-          await importNativeBundle(model, id);
+          await importNativeBundle(model, id, { isStale, report: true });
           if (readReadyMarker(id) && (await cacheHasModel([id]))) return true;
         }
       } catch {
@@ -391,8 +434,17 @@ let engineId = null;
 // follow-up message does not re-read tensor-cache.json before generating.
 const verifiedCached = new Set();
 let loading = null;
+// Candidate ids and size tier of the model currently loading, so a request for
+// a different size (Lite vs Full) replaces the old load instead of reusing its
+// promise. Tier is tracked separately because Full falls back to the Lite
+// model id, so id lists alone overlap between sizes.
+let loadingKey = null;
+let loadingTier = null;
 let activeDownload = false;
 let loadToken = 0;
+// Bumped on delete so an older background import cannot write a ready marker
+// after the cache was cleared.
+let cacheEpoch = 0;
 let progressHandler = null;
 let cancelRequested = false;
 // The MLCEngine being loaded or downloaded. Kept so cancel, delete or a
@@ -414,14 +466,7 @@ const DELETE_TIMEOUT_MS = 15_000;
 const FIRST_TOKEN_TIMEOUT_MS = 120_000;
 const NEXT_TOKEN_TIMEOUT_MS = 60_000;
 
-let downloadState = {
-  phase: 'idle', // 'idle' | 'loading' | 'downloading' | 'ready' | 'error'
-  modelId: null,
-  tier: null,
-  progress: 0,
-  text: '',
-  error: '',
-};
+let downloadState = { ...IDLE_STATE };
 
 function setDownloadState(patch) {
   downloadState = { ...downloadState, ...patch };
@@ -454,19 +499,23 @@ export function cancelDownload() {
   // writing model files. The next load or delete waits for it to settle.
   loadToken += 1;
   loading = null;
+  loadingKey = null;
+  loadingTier = null;
   activeDownload = false;
   abortActiveEngine();
   if (isNativeModelDownload()) cancelNativeModelDownload();
   pendingSettle = Promise.resolve(previous).catch(() => {});
   dismissDownloadProgress();
-  setDownloadState({
-    phase: 'idle',
-    modelId: null,
-    tier: null,
-    progress: 0,
-    text: '',
-    error: '',
-  });
+  setDownloadState({ ...IDLE_STATE });
+}
+
+// Cancels an in-flight load or download for a different model (for example
+// when the cook switches from Lite to Full in the settings). A download for
+// the requested model keeps running.
+export function cancelStaleDownload(model) {
+  if (!loading) return;
+  if (loadingTier === (model?.tier || null)) return;
+  cancelDownload();
 }
 
 // Aborts the engine instance that is still loading or downloading. WebLLM
@@ -542,11 +591,38 @@ async function clearWebllmOpfs() {
 // On Android the network download runs in TomoDownloadService; JS imports
 // the saved files into OPFS and then loads the model from cache.
 export function ensureEngine(model) {
-  if (engine && candidateIds(model).includes(engineId)) return Promise.resolve(engine);
-  if (loading) return loading;
+  const ids = candidateIds(model);
+  const key = ids.join('|');
+  const wantedTier = model?.tier || null;
+  if (engine && ids.includes(engineId)) return Promise.resolve(engine);
+  if (loading) {
+    if (loadingKey === key || loadingTier === wantedTier) return loading;
+    // Switching Lite/Full while a load or download is running: stop the old
+    // one and wait for it to settle before starting the new model.
+    const previous = loading;
+    loadToken += 1;
+    loading = null;
+    loadingKey = null;
+    loadingTier = null;
+    cancelRequested = false;
+    activeDownload = false;
+    abortActiveEngine();
+    if (isNativeModelDownload()) cancelNativeModelDownload();
+    dismissDownloadProgress();
+    pendingSettle = Promise.resolve(previous).catch(() => {});
+  }
+  if (engine) {
+    // Free the old model's GPU memory before loading the other size.
+    try {
+      engine.unload?.();
+    } catch {
+      // Already unloaded.
+    }
+    engine = null;
+    engineId = null;
+  }
 
   cancelRequested = false;
-  const ids = candidateIds(model);
   const myToken = ++loadToken;
   const promise = (async () => {
     let lastError = null;
@@ -583,10 +659,13 @@ export function ensureEngine(model) {
         // Make sure a bundle finished in the background is imported and that
         // the ready marker is set before deciding whether to download again.
         try {
-          await modelCached(model);
+          await modelCached(model, {
+            isStale: () => cancelRequested || myToken !== loadToken,
+          });
         } catch {
           // Ignore; fall through to the checks below.
         }
+        if (cancelRequested || myToken !== loadToken) break;
         try {
           if (readReadyMarker(id)) {
             // Trust the completion marker; only verify the cache when possible.
@@ -597,7 +676,9 @@ export function ensureEngine(model) {
                 // from a native bundle if one is still present.
                 const bundle = await getNativeModelBundle(id);
                 if (bundle?.complete && Array.isArray(bundle.files) && bundle.files.length > 0) {
-                  await importNativeBundle(model, id);
+                  await importNativeBundle(model, id, {
+                    isStale: () => cancelRequested || myToken !== loadToken,
+                  });
                 }
               } else {
                 verifiedCached.add(id);
@@ -608,13 +689,16 @@ export function ensureEngine(model) {
           } else {
             const bundle = await getNativeModelBundle(id);
             if (bundle?.complete && Array.isArray(bundle.files) && bundle.files.length > 0) {
-              await importNativeBundle(model, id);
+              await importNativeBundle(model, id, {
+                isStale: () => cancelRequested || myToken !== loadToken,
+              });
               if (readReadyMarker(id)) cachedForId = true;
             }
           }
         } catch {
           cachedForId = false;
         }
+        if (cancelRequested || myToken !== loadToken) break;
       }
       let nativeImported = false;
       engineId = id;
@@ -712,8 +796,8 @@ export function ensureEngine(model) {
               phase: 'downloading',
               modelId: id,
               tier: model?.tier || null,
-              progress: 0.99,
-              text: 'Loading model…',
+              progress: NATIVE_SAVE_END,
+              text: 'Finishing model…',
               error: '',
             });
           }
@@ -732,8 +816,13 @@ export function ensureEngine(model) {
               throw err;
             }
             armTimer();
-            const progress = typeof report.progress === 'number' ? report.progress : 0;
-            const text = report.text || '';
+            const rawProgress = typeof report.progress === 'number' ? report.progress : 0;
+            const clamped = Math.min(1, Math.max(0, rawProgress));
+            // After the native import the bar stays in the last slice while
+            // the model loads from disk, so it never drops back to 0%.
+            const base = native && nativeImported ? NATIVE_SAVE_END : 0;
+            const progress = presentationDownload ? base + clamped * (1 - base) : rawProgress;
+            const text = native && nativeImported ? 'Finishing model…' : report.text || '';
             setDownloadState({
               phase: presentationDownload ? 'downloading' : 'loading',
               modelId: id,
@@ -865,14 +954,24 @@ export function ensureEngine(model) {
     throw lastError;
   })();
   loading = promise;
+  loadingKey = key;
+  loadingTier = wantedTier;
 
   return promise.then(
     (value) => {
-      if (loading === promise) loading = null;
+      if (loading === promise) {
+        loading = null;
+        loadingKey = null;
+        loadingTier = null;
+      }
       return value;
     },
     (error) => {
-      if (loading === promise) loading = null;
+      if (loading === promise) {
+        loading = null;
+        loadingKey = null;
+        loadingTier = null;
+      }
       throw error;
     }
   );
@@ -901,9 +1000,12 @@ export async function deleteLocalModel() {
   // blocked by a stuck WebGPU load, and wait for it to settle so it cannot
   // write files after the cache is cleared.
   const previous = loading;
+  cacheEpoch += 1;
   abortActiveEngine();
   loadToken += 1;
   loading = null;
+  loadingKey = null;
+  loadingTier = null;
   cancelRequested = false;
   activeDownload = false;
   if (previous) pendingSettle = Promise.resolve(previous).catch(() => {});
@@ -955,35 +1057,6 @@ export async function deleteLocalModel() {
   }
 }
 
-async function nextWithTimeout(iterator, ms, signal) {
-  let timer;
-  let onAbort;
-  try {
-    return await Promise.race([
-      iterator.next(),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => {
-          const err = new Error('The Tomo Model stopped responding.');
-          err.code = 'timeout';
-          reject(err);
-        }, ms);
-        if (signal) {
-          onAbort = () => {
-            const err = new Error('Stopped');
-            err.code = 'aborted';
-            reject(err);
-          };
-          if (signal.aborted) onAbort();
-          else signal.addEventListener('abort', onAbort, { once: true });
-        }
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-    if (onAbort) signal?.removeEventListener('abort', onAbort);
-  }
-}
-
 // Streams an answer from the loaded on-device model. Callers pass `messages`
 // (multi-turn chat) so WebLLM can reuse its KV cache between turns.
 export async function generateLocal({ model, messages, system, user, onToken, signal }) {
@@ -1017,6 +1090,30 @@ export async function generateLocal({ model, messages, system, user, onToken, si
           { role: 'system', content: system },
           { role: 'user', content: user },
         ];
+  let watchdog = null;
+  let failStream = null;
+  const streamFailed = new Promise((_, reject) => {
+    failStream = reject;
+  });
+  // The watchdog can fire just after the loop settles; keep that harmless.
+  streamFailed.catch(() => {});
+  const armWatchdog = (ms) => {
+    if (watchdog) clearTimeout(watchdog);
+    watchdog = setTimeout(() => {
+      const err = new Error('The Tomo Model stopped responding.');
+      err.code = 'timeout';
+      failStream?.(err);
+    }, ms);
+  };
+  const onStreamAbort = () => {
+    const err = new Error('Stopped');
+    err.code = 'aborted';
+    failStream?.(err);
+  };
+  if (signal) {
+    if (signal.aborted) onStreamAbort();
+    else signal.addEventListener('abort', onStreamAbort, { once: true });
+  }
   try {
     const chunks = await llm.chat.completions.create({
       messages: chatMessages,
@@ -1038,11 +1135,8 @@ export async function generateLocal({ model, messages, system, user, onToken, si
       }
       let result;
       try {
-        result = await nextWithTimeout(
-          iterator,
-          first ? FIRST_TOKEN_TIMEOUT_MS : NEXT_TOKEN_TIMEOUT_MS,
-          signal
-        );
+        armWatchdog(first ? FIRST_TOKEN_TIMEOUT_MS : NEXT_TOKEN_TIMEOUT_MS);
+        result = await Promise.race([iterator.next(), streamFailed]);
       } catch (error) {
         stop();
         throw error;
@@ -1053,6 +1147,8 @@ export async function generateLocal({ model, messages, system, user, onToken, si
       if (token) onToken(token);
     }
   } finally {
+    if (watchdog) clearTimeout(watchdog);
+    signal?.removeEventListener('abort', onStreamAbort);
     signal?.removeEventListener('abort', stop);
   }
 }

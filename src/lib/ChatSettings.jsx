@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isNativeApp } from './platform.js';
 import { IconCheck, IconCloud, IconCpu, IconDownload, IconTrash } from './icons.jsx';
 import { MODEL_TIERS } from './localModel.js';
 import { nibCharacter, offlineVariantForTier } from './characters.js';
@@ -58,8 +59,11 @@ export default function ChatSettings({
   const mode = prefs.chatEngine === 'offline' ? 'offline' : 'online';
   const offlineChar = nibCharacter(offlineVariantForTier(prefs.modelTier));
   const downloading = dl.phase === 'downloading';
+  const loading = dl.phase === 'loading';
+  const busyModel = downloading || loading;
   const failed = dl.phase === 'error' && !cached;
   const pct = Math.round(Math.min(1, Math.max(0, dl.progress || 0)) * 100);
+  const native = isNativeApp();
 
   const setMode = (next) => {
     updatePrefs({ chatEngine: next });
@@ -111,16 +115,18 @@ export default function ChatSettings({
           </h4>
           <span
             className={`text-label font-bold uppercase tracking-[0.07em] ${
-              cached || downloading ? 'text-basil' : failed ? 'text-tomato-deep' : 'text-ink-mute'
+              cached || busyModel ? 'text-basil' : failed ? 'text-tomato-deep' : 'text-ink-mute'
             }`}
           >
-            {downloading
-              ? `Downloading · ${pct}%`
-              : cached
-                ? 'Downloaded'
-                : failed
-                  ? 'Download failed'
-                  : 'Not downloaded'}
+            {loading
+              ? `Loading · ${pct}%`
+              : downloading
+                ? `Downloading · ${pct}%`
+                : cached
+                  ? 'Downloaded'
+                  : failed
+                    ? 'Download failed'
+                    : 'Not downloaded'}
           </span>
         </div>
 
@@ -155,10 +161,12 @@ export default function ChatSettings({
 
         {support.phase === 'ready' && model && (
           <div className="mt-2 space-y-2.5">
-            {downloading ? (
+            {busyModel ? (
               <div role="status" aria-live="polite">
                 <div className="flex items-baseline justify-between gap-3 text-sm font-semibold text-ink">
-                  <span>Downloading {model.label}…</span>
+                  <span>
+                    {loading ? `Loading ${model.label}…` : `Downloading ${model.label}…`}
+                  </span>
                   <span className="tabular">{pct}%</span>
                 </div>
                 <div
@@ -177,10 +185,17 @@ export default function ChatSettings({
                   />
                 </div>
                 <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-                  {String(dl.text || 'Downloading in the background. Keep the app open.').slice(0, 160)}
+                  {String(
+                    dl.text ||
+                      (loading
+                        ? `Loading ${model.label} into memory…`
+                        : native
+                          ? 'Downloading in the background. You can keep using Tomo.'
+                          : 'Keep this tab open while the model downloads. You can use Tomo once it finishes.')
+                  ).slice(0, 160)}
                 </p>
                 <button type="button" onClick={cancel} className="ui-btn-secondary mt-2.5">
-                  Cancel download
+                  {loading ? 'Cancel loading' : 'Cancel download'}
                 </button>
               </div>
             ) : cached ? (
@@ -208,6 +223,9 @@ export default function ChatSettings({
                 <p className="text-sm text-ink-soft text-pretty">
                   {model.label} · {model.sizeText} download, once. Saved on this
                   device for offline use. You can pick Lite or Full in Menu.
+                  {native
+                    ? ' The Android app (APK) keeps downloading in the background.'
+                    : ' Keep this tab open while it downloads.'}
                 </p>
                 {failed && (
                   <div role="alert" className="rounded-lg border border-tomato bg-tomato/5 px-3 py-2.5">

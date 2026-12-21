@@ -4,7 +4,13 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { splitAnswer, extractLearned, parseIdeas } from '../src/lib/ai.js';
+import {
+  splitAnswer,
+  extractLearned,
+  parseIdeas,
+  buildLocalMessages,
+  forStorage,
+} from '../src/lib/ai.js';
 import { normalizeLearnedRecipe } from '../src/lib/learn.js';
 import { scoreRecipes } from '../src/lib/scoreRecipes.js';
 
@@ -39,6 +45,56 @@ test('splitAnswer handles empty input and caps the line count', () => {
   const many = Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n');
   assert.equal(splitAnswer(many).length, 18);
   assert.equal(splitAnswer('x'.repeat(1400))[0].length, 1200);
+});
+
+test('buildLocalMessages keeps the system prompt stable and puts the kitchen in the user turn', () => {
+  const base = {
+    text: 'What can I cook?',
+    country: 'Philippines',
+    servings: 4,
+    character: 'Pip',
+  };
+  const a = buildLocalMessages({ ...base, have: new Set(['egg', 'rice']) });
+  const b = buildLocalMessages({ ...base, have: new Set(['egg', 'rice', 'tomato']) });
+  assert.equal(a[0].role, 'system');
+  assert.equal(a[0].content, b[0].content);
+  assert.equal(a[0].content.includes('Kitchen:'), false);
+  assert.match(a[a.length - 1].content, /Kitchen: Egg, Rice\./);
+  assert.match(b[b.length - 1].content, /Kitchen: Egg, Rice, Tomato\./);
+  assert.match(a[a.length - 1].content, /Cook: What can I cook\?/);
+});
+
+test('buildLocalMessages replays the exact local user turn and keeps a steady history window', () => {
+  const history = [];
+  for (let i = 0; i < 7; i += 1) {
+    history.push({
+      role: 'user',
+      text: `question ${i}`,
+      modelText: `Kitchen: egg.\nCook: question ${i}`,
+    });
+    history.push({ role: 'assistant', text: 'answer', raw: `raw answer ${i}` });
+  }
+  const built = buildLocalMessages({
+    text: 'next',
+    have: new Set(['egg']),
+    history,
+  });
+  // System + 8 kept turns (6 dropped from the 14) + new user turn.
+  assert.equal(built.length, 10);
+  assert.equal(built[1].role, 'user');
+  assert.equal(built[1].content, 'Kitchen: egg.\nCook: question 3');
+  assert.equal(built[2].content, 'raw answer 3');
+
+  const stored = forStorage({
+    id: 'u1',
+    role: 'user',
+    threadId: 'main',
+    paragraphs: [],
+    text: 'question',
+    modelText: 'Kitchen: egg.\nCook: question',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  });
+  assert.equal(stored.modelText, 'Kitchen: egg.\nCook: question');
 });
 
 test('extractLearned reads inline and multi-line JSON', () => {

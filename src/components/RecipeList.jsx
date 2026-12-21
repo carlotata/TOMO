@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   IconArrow,
   IconBulb,
@@ -34,7 +34,7 @@ function formatCooked(iso) {
   });
 }
 
-export default function RecipeList({
+export default memo(function RecipeList({
   ranked,
   have,
   hasAnything,
@@ -57,17 +57,30 @@ export default function RecipeList({
   const [tab, setTab] = useState('cooked');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  const mine = ranked.filter((recipe) => recipe.source !== 'tomo');
-  const ai = ranked.filter((recipe) => recipe.source === 'tomo');
-  const ready = ranked
-    .filter((recipe) => recipe.missing.length === 0)
-    .sort((a, b) => a.time - b.time || a.order - b.order);
-  const cooked = ranked
-    .filter((recipe) => Boolean(cookedLog[recipe.id]))
-    .sort(
-      (a, b) =>
-        new Date(cookedLog[b.id]).getTime() - new Date(cookedLog[a.id]).getTime()
-    );
+  const mine = useMemo(
+    () => ranked.filter((recipe) => recipe.source !== 'tomo'),
+    [ranked]
+  );
+  const ai = useMemo(
+    () => ranked.filter((recipe) => recipe.source === 'tomo'),
+    [ranked]
+  );
+  const ready = useMemo(
+    () =>
+      ranked
+        .filter((recipe) => recipe.missing.length === 0)
+        .sort((a, b) => a.time - b.time || a.order - b.order),
+    [ranked]
+  );
+  const cooked = useMemo(() => {
+    const timeOf = (recipe) => {
+      const time = Date.parse(cookedLog[recipe.id] || '');
+      return Number.isFinite(time) ? time : 0;
+    };
+    return ranked
+      .filter((recipe) => Boolean(cookedLog[recipe.id]))
+      .sort((a, b) => timeOf(b) - timeOf(a));
+  }, [ranked, cookedLog]);
 
   const counts = { cooked: cooked.length, mine: mine.length, ai: ai.length };
   const visible = tab === 'cooked' ? cooked : tab === 'mine' ? mine : ai;
@@ -256,7 +269,7 @@ export default function RecipeList({
       </div>
     </>
   );
-}
+});
 
 function IdeasRail({ ideas, loading, error, onGetIdeas, onUseIdea }) {
   const list = Array.isArray(ideas) ? ideas : [];
@@ -478,7 +491,7 @@ function RecipeRow({
   };
 
   return (
-    <li className="border-b border-line">
+    <li className="ui-cv-row border-b border-line">
       <button
         type="button"
         onClick={onClick}

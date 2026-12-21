@@ -24,6 +24,7 @@ function loadDailyIdeas() {
 // fetched once after load when the cache is empty.
 export function useDailyIdeas({
   enabled,
+  auto = true,
   prefsRef,
   haveRef,
   customItemsRef,
@@ -110,7 +111,10 @@ export function useDailyIdeas({
   };
 
   useEffect(() => {
-    if (!enabled || ideasTriedRef.current || ideas.length > 0) {
+    // Offline mode does not fill ideas on its own: generating them would load
+    // or reset the on-device model right before the first chat question. The
+    // cook can still tap "Suggest meals" when they want them.
+    if (!enabled || !auto || ideasTriedRef.current || ideas.length > 0) {
       return undefined;
     }
     const timer = window.setTimeout(() => {
@@ -120,7 +124,7 @@ export function useDailyIdeas({
     return () => window.clearTimeout(timer);
     // fetchIdeas is stable enough for this one-shot cache fill.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, ideas.length]);
+  }, [enabled, auto, ideas.length]);
 
   return { ideas, ideasLoading, ideasError, fetchIdeas };
 }

@@ -154,13 +154,24 @@ export function buildLocalMessages({
   const people = clampServings(servings);
   const haveNames = [...have].map((id) => nameOf(id, customItems));
   const kitchen = haveNames.length ? haveNames.join(', ') : 'nothing ticked yet';
+  // The system prompt holds only values that rarely change (country, servings,
+  // character). The kitchen and randomizer style travel in the new user turn
+  // so ticking a new item does not change the start of the chat and wipe the
+  // model's KV cache on the next question.
   const system = localSystemPrompt({
     country,
     servings: people,
-    kitchen,
-    randomStyle,
     name: character,
   });
+  const userLines = [];
+  if (randomStyle) {
+    userLines.push(
+      `Randomizer style: ${randomStyle}. Pick ONE meal in this style. Do not ask questions and do not give a menu.`
+    );
+  }
+  userLines.push(`Kitchen: ${kitchen}.`);
+  userLines.push(`Cook: ${text}`);
+  const userContent = userLines.join('\n');
   const recent = Array.isArray(history)
     ? history.filter(
         (message) =>
@@ -177,7 +188,9 @@ export function buildLocalMessages({
     if (role !== expected) continue;
     let content;
     if (role === 'user') {
-      content = String(message.text || '').trim();
+      // Local user turns store the exact text the model saw (kitchen list,
+      // randomizer style, cook message) so the next turn matches the KV cache.
+      content = String(message.modelText || message.text || '').trim();
     } else {
       content =
         typeof message.raw === 'string' && message.raw.trim()
@@ -191,11 +204,13 @@ export function buildLocalMessages({
   turns.reverse();
   // Keep the window start steady between trims so WebLLM sees the same
   // conversation prefix on the next turn and reuses its KV cache. The window
-  // grows to 8 messages (4 exchanges), then resets to 6 and grows again.
+  // grows to 12 turns (6 exchanges), then drops to 8 and grows again. Dropping
+  // a block of 6 every 3 exchanges is far fewer cache resets than sliding one
+  // message at a time, and leaves room in the 4k context for the answer.
   const turnCount = turns.length;
   let start = 0;
-  if (turnCount > 8) {
-    start = 4 + 4 * Math.floor((turnCount - 10) / 4);
+  if (turnCount > 12) {
+    start = Math.floor((turnCount - 8) / 6) * 6;
     if (start < 0) start = 0;
   }
   const recentTurns = turns.slice(start);
@@ -206,7 +221,7 @@ export function buildLocalMessages({
   return [
     { role: 'system', content: system },
     ...recentTurns,
-    { role: 'user', content: text },
+    { role: 'user', content: userContent },
   ];
 }
 
@@ -405,6 +420,11 @@ export function forStorage(message) {
     source: message.source ?? 'online',
     notice: message.notice ?? '',
     generated: Array.isArray(message.generated) ? message.generated : [],
+    ...(message.role === 'user' &&
+    typeof message.modelText === 'string' &&
+    message.modelText.trim()
+      ? { modelText: message.modelText.slice(0, 2000) }
+      : {}),
     ...(typeof message.raw === 'string' && message.raw.trim()
       ? { raw: message.raw.slice(0, 8000) }
       : {}),

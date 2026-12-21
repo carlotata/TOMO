@@ -18,7 +18,7 @@ import { IconCheckCircle,
   IconDownload,
   IconTrash,
 } from './icons.jsx';
-import { isNativeApp } from './platform.js';
+import { isNativeApp, platformKind, platformName } from './platform.js';
 
 // The "apk" release tag is the one place the install file lives. Do not use
 // the "latest" path: it points at whichever release is newest and adds a
@@ -82,6 +82,7 @@ export default function SystemSettings({
   const [saveError, setSaveError] = useState('');
 
   const native = isNativeApp();
+  const kind = platformKind();
   const dirty = isDirty(draft, prefs);
 
   // On Android, notificationPermission() is optimistic; refresh with the real
@@ -118,6 +119,8 @@ export default function SystemSettings({
 
   const { support, model, cached, downloadState: dl, download, cancel, remove } = modelApi;
   const downloadingModel = dl.phase === 'downloading';
+  const loadingModel = dl.phase === 'loading';
+  const modelBusy = downloadingModel || loadingModel;
   const modelFailed = dl.phase === 'error' && !cached;
   const pct = Math.round(Math.min(1, Math.max(0, dl.progress || 0)) * 100);
   const tierChanged = draft.modelTier !== prefs.modelTier;
@@ -180,13 +183,15 @@ export default function SystemSettings({
       onUpdateFound?.(result);
       setUpdateStatus(
         result.needsApk
-          ? 'A new Android app version is ready. Download and install the APK.'
-          : 'A new version of Tomo is ready.'
+          ? 'A new Android app (APK) version is ready. Download and install it.'
+          : kind === 'apk'
+            ? 'A new Android app update is ready.'
+            : 'A new website version is ready. Update now to reload the latest files.'
       );
     } else if (result.reason === 'offline') {
       setUpdateStatus('Could not check while offline.');
     } else if (result.reason === 'dev') {
-      setUpdateStatus('Updates are checked in the installed app.');
+      setUpdateStatus('Updates are checked on the published website, not the dev server.');
     } else {
       setUpdateStatus('You are on the latest version.');
     }
@@ -357,20 +362,22 @@ export default function SystemSettings({
               </h3>
               <span
                 className={`text-label font-bold uppercase tracking-[0.07em] ${
-                  cached || downloadingModel
+                  cached || modelBusy
                     ? 'text-basil'
                     : modelFailed
                       ? 'text-tomato-deep'
                       : 'text-ink-mute'
                 }`}
               >
-                {downloadingModel
-                  ? `Downloading · ${pct}%`
-                  : cached
-                    ? 'Downloaded'
-                    : modelFailed
-                      ? 'Download failed'
-                      : 'Not downloaded'}
+                {loadingModel
+                  ? `Loading · ${pct}%`
+                  : downloadingModel
+                    ? `Downloading · ${pct}%`
+                    : cached
+                      ? 'Downloaded'
+                      : modelFailed
+                        ? 'Download failed'
+                        : 'Not downloaded'}
               </span>
             </div>
             <p className="text-sm text-ink-mute text-pretty">
@@ -426,10 +433,12 @@ export default function SystemSettings({
             )}
             {support.phase === 'ready' && model && (
               <>
-                {downloadingModel ? (
+                {modelBusy ? (
                   <div role="status" aria-live="polite" className="rounded-lg border border-line-strong bg-panel p-3">
                     <div className="flex items-baseline justify-between gap-3 text-sm font-semibold text-ink">
-                      <span className="min-w-0 truncate">Downloading {model.label}…</span>
+                      <span className="min-w-0 truncate">
+                        {loadingModel ? `Loading ${model.label}…` : `Downloading ${model.label}…`}
+                      </span>
                       <span className="tabular">{pct}%</span>
                     </div>
                     <div
@@ -448,10 +457,17 @@ export default function SystemSettings({
                       />
                     </div>
                     <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-                      {String(dl.text || 'Downloading in the background. Keep the app open.').slice(0, 160)}
+                      {String(
+                        dl.text ||
+                          (loadingModel
+                            ? `Loading ${model.label} into memory…`
+                            : native
+                              ? 'Downloading in the background. You can keep using Tomo.'
+                              : 'Keep this tab open while the model downloads. You can use Tomo once it finishes.')
+                      ).slice(0, 160)}
                     </p>
                     <button type="button" onClick={cancel} className="ui-btn-secondary mt-2.5">
-                      Cancel download
+                      {loadingModel ? 'Cancel loading' : 'Cancel download'}
                     </button>
                   </div>
                 ) : cached ? (
@@ -525,7 +541,7 @@ export default function SystemSettings({
                 ? 'This device does not support notifications.'
                 : permission === 'denied'
                   ? 'Notifications are blocked. Allow them in your browser or Android settings.'
-                  : 'Notify at 8:00 AM, 12:30 PM and 6:30 PM for breakfast, lunch and dinner. On Android they still fire when Tomo is closed.'
+                  : 'Notify at 8:00 AM, 12:30 PM and 6:30 PM for breakfast, lunch and dinner. In the Android app (APK) they still fire when Tomo is closed.'
             }
             checked={Boolean(draft.mealReminders)}
             onChange={toggleReminders}
@@ -553,42 +569,45 @@ export default function SystemSettings({
 
           {!native && (
             <section className="space-y-2 border-t border-line pt-4">
-              <h3 className="text-body font-semibold text-ink">Try Tomo for Android</h3>
-            <p className="text-sm text-ink-mute text-pretty">
-              Install the Android app for home-screen access, the Back button,
-              meal notifications and the full offline experience.
-            </p>
-            <a
-              href={APK_URL}
-              download
-              onClick={handleDownloadApk}
-              aria-disabled={downloadingApk}
-              className={`ui-btn-primary w-full ${downloadingApk ? 'pointer-events-none opacity-70' : ''}`}
-            >
-              {downloadingApk ? (
-                <>
-                  <span className="ui-spinner" aria-hidden="true" />
-                  Downloading…
-                </>
-              ) : (
-                <>
-                  <IconDownload width={16} height={16} />
-                  Download Android app
-                </>
-              )}
-            </a>
-            <p className="text-meta text-ink-mute text-pretty">
-              Free APK. If Android asks, allow installs from your browser for this
-              one file.
-            </p>
-          </section>
+              <h3 className="text-body font-semibold text-ink">Android app (APK)</h3>
+              <p className="text-sm text-ink-mute text-pretty">
+                You are using {platformName(kind)}. The website works offline in
+                your browser and can be installed to your home screen as a PWA.
+                The separate Android app (APK) adds the Android Back button,
+                background model downloads with a notification, and meal alarms
+                when Tomo is closed.
+              </p>
+              <a
+                href={APK_URL}
+                download
+                onClick={handleDownloadApk}
+                aria-disabled={downloadingApk}
+                className={`ui-btn-primary w-full ${downloadingApk ? 'pointer-events-none opacity-70' : ''}`}
+              >
+                {downloadingApk ? (
+                  <>
+                    <span className="ui-spinner" aria-hidden="true" />
+                    Downloading…
+                  </>
+                ) : (
+                  <>
+                    <IconDownload width={16} height={16} />
+                    Download Android APK
+                  </>
+                )}
+              </a>
+              <p className="text-meta text-ink-mute text-pretty">
+                Free APK, separate from the website. If Android asks, allow
+                installs from your browser for this one file.
+              </p>
+            </section>
           )}
 
           <section className="space-y-2 border-t border-line pt-4">
             <h3 className="text-body font-semibold text-ink">Offline check</h3>
             <p className="text-sm text-ink-mute text-pretty">
-              Test what works with no internet on this device and see install
-              steps for your phone.
+              See what works with no internet on this device and whether you are
+              on the website, installed web app (PWA) or Android app (APK).
             </p>
             <button type="button" onClick={onOpenOffline} className="ui-btn-secondary w-full">
               <IconCheckCircle width={16} height={16} />
@@ -642,8 +661,13 @@ export default function SystemSettings({
               </p>
             )}
             <p className="text-sm text-ink-mute text-pretty">
-              Online answers need the latest app version and an internet
-              connection. Offline mode keeps working with the downloaded model.
+              {kind === 'apk'
+                ? 'Android app updates: Tomo downloads the new app files over the air. When an update needs new Android code, it asks you to install a new APK instead. Your kitchen, recipes and model stay on this device.'
+                : 'Website updates: Update now reloads the page with the latest files and refreshes the offline copy. Your kitchen, recipes and model stay in this browser.'}
+            </p>
+            <p className="text-sm text-ink-mute text-pretty">
+              Online answers need the latest version and an internet connection.
+              Offline mode keeps working with the downloaded model.
             </p>
           </section>
 
@@ -659,18 +683,16 @@ export default function SystemSettings({
               </button>
             )}
             <div className="flex flex-wrap gap-x-4">
-              {!native && (
-                <a href="/landing" className="ui-link">
-                  About Tomo
-                </a>
-              )}
+              <a href="/landing" className="ui-link">
+                Tomo website
+              </a>
               <a href="/terms?from=app" className="ui-link">
                 Terms and Services
               </a>
             </div>
             <p className="text-sm text-ink-mute text-pretty">
-              Tomo has no account. Your kitchen, chat, cooked meals and recipes
-              stay on this device.
+              You are using {platformName(kind)}. Tomo has no account. Your
+              kitchen, chat, cooked meals and recipes stay on this device.
             </p>
             <p className="text-label font-semibold text-ink-mute" role="status">
               Tomo version {getCurrentVersion()}

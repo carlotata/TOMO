@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { INGREDIENT_MAP } from './ingredients.js';
 
 const STORAGE_KEY = 'cook-from-what-you-have:pantry';
@@ -86,20 +86,20 @@ export function usePantry() {
     }
   }, [customItems]);
 
-  const toggle = (id) => {
+  const toggle = useCallback((id) => {
     setHave((previous) => {
       const next = new Set(previous);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  };
+  }, []);
 
-  const clearAll = () => {
+  const clearAll = useCallback(() => {
     setHave(new Set());
-  };
+  }, []);
 
-  const addCustomItem = (rawName) => {
+  const addCustomItem = useCallback((rawName) => {
     const clean = String(rawName || '')
       .replace(/[\u0000-\u001f\u007f]/g, '')
       .replace(/\s+/g, ' ')
@@ -120,9 +120,9 @@ export function usePantry() {
       next.add(id);
       return next;
     });
-  };
+  }, []);
 
-  const removeCustomItem = (id) => {
+  const removeCustomItem = useCallback((id) => {
     setCustomItems((previous) => {
       const next = previous.filter((item) => item.id !== id);
       customItemsRef.current = next;
@@ -134,24 +134,24 @@ export function usePantry() {
       next.delete(id);
       return next;
     });
-  };
+  }, []);
 
-  const pickStarterStaples = () => {
+  const pickStarterStaples = useCallback(() => {
     setHave((previous) => {
       const next = new Set(previous);
       STARTER_STAPLES.forEach((id) => next.add(id));
       return next;
     });
-  };
+  }, []);
 
-  const addItems = (ids) => {
+  const addItems = useCallback((ids) => {
     if (!Array.isArray(ids) || ids.length === 0) return;
     setHave((previous) => {
       const next = new Set(previous);
       ids.forEach((id) => next.add(id));
       return next;
     });
-  };
+  }, []);
 
   return {
     have,

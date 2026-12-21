@@ -361,7 +361,7 @@ export default function Landing() {
   return (
     <div className="min-h-dvh bg-paper text-ink">
       <header
-        className={`sticky top-0 z-30 bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] will-change-transform ${
+        className={`sticky top-0 z-30 bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
           headerHidden && !menuOpen ? '-translate-y-full' : 'translate-y-0'
         }`}
       >
@@ -520,7 +520,7 @@ export default function Landing() {
                 ) : (
                   <>
                     <IconDownload width={16} height={16} />
-                    Download Android app
+                    Download Android APK
                   </>
                 )}
               </a>
@@ -736,8 +736,9 @@ export default function Landing() {
                 </li>
                 <li className="flex items-start gap-2">
                   <IconCheck width={14} height={14} className="mt-1 flex-none text-basil" />
-                  Needs WebGPU in your browser. Supported Android phones can
-                  download it in the app.
+                  Needs WebGPU: Chrome on Android, or Chrome or Edge on a
+                  computer. The Android app (APK) uses the same WebGPU support
+                  on supported phones.
                 </li>
                 <li className="flex items-start gap-2">
                   <IconCheck width={14} height={14} className="mt-1 flex-none text-basil" />
@@ -773,14 +774,16 @@ export default function Landing() {
         {!native && (
         <section id="android" aria-labelledby="install-title" className="mt-9 scroll-mt-24 sm:mt-11">
           <div className="rounded-xl border border-line-strong bg-panel p-4 sm:p-5">
-            <p className="ui-label">Android first</p>
+            <p className="ui-label">Website and Android app</p>
             <h2 id="install-title" className="ui-heading mt-1.5">
-              Put Tomo on your Android phone
+              Put Tomo on your phone
             </h2>
             <p className="mt-1.5 max-w-[62ch] text-sm text-ink-soft text-pretty">
-              Use the Android app for the full offline experience, including
-              safe-area layout, Back button support and home-screen access. The
-              web app also installs from Chrome or Safari.
+              Tomo comes in two forms. The website runs in your browser and
+              installs to your home screen as a web app (PWA) from Chrome or
+              Safari, with no APK. The separate Android app (APK) adds the
+              Android Back button, background model downloads with a
+              notification, and meal alarms when Tomo is closed.
             </p>
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <a
@@ -807,13 +810,14 @@ export default function Landing() {
               </a>
             </div>
             <p className="mt-2 text-meta text-ink-mute text-pretty">
-              Direct install for Android. The APK is debug-signed. Allow installs
-              from your browser when Android asks.
+              Direct APK install for Android, separate from the website. The
+              APK is debug-signed. Allow installs from your browser when Android
+              asks.
             </p>
             <div className="mt-5 grid gap-5 sm:grid-cols-3 sm:gap-6">
               <InstallList title="Android app (APK)" steps={APK_STEPS} />
-              <InstallList title="Android (Chrome)" steps={CHROME_STEPS} />
-              <InstallList title="iPhone and iPad (Safari)" steps={SAFARI_STEPS} />
+              <InstallList title="Website on Android (Chrome PWA)" steps={CHROME_STEPS} />
+              <InstallList title="Website on iPhone and iPad (Safari PWA)" steps={SAFARI_STEPS} />
             </div>
           </div>
         </section>

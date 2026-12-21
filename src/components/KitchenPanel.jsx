@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { GROUPS, INGREDIENT_MAP, ingredientImage } from '../lib/ingredients.js';
 import SelectMenu from './SelectMenu.jsx';
 import {
@@ -36,7 +36,7 @@ function IngredientImage({ id, name, className = 'size-14' }) {
   );
 }
 
-export default function KitchenPanel({
+export default memo(function KitchenPanel({
   have,
   customItems,
   kitchenStyle = 'accordion',
@@ -462,4 +462,4 @@ export default function KitchenPanel({
       </div>
     </div>
   );
-}
+});

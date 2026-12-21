@@ -7,7 +7,9 @@
 
 const ROOT = 'tvmjs-opfs-store';
 const SCOPES = new Set(['model', 'config', 'wasm']);
-const CHUNK_SIZE = 64 * 1024;
+// The Android bridge accepts up to 1 MiB per readChunk call. Larger chunks
+// cut the bridge round-trips for the 1.6 GB Full model from ~25,000 to ~1,600.
+export const CHUNK_SIZE = 1024 * 1024;
 
 export function cleanModelUrl(modelUrl) {
   let url = String(modelUrl);
@@ -26,9 +28,20 @@ export async function sha256Hex(text) {
 
 export function base64ToBytes(base64) {
   if (!base64) return new Uint8Array(0);
+  // Native base64 decoding when the WebView provides it (Chrome 140+); the
+  // atob loop is the fallback for older Android WebViews.
+  const fromBase64 = typeof Uint8Array !== 'undefined' ? Uint8Array.fromBase64 : null;
+  if (typeof fromBase64 === 'function') {
+    try {
+      return fromBase64(base64);
+    } catch {
+      // Fall through to the portable decoder.
+    }
+  }
   const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  const length = binary.length;
+  const bytes = new Uint8Array(length);
+  for (let i = 0; i < length; i += 1) bytes[i] = binary.charCodeAt(i);
   return bytes;
 }
 
@@ -66,12 +79,20 @@ async function isFilePresent(dir, hash, url, nbytes) {
 
 // Copies every bundle file into OPFS. Files already present with the right
 // record and size are skipped, so an interrupted import can run again.
-export async function importModelBundleToOpfs({ files, readChunk, onProgress }) {
+// `shouldAbort`, when provided, stops the copy between chunks (used when the
+// cook switches model size or deletes the model mid-import).
+export async function importModelBundleToOpfs({ files, readChunk, onProgress, shouldAbort }) {
   const list = Array.isArray(files) ? files : [];
   const totalBytes = list.reduce((sum, file) => sum + Number(file.nbytes || 0), 0);
   let doneBytes = 0;
   let doneFiles = 0;
+  const abortedError = () => {
+    const error = new Error('Import cancelled');
+    error.code = 'aborted';
+    return error;
+  };
   for (const entry of list) {
+    if (shouldAbort?.()) throw abortedError();
     const scope = String(entry.scope || '');
     const url = String(entry.url || '');
     const hash = String(entry.hash || '');
@@ -93,7 +114,9 @@ export async function importModelBundleToOpfs({ files, readChunk, onProgress }) 
     let offset = 0;
     try {
       for (;;) {
+        if (shouldAbort?.()) throw abortedError();
         const result = await readChunk({ scope, hash, offset, length: CHUNK_SIZE });
+        if (shouldAbort?.()) throw abortedError();
         const chunk = base64ToBytes(result?.data || '');
         const remaining = expected - written;
         if (remaining <= 0) break;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { isNativeApp, isStandalone } from './platform.js';
+import { platformKind, platformName } from './platform.js';
 import { useFocusTrap } from './useFocusTrap.js';
 import { useClosing } from './useClosing.js';
 import { useOnlineStatus } from './useOnlineStatus.js';
@@ -26,8 +26,10 @@ const IOS_STEPS = [
 // On-device offline check. Reads the installed-app mode and the files saved by
 // Tomo's service worker. Makes no network request.
 async function checkOffline() {
-  const native = isNativeApp();
-  const standalone = native || isStandalone();
+  const kind = platformKind();
+  const native = kind === 'apk';
+  const pwa = kind === 'pwa';
+  const standalone = native || pwa;
 
   let workerActive = false;
   const files = [];
@@ -56,14 +58,14 @@ async function checkOffline() {
   const savedOk =
     native || (workerActive && hasShell && hasScript && hasStyle && fonts >= 2 && hasIcons);
   const saveDetail = native
-    ? 'Bundled inside the installed app on this device. Works offline immediately.'
+    ? 'Bundled inside the Android app (APK) on this device. Works offline immediately.'
     : savedOk
-      ? `${paths.size} files saved on this device: app, script, styles, ${fonts} fonts and icons.`
+      ? `${paths.size} files saved by the website on this device: app, script, styles, ${fonts} fonts and icons.`
       : import.meta.env.DEV
-        ? 'This is the dev server. The built app and the installed app save files for offline use.'
+        ? 'This is the dev server. The built website and the installed web app save files for offline use.'
         : 'Files are not ready yet. Keep Tomo open online for a moment, then run the check again.';
 
-  return { standalone, savedOk, saveDetail };
+  return { kind, standalone, savedOk, saveDetail };
 }
 
 export default function OfflineDialog({ open = true, modelApi, onClose }) {
@@ -76,8 +78,6 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
   const [result, setResult] = useState(null);
   const [checking, setChecking] = useState(true);
 
-  if (!mounted) return null;
-
   const run = () => {
     setChecking(true);
     checkOffline().then((next) => {
@@ -87,6 +87,7 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
   };
 
   useEffect(() => {
+    if (!open) return undefined;
     let alive = true;
     setChecking(true);
     checkOffline().then((next) => {
@@ -97,23 +98,30 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [open]);
+
+  if (!mounted) return null;
 
   const ready = Boolean(result && result.standalone && result.savedOk);
+  const kind = result?.kind || platformKind();
   let verdict = 'Not ready offline yet';
   let verdictText =
-    'Open Tomo online once in the built app. Let it finish loading, then run the check again.';
-  if (ready) {
+    'Open the Tomo website online once, let it finish loading, then run the check again.';
+  if (ready && kind === 'apk') {
     verdict = 'Ready offline';
     verdictText =
-      'Tomo runs as an installed app with no internet. For Nib chat with no internet, download the Tomo Model in Chat settings.';
+      'Tomo runs as the Android app (APK) with no internet. For Nib chat with no internet, download the Tomo Model in Chat settings.';
+  } else if (ready) {
+    verdict = 'Ready offline';
+    verdictText =
+      'Tomo runs as an installed web app (PWA) with no internet. For Nib chat with no internet, download the Tomo Model in Chat settings.';
   } else if (result && result.savedOk) {
     verdict = 'Saved, not installed';
     verdictText =
-      'The files are saved in this browser tab. Install Tomo to your home screen, open it from there, and run the check again.';
+      'The website files are saved in this browser. Install the web app to your home screen, open it from there, and run the check again.';
   } else if (result && import.meta.env.DEV) {
     verdictText =
-      'This is the dev server. Offline files are saved only in the built app and the installed app.';
+      'This is the dev server. Offline files are saved only in the built website and the installed web app.';
   }
 
   const offlineVariant = offlineVariantForTier(modelApi?.model?.tier);
@@ -126,7 +134,9 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
         ? 'Downloaded'
         : modelApi?.downloadState?.phase === 'downloading'
           ? 'Downloading'
-          : 'Not downloaded';
+          : modelApi?.downloadState?.phase === 'loading'
+            ? 'Loading'
+            : 'Not downloaded';
 
   return (
     <div
@@ -187,12 +197,14 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
               <ul className="mt-3 list-none border-t border-line p-0">
                 <CheckRow
                   ok={result.standalone}
-                  label="Installed app"
-                  value={result.standalone ? 'Installed' : 'Browser tab'}
+                  label="Where Tomo runs"
+                  value={platformName(result.kind)}
                   detail={
-                    result.standalone
-                      ? 'Tomo is open as an installed app.'
-                      : 'Tomo is open in a browser tab. Install it to run it as an app.'
+                    result.kind === 'apk'
+                      ? 'This is the Android app (APK), installed separately from the website.'
+                      : result.kind === 'pwa'
+                        ? 'This is the website installed to the home screen as a web app (PWA), not the Android APK.'
+                        : 'Tomo is open in a browser tab. Install the web app to run it like an app, or install the Android APK on Android.'
                   }
                 />
                 <CheckRow
@@ -238,24 +250,37 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
             </p>
           )}
 
-          <section className="mt-6" aria-labelledby="install-title">
-            <h3 id="install-title" className="ui-title">
-              Install on a phone
-            </h3>
-            <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-              Open Tomo online once, then add it to your home screen.
+          {kind !== 'apk' && (
+            <section className="mt-6" aria-labelledby="install-title">
+              <h3 id="install-title" className="ui-title">
+                Install the web app (PWA) on a phone
+              </h3>
+              <p className="mt-1.5 text-sm text-ink-mute text-pretty">
+                This installs the website from your browser, with no APK. Open
+                Tomo online once, then add it to your home screen. On Android you
+                can also install the separate Android app (APK).
+              </p>
+              <div className="mt-4 grid gap-5 sm:grid-cols-2 sm:gap-6">
+                <InstallSteps title="Android (Chrome)" steps={ANDROID_STEPS} />
+                <InstallSteps title="iPhone and iPad (Safari)" steps={IOS_STEPS} />
+              </div>
+              <p className="mt-4 rounded-lg bg-panel px-3 py-2.5 text-sm text-ink-soft text-pretty">
+                <strong className="font-semibold text-ink">To test offline:</strong>{' '}
+                open the installed web app from the home screen, turn on airplane
+                mode, then run this check again. The first row shows Installed web
+                app (PWA). For chat with no internet, download the Tomo Model
+                first.
+              </p>
+            </section>
+          )}
+
+          {kind === 'apk' && (
+            <p className="mt-6 rounded-lg bg-panel px-3 py-2.5 text-sm text-ink-soft text-pretty">
+              You are using the Android app (APK). It is installed from the APK
+              file, not from the browser, so the web app install steps do not
+              apply here.
             </p>
-            <div className="mt-4 grid gap-5 sm:grid-cols-2 sm:gap-6">
-              <InstallSteps title="Android (Chrome)" steps={ANDROID_STEPS} />
-              <InstallSteps title="iPhone and iPad (Safari)" steps={IOS_STEPS} />
-            </div>
-            <p className="mt-4 rounded-lg bg-panel px-3 py-2.5 text-sm text-ink-soft text-pretty">
-              <strong className="font-semibold text-ink">To test offline:</strong>{' '}
-              open Tomo from the home screen, turn on airplane mode, then run
-              this check again. The first row shows Installed. For chat with no
-              internet, download the Tomo Model first.
-            </p>
-          </section>
+          )}
         </div>
       </div>
     </div>

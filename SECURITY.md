@@ -81,14 +81,17 @@ Android code changes.
   storage. The service stops and removes partial downloads on cancel; delete
   removes the native copy too.
 - **Android manifest:** `allowBackup="false"` so local data is not included in
-  Android cloud backup. The reminder feature adds `POST_NOTIFICATIONS` (asked
-  at runtime) and `RECEIVE_BOOT_COMPLETED` (reschedules meal alarms after a
-  reboot). `TomoRemindersPlugin` schedules alarms with `AlarmManager`; the
-  receiver posts local notifications only and sends no data.
+  Android cloud backup. Permissions: `POST_NOTIFICATIONS` (asked at runtime),
+  `RECEIVE_BOOT_COMPLETED` (reschedules meal alarms after a reboot),
+  `SCHEDULE_EXACT_ALARM` (exact meal and timer alarms),
+  `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` and `WAKE_LOCK` (model
+  download service). `TomoRemindersPlugin` schedules alarms with `AlarmManager`;
+  the receiver posts local notifications only and sends no data.
 - **Notifications and timers:** Notification permission is requested only when
-  the cook turns on meal reminders or starts a recipe timer. The web timer uses
-  the Notification API while the page is open; the Android plugin uses local
-  alarms. No notification content leaves the device.
+  the cook turns on meal reminders, starts a recipe timer, or starts an Android
+  model download (the native download shows a progress notification). The web
+  timer uses the Notification API while the page is open; the Android plugin
+  uses local alarms. No notification content leaves the device.
 - **XSS:** chat text and recipe text render as React text nodes. There is no
   `dangerouslySetInnerHTML` or `innerHTML` use in app code. Model output is
   split into plain text paragraphs and stripped of markdown symbols.
@@ -97,7 +100,12 @@ Android code changes.
   in `localStorage` and IndexedDB on the device. Online mode sends the message,
   kitchen list, country, usual servings, recent chat and randomizer style to the
   server and Gemini when the cook sends it; Today's ideas sends the kitchen,
-  country, usual servings and time of day once per day.
+  country, usual servings and time of day once per day when Online mode is
+  connected (in Offline mode it runs on the device only when the cook taps
+  "Suggest meals"). Downloading the Tomo Model fetches weights from the
+  configured model hosts; the Android download service accepts only HTTPS. The
+  app sends no kitchen or chat data while downloading a model. Platform labels
+  (`apk`, `pwa`, `web`) stay on the device.
 - **Dependencies:** `motion` and the Supabase packages were removed;
   `npm audit --omit=dev` reported 0 vulnerabilities at the last check.
 

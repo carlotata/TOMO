@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { INGREDIENT_MAP } from './ingredients.js';
 import { useFocusTrap } from './useFocusTrap.js';
 import { useClosing } from './useClosing.js';
@@ -36,8 +36,6 @@ function accentOf(recipe) {
 export default function ChatPanel({
   messages,
   generating,
-  input,
-  setInput,
   onAsk,
   onStop,
   onClose,
@@ -60,6 +58,10 @@ export default function ChatPanel({
   const panelRef = useRef(null);
   const sheetRef = useRef(null);
   const sheetCloseRef = useRef(null);
+  // The draft lives here so typing does not re-render the whole workspace.
+  const [draft, setDraft] = useState('');
+  const stickToBottomRef = useRef(true);
+  const mountedAtRef = useRef(Date.now());
 
   useFocusTrap(panelRef, trapFocus && !sheet, closeRef);
   useFocusTrap(sheetRef, Boolean(sheet), sheetCloseRef);
@@ -76,11 +78,15 @@ export default function ChatPanel({
   const tierLabel = prefs.modelTier === 'full' ? 'Full' : 'Lite';
   const { cached, downloadState: dl, support } = modelApi;
   const downloading = dl.phase === 'downloading';
+  const loading = dl.phase === 'loading';
+  const busyModel = downloading || loading;
   const pct = Math.round(Math.min(1, Math.max(0, dl.progress || 0)) * 100);
 
-  const modeStatus = downloading
-    ? { label: `Downloading ${offlineChar.name} · ${pct}%`, dot: 'bg-basil animate-pulse' }
-    : mode === 'online'
+  const modeStatus = loading
+    ? { label: `Loading ${offlineChar.name} · ${pct}%`, dot: 'bg-basil animate-pulse' }
+    : downloading
+      ? { label: `Downloading ${offlineChar.name} · ${pct}%`, dot: 'bg-basil animate-pulse' }
+      : mode === 'online'
       ? online
         ? { label: 'Online mode · Tomo Cloud' }
         : { label: 'Online mode · no connection', dot: 'bg-tally' }
@@ -90,16 +96,30 @@ export default function ChatPanel({
 
   useEffect(() => {
     const node = scrollRef.current;
-    if (node) node.scrollTop = node.scrollHeight;
+    if (!node || !stickToBottomRef.current) return undefined;
+    // Read layout inside rAF and only follow when the cook is near the end.
+    const frame = window.requestAnimationFrame(() => {
+      node.scrollTop = node.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [messages, generating, scrollRef]);
 
   const handleSubmit = (event) => {
     event.preventDefault();
     if (generating !== null) return;
-    onAsk(input);
+    const text = draft.trim();
+    if (!text) return;
+    stickToBottomRef.current = true;
+    onAsk(text);
+    setDraft('');
   };
 
-  const needsDownload = mode === 'offline' && !cached && !downloading;
+  const isFreshMessage = (message) => {
+    const time = Date.parse(message.createdAt || '');
+    return Number.isFinite(time) && time >= mountedAtRef.current - 1000;
+  };
+
+  const needsDownload = mode === 'offline' && !cached && !busyModel;
 
   return (
     <div
@@ -177,6 +197,11 @@ export default function ChatPanel({
 
         <div
           ref={scrollRef}
+          onScroll={(event) => {
+            const node = event.currentTarget;
+            stickToBottomRef.current =
+              node.scrollHeight - node.scrollTop - node.clientHeight < 80;
+          }}
           className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4"
         >
           {messages.length === 0 && !busy && (
@@ -206,7 +231,10 @@ export default function ChatPanel({
                     <button
                       key={starter}
                       type="button"
-                      onClick={() => onAsk(starter)}
+                      onClick={() => {
+                        stickToBottomRef.current = true;
+                        onAsk(starter);
+                      }}
                       className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-line-strong bg-paper px-3 py-2.5 text-left text-sm font-semibold text-ink transition-colors hover:border-ink"
                     >
                       <span>{starter}</span>
@@ -221,7 +249,12 @@ export default function ChatPanel({
           {messages.map((message) => {
             if (message.role === 'user') {
               return (
-                <div key={message.id} className="flex animate-msg-in justify-end">
+                <div
+                  key={message.id}
+                  className={`ui-cv-message flex justify-end ${
+                    isFreshMessage(message) ? 'animate-msg-in' : ''
+                  }`}
+                >
                   <p
                     className={
                       chatStyle === 'plain'
@@ -243,7 +276,12 @@ export default function ChatPanel({
             const messageChar = nibCharacter(messageVariant);
 
             return (
-              <div key={message.id} className="flex animate-msg-in items-start gap-2.5">
+              <div
+                key={message.id}
+                className={`flex items-start gap-2.5 ${
+                  isFreshMessage(message) ? 'animate-msg-in' : ''
+                } ${streaming ? '' : 'ui-cv-message'}`}
+              >
                 <span className="ui-avatar mt-0.5 size-8 rounded-md">
                   <Nib size={24} mood={streaming ? 'think' : 'idle'} variant={messageVariant} />
                 </span>
@@ -378,8 +416,8 @@ export default function ChatPanel({
             type="text"
             autoComplete="off"
             maxLength={500}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
             placeholder={`Ask ${activeChar.name} about cooking`}
             className="ui-input min-w-0 flex-1"
           />
@@ -395,7 +433,7 @@ export default function ChatPanel({
           ) : (
             <button
               type="submit"
-              disabled={!input.trim() || busy}
+              disabled={!draft.trim() || busy}
               aria-label="Send message"
               className="grid size-12 flex-none place-items-center rounded-lg bg-tomato text-cream transition-colors hover:bg-tomato-deep disabled:cursor-not-allowed disabled:opacity-40"
             >

@@ -22,7 +22,9 @@ country. There is no bundled recipe catalogue and no local keyword search.
 
 ## Screens
 
-Web app and Android app, side by side. The kitchen demo uses image tiles.
+Two builds of the same app, side by side: the website / installed web app
+(PWA) in a browser, and the separate Android app (APK). The kitchen demo uses
+image tiles.
 
 | Web app | Android app |
 | --- | --- |
@@ -68,10 +70,10 @@ connection for the voice.
 | **Ask Nib** | Two modes only. **Online mode**: Nib asks Tomo Cloud. **Offline mode**: Pip (Lite) or Pom (Full) uses the downloaded Tomo Model on the device. Offline chat sends real multi-turn messages so the model reuses its KV cache for faster replies. Answers give servings, amounts, timed steps and what to look out for, and end with a hidden recipe line. Each mode needs its source (internet or model); when it cannot answer, Nib says why and how to fix it. No RAG fallback. |
 | **Country** | Set in onboarding or Menu. Nib adjusts meals, seasonings and cooking style to home cooking from your country. |
 | **Servings** | Tell Tomo how many people you usually cook for (1 to 12, default 2) in onboarding or Menu. Every recipe defaults to that number, and the amounts scale to it. |
-| **Recipes** | No bundled recipes. Today's ideas rail (5 AI meal ideas cached for the day) plus three tabs: **Cooked** (finished meals with date and time), **My recipes** (yours) and **AI recipes** (saved from Nib). Ready meals show a peach Pending badge until cooked. Long-press a row for quick actions. Scored against your kitchen. |
+| **Recipes** | No bundled recipes. Today's ideas rail (five AI meal ideas requested, up to six parsed, cached for the day) plus three tabs: **Cooked** (finished meals with date and time), **My recipes** (yours) and **AI recipes** (saved from Nib). Ready meals show a peach Pending badge until cooked. Long-press a row for quick actions. Scored against your kitchen. |
 | **Tomo Model** | Two sizes: **Lite** (Pip, SmolLM2 360M, about 380 MB) and **Full** (Pom, Qwen2.5 1.5B, about 1.6 GB). Pick a size in onboarding or Menu. Download works on web and Android, with a Cancel button and Delete model. |
 | **Timers and reminders** | Each recipe has a cooking timer with pause, resume, +1 minute and reset, saved across reloads. Three meal reminders (8:00 AM, 12:30 PM, 6:30 PM) work on web while Tomo is open and on Android with local alarms even when Tomo is closed. |
-| **Menu** | Borderless two-line hamburger in the header opens a drop-down flush under the header stats line. Profile name, country, kitchen style samples, answer mode, model size, reminders, updates and APK download all save with **Save changes**. On phones the header hides while scrolling down and slides back when scrolling up; on desktop the kitchen and recipes panes scroll inside a fixed viewport. "Update now" shows an updating screen with a progress bar and percentage while the Android bundle downloads, then restarts, and a short error if it cannot finish. Android update sync validates the downloaded bundle before switching and falls back to the bundled app if the stored bundle is incomplete; a render or chunk failure shows a Reload Tomo recovery card instead of a white screen. Android update sync follows safe same-origin redirects. The Menu drops with a reveal and wipes back up on close. |
+| **Menu** | Borderless two-line hamburger in the header opens a top drop-down flush under the header stats line. Profile name, servings, country, kitchen style samples, answer mode, model size, save recipes and meal reminders, and the APK link where relevant (hidden in the APK). Settings save with **Save changes**. Model Download, Cancel, retry and Delete act at once; Offline check, Check for updates and About Tomo links are separate actions. On phones the header hides while scrolling down and slides back when scrolling up; on desktop the kitchen and recipes panes scroll inside a fixed viewport. "Update now" shows an updating screen with a progress bar and percentage while the new files download, then restarts, and a short error if it cannot finish. Android update sync validates the downloaded bundle before switching and falls back to the bundled app if the stored bundle is incomplete; a render or chunk failure shows a Reload Tomo recovery card instead of a white screen. Android update sync follows safe same-origin redirects. The Menu slides down and lifts back up on close with transform and opacity. |
 | **Offline** | Installable PWA and Android APK. The web / PWA uses a cache-first service worker; the APK serves its own files and clears any old `tomo-*` cache so updates show the new bundle. Kitchen, saved recipes, cooked log, timers, settings and chat history work with no network. Chat needs Online mode or the downloaded model. |
 | **Data** | No account and no sign-in. Kitchen, recipes, cooked log, settings, timer and chat stay on the device. |
 | **Routes** | `/` landing on the first web visit, then workspace after the first "Open Tomo"; the installed Android app always opens the workspace · `/app` workspace · `/landing` landing page · `/terms` Terms and Services (adaptive back button). Phone tab, open chat and open recipe survive a reload. |
@@ -170,12 +172,13 @@ loads the page, so never put a secret key or database password in one.
 | `src/lib/ai.js`, `src/lib/learn.js` | Prompt building, answer split and saved recipe parsing. |
 | `src/lib/ingredients.js`, `src/lib/countries.js` | Kitchen data and country list. |
 | `src/lib/gemini.js`, `api/chat.js` | Online path and server proxy. |
-| `src/lib/localModel.js` | Optional on-device WebLLM Tomo Model (Lite / Full tiers, download and cancel). |
+| `src/lib/localModel.js`, `useLocalModel.js`, `modelOpfs.js`, `nativeModelDownload.js` | Optional on-device WebLLM Tomo Model (Lite / Full tiers, download, cancel, Android background service bridge and OPFS import). |
+| `src/lib/platform.js`, `src/lib/characters.js` | Platform detection/labels (`apk` / `pwa` / `web`) and the Nib / Pip / Pom sprite helpers. |
 | `src/lib/reminders.js`, `src/lib/cookTimer.js` | Meal reminders, native Android notifications and the shared recipe timer. |
 | `src/lib/db.js` | IndexedDB storage (Dexie) and prefs migration. |
 | `src/lib/usePrefs.js`, `usePantry.js`, `useCookedLog.js`, `useDailyIdeas.js`, `useNibChat.js` | Workspace state hooks: settings, kitchen, cooked log, Today's ideas and the Ask Nib chat. |
 | `src/lib/updater.js`, `sw.template.js` | Offline service worker (precaches the app shell only), update check and Android OTA sync. |
-| `src/lib/OfflineCheck.jsx` | Offline self-check and install steps. |
+| `src/lib/OfflineCheck.jsx` | Offline self-check, platform label (APK / installed PWA / browser tab) and web app install steps (hidden in the APK). |
 | `src/index.css` | Locked design tokens, shared classes, self-hosted fonts and metric-matched fallback faces. |
 | `public/ingredients/` | Ingredient pictures (Twemoji CC-BY 4.0 + Tomo pictograms). |
 | `public/` | Manifest, icons, `favicon.ico`, `robots.txt`, Nib portrait. |

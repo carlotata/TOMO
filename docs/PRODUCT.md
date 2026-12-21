@@ -70,8 +70,11 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   goes into the Nib prompt so meals, seasonings and cooking style fit home
   cooking from that place.
 - **Recipes page:** no bundled recipes. A **Today's ideas** horizontal snap
-  rail shows five short AI meal ideas for the kitchen and time of day, cached
-  per day in `tomo:daily-ideas`; "Cook this" asks Nib for the full recipe.
+  rail shows up to five short AI meal ideas for the kitchen and time of day
+  (the prompt asks for five; `parseIdeas()` keeps up to six), cached per day in
+  `tomo:daily-ideas`; in Offline mode the cook taps "Suggest meals" instead of
+  auto-generating so the model is free for chat. "Cook this" asks Nib for the
+  full recipe.
   Below are three tabs: **Cooked** (finished meals, newest first, with the date
   and time cooked, from `tomo:cooked-log`), **My recipes** (recipes the cook
   wrote) and **AI recipes** (recipes Nib wrote and saved from chat). Ready
@@ -87,9 +90,12 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   (Qwen2.5 1.5B, about 1.6 GB, smarter); needs WebGPU; temperature 0.8, topP
   0.95, penalties 0.25 / 0.2, up to 900 tokens, with a short local system
   prompt. Offline answers run as multi-turn chat so the model reuses its KV
-  cache between turns; early messages keep the same prompt prefix and later
-  messages use a short recent-history window. Nothing downloads until the cook
-  confirms, and a download can be cancelled. Answers give servings, amounts, timed steps and
+  cache between turns: the system prompt holds only country, servings and the
+  sprite name, the kitchen and randomizer style travel in the new user turn,
+  and the history window grows to 12 turns before dropping to 8 with a fixed
+  start. A cached model is warmed in the background while Offline mode is
+  idle. Nothing downloads until the cook confirms, and a download can be
+  cancelled. Answers give servings, amounts, timed steps and
   what to look out for, and end with a hidden `LEARN:` recipe line. The prompt
   carries the kitchen list, country, usual servings, recent chat and optional
   randomizer style. Every recipe defaults to the cook's usual number of people
@@ -113,8 +119,8 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   save recipes, meal reminders, Android APK, offline check, app updates, About
   Tomo and Terms. Changes are held as a draft and applied only with **Save
   changes**. On phones the header hides while scrolling down and slides back
-  when scrolling up. The Menu drops with a clip-path reveal and wipes back up
-  on close. The phone tab, open chat and open recipe survive a page reload via
+  when scrolling up. The Menu slides down and lifts back up with transform and
+  opacity. The phone tab, open chat and open recipe survive a page reload via
   session storage. "Update now" shows an updating screen with a tomato progress
   bar, file count and percentage while the Android bundle downloads, then
   restarts; a failed or incomplete update shows a short error instead of
@@ -142,7 +148,8 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   with a kitchen demo that switches between Accordion chips and Image tiles, a
   style roll, a full-page mobile menu with enter and exit motion, a phone
   header that slides on scroll, the two Ask Nib modes, country section
-  and Android-first install steps; `/terms` is Terms and Services with
+  and install steps for the separate Android app (APK) plus the website/PWA on
+  Android (Chrome) and iPhone/iPad (Safari); `/terms` is Terms and Services with
   an adaptive back button ("Back to landing" when coming from the landing page,
   "Back to the app" when coming from the app).
 - No account, no sign-in, no server sync and no cloud backup. The app does not
@@ -150,20 +157,25 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
 - PWA and Android: installable manifest. The web / installed PWA uses a
   cache-first service worker; the APK does not use the service worker and
   clears any old `tomo-*` cache on boot and update. Precache includes the app
-  shell (entry JS/CSS, fonts, icons and every ingredient picture). Lazy route and panel chunks are cached on first use,
-  and the WebLLM chunk and model weights are not precached and never deleted
-  by an app update. The app checks `/version.json` for a newer version number
+  shell (`/`, `/index.html`, entry JS/CSS, fonts, icons, manifest, Nib
+  portrait). Lazy route and panel chunks, the WebLLM chunk, model weights and
+  the `/ingredients/*.svg` pictures are not precached; they are cached on first
+  use and model weights are never deleted by an app update. The app checks `/version.json` for a newer version number
   and, in the Android app, syncs the new web bundle through the updater
   plugin. When a release needs new Android native code (`nativeMin`), the app
   asks the cook to install the new APK instead. Before the offline model
   downloads on Android, a confirm dialog shows whether notifications are on
   or off and lets the cook allow them. The Android download then runs in a
   native foreground service with a progress notification, so it does not stop
-  just because the WebView is in the background. Tomo saves the files into the
-  WebLLM cache used for offline answers.
-- Offline check dialog: tests installed-app mode, saved files, Tomo Model
-  availability and connection status, and lists install steps for Android
-  (Chrome) and iPhone/iPad (Safari).
+  just because the WebView is in the background. Tomo imports the files into
+  the WebLLM cache used for offline answers, showing network progress (0–85%),
+  saving progress (85–98%) and loading (98–100%). Switching Lite/Full during a
+  download or load cancels the old size and starts the selected one.
+- Offline check dialog: tests where Tomo runs (Android app (APK), installed
+  web app (PWA), or website in a browser tab), saved files, Tomo Model
+  availability and connection status. It lists web app install steps for
+  Android (Chrome) and iPhone/iPad (Safari) only outside the APK; in the APK it
+  explains that files are bundled with the app.
 - Pantry list, custom items, cooked log with timestamps, cooking timer, daily
   ideas and model markers are saved in `localStorage`; chat, saved recipes and
   settings live in IndexedDB.

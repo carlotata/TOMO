@@ -36,3 +36,19 @@ export function isStandalone() {
     return false;
   }
 }
+
+// Which build of Tomo the cook is using:
+// 'apk'  - the Android app (APK) wrapper.
+// 'pwa'  - the website installed to the home screen from a browser.
+// 'web'  - the website open in a normal browser tab.
+export function platformKind() {
+  if (isNativeApp()) return 'apk';
+  if (isStandalone()) return 'pwa';
+  return 'web';
+}
+
+export function platformName(kind = platformKind()) {
+  if (kind === 'apk') return 'Android app (APK)';
+  if (kind === 'pwa') return 'Installed web app (PWA)';
+  return 'Website in a browser tab';
+}

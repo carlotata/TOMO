@@ -60,7 +60,6 @@ export function useNibChat({
   nameOf,
 }) {
   const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState('');
   const [generating, setGenerating] = useState(null);
   const messagesRef = useRef(messages);
   const busyRef = useRef(false);
@@ -96,7 +95,7 @@ export function useNibChat({
   };
 
   const ask = async (raw, options = {}) => {
-    const text = String(raw ?? input).trim().slice(0, 500);
+    const text = String(raw ?? '').trim().slice(0, 500);
     if (!text || busyRef.current) return;
     busyRef.current = true;
 
@@ -116,8 +115,6 @@ export function useNibChat({
       synced: false,
     };
     setMessages((previous) => [...previous, userMessage]);
-    saveMessage(userMessage);
-    setInput('');
 
     let provider = null;
     let model = null;
@@ -146,6 +143,7 @@ export function useNibChat({
     }
 
     if (!provider) {
+      saveMessage(userMessage);
       await appendSystemNote(blocked);
       busyRef.current = false;
       return;
@@ -163,30 +161,36 @@ export function useNibChat({
       provider === 'local'
         ? nibCharacter(offlineVariantForTier(prefsNow.modelTier))
         : nibCharacter('online');
-    const prompt = buildPrompt({
-      text,
-      have: haveNow,
-      customItems: customNow,
-      history,
-      country: prefsNow.country,
-      servings: prefsNow.servings,
-      randomStyle,
-      nameOf,
-    });
-    const localMessages =
-      provider === 'local'
-        ? buildLocalMessages({
-            text,
-            have: haveNow,
-            customItems: customNow,
-            history,
-            country: prefsNow.country,
-            servings: prefsNow.servings,
-            randomStyle,
-            nameOf,
-            character: character.name,
-          })
-        : null;
+    let localMessages = null;
+    let prompt = null;
+    if (provider === 'local') {
+      localMessages = buildLocalMessages({
+        text,
+        have: haveNow,
+        customItems: customNow,
+        history,
+        country: prefsNow.country,
+        servings: prefsNow.servings,
+        randomStyle,
+        nameOf,
+        character: character.name,
+      });
+      // Save the exact user turn the model sees so the next question keeps
+      // the same conversation prefix and reuses WebLLM's KV cache.
+      userMessage.modelText = localMessages[localMessages.length - 1].content;
+    } else {
+      prompt = buildPrompt({
+        text,
+        have: haveNow,
+        customItems: customNow,
+        history,
+        country: prefsNow.country,
+        servings: prefsNow.servings,
+        randomStyle,
+        nameOf,
+      });
+    }
+    saveMessage(forStorage(userMessage));
     const placeholder = {
       id,
       role: 'assistant',
@@ -305,8 +309,6 @@ export function useNibChat({
   return {
     messages,
     loadChat: (list) => setMessages(cleanStoredMessages(list)),
-    input,
-    setInput,
     generating,
     ask,
     stop,

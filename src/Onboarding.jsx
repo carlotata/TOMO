@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { COUNTRIES, guessCountry } from './lib/countries.js';
 import { INGREDIENT_MAP, ingredientImage } from './lib/ingredients.js';
 import { MODEL_TIERS } from './lib/localModel.js';
+import { isNativeApp } from './lib/platform.js';
 import { requestNotificationPermission } from './lib/reminders.js';
 import KitchenStylePicker from './components/KitchenStylePicker.jsx';
 import ServingsStepper from './components/ServingsStepper.jsx';
@@ -79,12 +80,20 @@ function StepIcon({ children }) {
 // Four-step first-run setup. It covers every Settings choice: name, kitchen
 // picks, country, kitchen style with samples, answer mode, model size, saving
 // Nib recipes and meal reminders. One-time per onboarding version.
-export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) {
+export default function Onboarding({
+  modelApi,
+  initialTier = 'lite',
+  onModelTierChange,
+  onFinish,
+  onSkip,
+  onModelStep,
+}) {
   const panelRef = useRef(null);
   const stepRef = useRef(0);
   useFocusTrap(panelRef, true);
 
   const { support, model, cached } = modelApi;
+  const native = isNativeApp();
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [servings, setServings] = useState(DEFAULT_SERVINGS);
@@ -92,7 +101,9 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
   const [picked, setPicked] = useState(() => new Set());
   const [kitchenStyle, setKitchenStyle] = useState('accordion');
   const [mode, setMode] = useState('online');
-  const [modelTier, setModelTier] = useState('lite');
+  const [modelTier, setModelTier] = useState(() =>
+    initialTier === 'full' ? 'full' : 'lite'
+  );
   const [learnRecipes, setLearnRecipes] = useState(true);
   const [mealReminders, setMealReminders] = useState(false);
   const [reminderNote, setReminderNote] = useState('');
@@ -144,6 +155,12 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
   useEffect(() => {
     if (stepName === 'mode') onModelStep?.();
   }, [stepName, onModelStep]);
+
+  // Let App check the model size picked in this step so the cached state and
+  // download belong to the selected size.
+  useEffect(() => {
+    onModelTierChange?.(modelTier);
+  }, [modelTier, onModelTierChange]);
 
   // Keep the workspace behind the guide from scrolling under it.
   useEffect(() => {
@@ -458,7 +475,9 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
                 or Chat settings.
               </p>
 
-              {((support.phase === 'idle' || support.phase === 'checking') || modelApi.downloadState.phase === 'downloading') && (
+              {((support.phase === 'idle' || support.phase === 'checking') ||
+                modelApi.downloadState.phase === 'downloading' ||
+                modelApi.downloadState.phase === 'loading') && (
                 <div
                   className="mt-4 flex items-center gap-3 rounded-xl border border-line-strong bg-panel p-3"
                   role="status"
@@ -469,19 +488,23 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-ink">
-                      {modelApi.downloadState.phase === 'downloading'
-                        ? 'Downloading the Tomo Model…'
-                        : 'Checking this device for offline answers…'}
+                      {modelApi.downloadState.phase === 'loading'
+                        ? 'Loading the Tomo Model…'
+                        : modelApi.downloadState.phase === 'downloading'
+                          ? 'Downloading the Tomo Model…'
+                          : 'Checking this device for offline answers…'}
                     </p>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-xs bg-line">
                       <div
                         className={`h-full rounded-xs bg-basil ${
-                          modelApi.downloadState.phase === 'downloading'
+                          modelApi.downloadState.phase === 'downloading' ||
+                          modelApi.downloadState.phase === 'loading'
                             ? ''
                             : 'w-1/2 animate-progress-stripe'
                         }`}
                         style={
-                          modelApi.downloadState.phase === 'downloading'
+                          modelApi.downloadState.phase === 'downloading' ||
+                          modelApi.downloadState.phase === 'loading'
                             ? {
                                 width: `${Math.round(
                                   Math.min(1, Math.max(0, modelApi.downloadState.progress || 0)) * 100
@@ -552,7 +575,11 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
                         {support.phase === 'idle' || support.phase === 'checking'
                           ? 'Checking this device…'
                           : offlineSupported
-                            ? `${model.label} · ${model.sizeText} one-time download. Works with no internet after that. You can use Tomo while it downloads.`
+                            ? `${model.label} · ${model.sizeText} one-time download. Works with no internet after that. ${
+                                native
+                                  ? 'The Android app (APK) keeps downloading in the background while you use Tomo.'
+                                  : 'Keep this tab open while it downloads.'
+                              }`
                             : SUPPORT_NOTE[support.reason] || SUPPORT_NOTE.error}
                       </span>
                       {offlineChecked && cached && (
@@ -602,7 +629,9 @@ export default function Onboarding({ modelApi, onFinish, onSkip, onModelStep }) 
                   </div>
                   <p className="mt-2 text-sm text-ink-mute text-pretty">
                     {offlineChecked && !cached
-                      ? 'The download starts when you finish setup and keeps going while you use Tomo. You can cancel it in Menu or Chat settings.'
+                      ? native
+                        ? 'The download starts when you finish setup and keeps going in the background while you use Tomo. You can cancel it in Menu or Chat settings.'
+                        : 'The download starts when you finish setup. Keep this tab open while it downloads. You can cancel it in Menu or Chat settings.'
                       : 'You can change the size and download later in Menu or Chat settings.'}
                   </p>
                 </fieldset>

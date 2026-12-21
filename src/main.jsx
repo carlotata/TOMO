@@ -2,6 +2,7 @@ import { Component, lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import Nib from './lib/Nib.jsx';
 import Splash from './lib/Splash.jsx';
+import { isNativeApp } from './lib/platform.js';
 import './index.css';
 
 const App = lazy(() => import('./App.jsx'));
@@ -23,18 +24,7 @@ function hasEnteredApp() {
   }
 }
 
-function inNativeApp() {
-  try {
-    return (
-      window.Capacitor?.isNativePlatform?.() === true ||
-      window.location.protocol === 'capacitor:'
-    );
-  } catch {
-    return false;
-  }
-}
-
-const native = inNativeApp();
+const native = isNativeApp();
 // The installed Android app opens the workspace directly. The landing page
 // stays reachable at /landing.
 if (native) {
@@ -83,8 +73,10 @@ class AppErrorBoundary extends Component {
             Tomo could not start
           </p>
           <p className="mt-2 text-body text-ink-soft text-pretty">
-            Your kitchen is saved on this device. Reload Tomo to try again. If
-            it keeps happening, update or reinstall the Android app.
+            Your kitchen is saved on this device. Reload Tomo to try again.
+            {isNativeApp()
+              ? ' If it keeps happening, install the latest Android app (APK).'
+              : ' If it keeps happening, update the website or reinstall the web app.'}
           </p>
           <button
             type="button"

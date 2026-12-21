@@ -17,8 +17,9 @@ behaviour.
   `src/index.css`. Fonts are self-hosted WOFF2 files in `src/assets/fonts`,
   preloaded in `index.html` with metric-matched local fallback faces in
   `src/index.css`. See `docs/DESIGN.md` for locked visual rules.
-- In production, `src/main.jsx` registers `/sw.js` after page load and only
-  when `import.meta.env.PROD`.
+- In production, `src/main.jsx` registers `/sw.js` after page load, and only
+  on the web / installed PWA (`import.meta.env.PROD && !isNativeApp()`). The
+  Android APK does not use the service worker.
 
 ## 2. Workspace state (`src/App.jsx` and `src/lib/use*.js`)
 
@@ -47,10 +48,14 @@ Main state:
   number of people and sets the default servings in every prompt.
   Old keys (`forceOffline`, `aiEnabled`, `chatEngine: 'local'`) are only read
   for migration to the two current modes.
-- `messages`, `input`, `generating`: chat state. Chat is one local thread.
+- `messages`, `generating`: chat state. Chat is one local thread. The draft
+  input lives in `ChatPanel.jsx`, so typing does not re-render the workspace.
 - `ideas`, `ideasLoading`, `ideasError`: Today's ideas rail, cached in
-  `localStorage` under `tomo:daily-ideas` with the day key. The first fetch
-  runs after hydration when the cache is empty; `fetchIdeas()` uses Online mode
+  `localStorage` under `tomo:daily-ideas` with the day key. The one-shot first
+  fetch runs 700 ms after hydration only in Online mode while connected (the
+  prompt asks for five ideas; `parseIdeas()` keeps up to six). In Offline mode
+  the cook taps "Suggest meals", so generation does not warm or reset the model
+  right before the first chat question. `fetchIdeas()` uses Online mode
   or the downloaded model with `IDEAS_SYSTEM`, `buildIdeasPrompt()` and
   `parseIdeas()`.
 - `headerHidden`, `headerHeight`: scroll hide/reveal and ResizeObserver-fed
@@ -74,8 +79,9 @@ On mount the app loads messages, saved recipes and settings from IndexedDB,
 migrates old prefs, starts the online/offline listener and meal reminders, and
 wires the Back button and Escape to close the top overlay while the rest of the
 shell is `inert`. `index.html` carries the boot splash markup (`#boot-splash`)
-so it paints before JS; `src/main.jsx` removes it after React paints the route
-fallback. The React `Splash` runs with a 200 ms minimum delay; it does not
+so it paints before JS; the inline fallback in `src/main.jsx` removes it on a
+render error, and `dismissBootSplash()` (`src/lib/Splash.jsx`) removes it once
+the App, Landing or Terms route has painted real content. The React `Splash` runs with a 200 ms minimum delay; it does not
 wait for fonts. Onboarding, KitchenPanel and RecipeList are lazy chunks with
 full-size loading skeletons that match the Kitchen panel, Recipes ideas rail,
 summary panel, tabs and rows. `AppErrorBoundary` in `src/main.jsx` wraps the
@@ -92,7 +98,11 @@ to the workspace while `/landing` stays reachable as the about page. The
 installed Android app is native (`window.Capacitor.isNativePlatform()`): at
 boot it sets `tomo:entered-app=1` and always renders the workspace at `/`, so
 it never opens on the landing page. Today's ideas are not fetched until
-onboarding closes.
+onboarding closes. Slow overlay work is kept off the main path: `KitchenPanel`
+and `RecipeList` are memoized with `useMemo` filters/sorts, `Randomizer`,
+`RecipeEditor` and `OfflineDialog` mount only when opened, overlay chunks
+preload after idle, long rows/messages use `content-visibility: auto`, and the
+Menu animates with transform and opacity instead of `clip-path`.
 
 Onboarding (`src/Onboarding.jsx`) is a four-step flow that shows once per
 `ONBOARDING_VERSION` (`src/lib/db.js`, currently 3): `onboardingOpen` is true
@@ -144,12 +154,13 @@ back through a pushState guard. Menu has "Replay setup guide", which sets
 
 ## 4. Saved recipes and matching
 
-- The pantry scoring logic lives in `App.jsx` for the saved recipe list:
-  each recipe gets `missing`, `haveCount`, `total`. With anything ticked, sort
-  by fewest missing, then highest `haveCount`, then original order; with
-  nothing ticked keep the original order.
-- `RecipeList.jsx` starts with the `IdeasRail` (horizontal snap rail of five
-  ideas, skeleton, error retry, "Cook this" sends a full-recipe request to
+- The pantry scoring logic lives in `src/lib/scoreRecipes.js` and is used by
+  `App.jsx` for the saved recipe list: each recipe gets `missing`, `haveCount`,
+  `total`. With anything ticked, sort by fewest missing, then highest
+  `haveCount`, then original order; with nothing ticked keep the original
+  order.
+- `RecipeList.jsx` starts with the `IdeasRail` (horizontal snap rail of up to
+  five/six ideas, skeleton, error retry, "Cook this" sends a full-recipe request to
   Ask Nib), then shows saved recipes in three tabs: **Cooked** (marked cooked,
   newest first, with date and time from `cookedLog`), **My recipes**
   (`source: 'own'`) and **AI recipes** (`source: 'tomo'`). Rows carry a My
@@ -174,19 +185,24 @@ There is no local retrieval helper and no bundled recipe set. Removed files:
 - `systemPrompt({ country })` tells Nib to chat naturally as a friendly kitchen
   helper, adapt meals and seasonings to the cook's country, treat the kitchen
   list as available ingredients (assuming basics only when listed), give a
-  dish name, one-line reason and 3–5 short steps, avoid markdown, and optionally
-  append up to 2 hidden `LEARN:` JSON lines for full new recipes.
+  detailed recipe with servings, total time, heat, amounts, 3 to 6 numbered
+  steps and a short "Look out for" tip, avoid markdown, keep the visible answer
+  under 220 words, and optionally append up to 2 hidden `LEARN:` JSON lines for
+  full new recipes.
 - `buildPrompt({ text, have, customItems, history, country, randomStyle,
   nameOf })` adds the country, kitchen names, optional randomizer style, up to
   8 recent messages and the cook's message for Online mode.
-- `localSystemPrompt({ country, servings, kitchen, randomStyle, name })` keeps
-  the short offline rules and hidden `LEARN:` shape, with the active sprite
-  name (Nib online, Pip Lite, Pom Full). `buildLocalMessages()` builds real
-  multi-turn messages for WebLLM: system prompt, up to 4 recent exchanges and
-  the new user text. Assistant history uses the exact raw reply stored in
-  `message.raw`, so WebLLM matches the previous conversation and reuses its KV
-  cache; the window trims to 2 exchanges with a stable start to keep within
-  the 4k context.
+- `localSystemPrompt({ country, servings, name })` keeps the short offline
+  rules and hidden `LEARN:` shape, with the active sprite name (Nib online, Pip
+  Lite, Pom Full). It holds only country, servings and name, which rarely
+  change. `buildLocalMessages()` builds real multi-turn messages for WebLLM:
+  system prompt, recent turns and a new user turn carrying the kitchen list,
+  optional randomizer style and the cook's text. Assistant history uses the
+  exact raw reply stored in `message.raw`, so WebLLM matches the previous
+  conversation and reuses its KV cache. The window grows to 12 turns, then
+  drops to 8 with a fixed start for three exchanges (far fewer resets than
+  sliding one message at a time) and leaves room in the 4k context for the
+  answer.
 
 ### 5.2 Answer pipeline in `src/lib/useNibChat.js`
 
@@ -261,9 +277,11 @@ and "Clear chat history".
   Onboarding and Menu show the size before download. Download is available on
   web and Android.
 - `generateLocal()` uses `temperature: 0.8`, `top_p: 0.95`,
-  `frequency_penalty: 0.25`, `presence_penalty: 0.2`, `max_tokens: 1200`, and
-  the shorter `localSystemPrompt({ country })` so a small model finishes the
-  steps and the hidden `LEARN:` line (no recipe card before).
+  `frequency_penalty: 0.25`, `presence_penalty: 0.2`, `max_tokens: 900`, and
+  the shorter `localSystemPrompt()` so a small model finishes the
+  steps and the hidden `LEARN:` line (no recipe card before). Streaming uses one
+  watchdog timer that resets on each token (120s for the first token, 60s
+  after), avoiding a timer and abort listener per token.
 - `localModel.js` creates the WebLLM `MLCEngine` itself (not through
   `CreateMLCEngine`) and calls `reload(id)`. It keeps the engine instance so
   cancel, delete or a timeout can call `unload()`, which aborts the in-flight
@@ -271,12 +289,26 @@ and "Clear chat history".
   loading an already-cached model, and 15 minutes with no progress for a
   download (WebLLM reports progress per shard, so slow links can go quiet for
   a long time). A timer stops the engine and shows an error.
-- `cancelDownload()` stops an in-flight download immediately: it clears the
-  download state, aborts the engine, and records the old load promise. A new
+- `cancelDownload()` stops an in-flight download or load immediately: it clears
+  the download state, aborts the engine, and records the old load promise. A new
   load or delete waits (up to 15s) for that abandoned load to settle before it
   touches the cache or clears files, so old WebLLM writes cannot land during
   the next operation. Partial cache files are ignored until a complete
-  download writes the ready marker.
+  download writes the ready marker. Switching Lite/Full while a load or
+  download runs calls `cancelStaleDownload(nextModel)`; `ensureEngine()` also
+  replaces a load for a different model id, unloads the old engine, and starts
+  the new size after the old one settles. The abandoned load rejects with code
+  `superseded`.
+- `useLocalModel(tier, enabled, warm)` keeps `support`, the selected `model`,
+  `cached` and the visible `downloadState` for the current tier only. It hides
+  progress whose `modelId` belongs to the other size. When `warm` is true
+  (Offline mode active, onboarding closed) and the model is cached, it calls
+  `ensureEngine()` in an idle callback after mount so the first question skips
+  the cold load; it never starts a network download. Onboarding lifts the
+  picked size into `App` as `onboardingTier`, so WebGPU checks, cached checks,
+  the hook's `tier` and the final `download(modelTier)` all use the guide's
+  choice. On Android every download first opens
+  `src/components/DownloadConfirm.jsx` via App's `requestDownload`.
 - Weights live in OPFS under `tvmjs-opfs-store/webllm`, with a completion
   marker in `localStorage`. Deleting the model aborts any cache load, waits
   for it to settle, removes those files and unloads the engine; it is refused
@@ -292,10 +324,16 @@ and "Clear chat history".
   `TomoDownload.getStatus`. `src/lib/nativeModelDownload.js` and
   `src/lib/modelOpfs.js` copy each file into the WebLLM OPFS layout
   (`tvmjs-opfs-store/webllm/<scope>/<sha256(url)>.bin` and
-  `.record.json`) through chunked `TomoDownload.readChunk` calls, then discard
-  the native copy. WebLLM then loads from cache only. A bundle that finished
+  `.record.json`) through `TomoDownload.readChunk` calls of up to 1 MiB
+  (`modelOpfs.js` `CHUNK_SIZE`, matching the plugin limit), then discard
+  the native copy. The import can be aborted between chunks when the cook
+  switches size or deletes the model. Progress is mapped so the bar never sits
+  at 99%: native network 0–85%, OPFS import 85–98%, model load from OPFS
+  98–100%; raw `"NN%"` status text from the service becomes "Downloading model
+  files…". WebLLM then loads from cache only. A bundle that finished
   while WebView was in the background is imported by `modelCached()` on the
-  next app open. The WebView keeps no network role in the model download.
+  next app open (or on the first Offline check/load), with its own saving
+  progress. The WebView keeps no network role in the model download.
 - The WebLLM chunk is a dynamic entry and is not precached by the service
   worker. App updates never delete `webllm/*` caches.
 
@@ -388,9 +426,16 @@ first; see `SECURITY.md`.
   Lite), Pom (Offline Full). `src/lib/Nib.jsx` draws each 14×14 pixel sprite by
   `variant`; `ChatPanel.jsx`, `ChatSettings.jsx`, `OfflineCheck.jsx` and the
   local prompt use the active character name.
-- `src/lib/OfflineCheck.jsx` tests installed-app mode (including
-  `isNativeApp()`), saved files, Tomo Model availability and connection status,
-  and gives Android/iPhone install steps. It opens from Settings.
+- `src/lib/OfflineCheck.jsx` tests where Tomo runs (`platformKind()`:
+  Android app (APK), installed web app (PWA), or website in a browser tab),
+  saved files, Tomo Model availability and connection status, and shows the
+  verdict plus platform-specific copy. Web app install steps for Android
+  (Chrome) and iPhone/iPad (Safari) are hidden in the APK, which explains that
+  it is installed from the APK file and bundles its own files. It opens from
+  Settings.
+- `src/lib/platform.js` is the single platform check: `isNativeApp()` (also
+  used by `main.jsx` instead of a local duplicate), `isStandalone()`,
+  `platformKind()` and `platformName()`.
 
 ## 8. Updates and Android
 
@@ -424,7 +469,7 @@ first; see `SECURITY.md`.
   cold start. The update failure was not a redirect: `/index.html` returns
   200, the live `version.json` lists all files and its build matches the
   deployed JS, and a local simulation of the plugin download loop saved all
-  115 files (~1 MB) with a matching `App` build constant. The stale `/` came
+  116 files (~1 MB) with a matching `App` build constant. The stale `/` came
   from the cache-first service worker that old APKs registered on
   `https://localhost`; it served the old `/index.html` from its `tomo-*`
   cache after the OTA sync. On an emulator, a simulated legacy worker that
@@ -440,7 +485,7 @@ first; see `SECURITY.md`.
   overlaps a live redeploy. `resolveActiveOtaDir` runs the same check on every
   cold start and deletes the stored bundle on failure, falling back to the
   bundled assets so a corrupt OTA cannot cause a persistent white screen.
-- The APK's local assets match `dist/`: `version.json` lists 115 files, every
+- The APK's local assets match `dist/`: `version.json` lists 116 files, every
   listed file exists, and the `__APP_BUILD__` / `__APP_BUILD_TIME__` constants
   in the `App` chunk match the bundled `version.json`.
 - `android/` is the Capacitor project (`capacitor.config.json`, app id
@@ -484,12 +529,16 @@ first; see `SECURITY.md`.
   full-screen UpdatingScreen with the progress bar, file count and percentage
   while `applyAppUpdate` syncs (the web path waits 450ms so the screen paints
   before reload). If the sync fails, the screen closes and the banner or Menu
-  shows the error so the cook can retry. The Menu panel wipes back up on close
-  (`.menu-panel-out`, 180ms).
+  shows the error so the cook can retry. The Menu panel lifts back up on close
+  (`.menu-panel-out`, 160ms, transform + opacity).
 - `SystemSettings.jsx` holds a draft of the editable prefs and applies them
   only through `onSave` (App's `handleSaveSettings`) when **Save changes** is
-  pressed. It reads the header height as `topOffset`, so the panel opens flush
-  under the header stats line with a clip-path reveal (`.menu-panel`).
+  pressed. Model Download/Cancel/Delete, Offline check, Check for updates and
+  links apply immediately instead of waiting for Save. It reads the header
+  height as `topOffset`, so the panel opens flush under the header stats line
+  with a transform/opacity slide (`.menu-panel`, 220ms, origin top). The
+  "Android app (APK)" download section is hidden inside the APK; Settings and
+  About show `platformName(kind)` and keep "Tomo website" reachable in the APK.
 - At `lg` and up the workspace is a fixed `100dvh` shell with the page scroll
   locked; the kitchen `<aside>` and the `#results` section are the only
   scroll containers. On phones the header hides on window scroll down and
@@ -513,8 +562,8 @@ first; see `SECURITY.md`.
 - `Terms.jsx`: adaptive back button. `?from=landing` or a landing referrer
   gives "Back to landing" and "Open Tomo"; otherwise "Back to the app" and
   "About Tomo". Settings links to `/terms?from=app`.
-- Menu includes a "Try Tomo for Android" download button. It uses the
-  canonical APK URL
+- Menu includes an "Android app (APK)" download section when not running the
+  APK. It uses the canonical APK URL
   (`https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk`), the
   same one as the landing page, `version.json` and the `/tomo.apk` redirect.
 
