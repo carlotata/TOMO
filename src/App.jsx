@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { INGREDIENT_MAP } from './lib/ingredients.js';
 import { clampServings } from './lib/servings.js';
-import { applyAppUpdate, checkForUpdate } from './lib/updater.js';
+import { applyAppUpdate, checkForUpdate, getCurrentVersion } from './lib/updater.js';
 import {
   deleteLearnedRecipe,
   getSetting,
@@ -989,7 +989,14 @@ export default function App() {
           onCancel={() => setDownloadConfirm(false)}
           onConfirm={startDownloadNow}
         />
-        {updating && <UpdatingScreen progress={updateProgress} />}
+        {updating && (
+          <UpdatingScreen
+            progress={updateProgress}
+            fromVersion={getCurrentVersion()}
+            toVersion={updateInfo?.remoteVersion || ''}
+            country={prefs.country || ''}
+          />
+        )}
       </>
     );
   }
@@ -1414,18 +1421,99 @@ export default function App() {
             onConfirm={startDownloadNow}
           />
 
-      {updating && <UpdatingScreen progress={updateProgress} />}
+      {updating && (
+        <UpdatingScreen
+          progress={updateProgress}
+          fromVersion={getCurrentVersion()}
+          toVersion={updateInfo?.remoteVersion || ''}
+          country={prefs.country || ''}
+        />
+      )}
     </div>
   );
 }
 
-function UpdatingScreen({ progress }) {
+const COUNTRY_FOOD_FACTS = {
+  Philippines: [
+    'Philippine adobo gets its name from the Spanish word for marinade, but Filipinos were already braising meat in vinegar and salt long before.',
+    'Calamansi, a staple in Philippine kitchens, is a natural cross between a kumquat and a mandarin orange.',
+    'Day-old cold rice makes the best sinangag (garlic fried rice) because the grains dry out and separate cleanly in the pan.',
+  ],
+  Japan: [
+    'Umami — the fifth basic taste — was discovered in Tokyo in 1908 by studying kombu dashi broth.',
+    'Resting cooked rice for 10 minutes with the lid closed lets steam redistribute so every grain turns glossy.',
+  ],
+  'South Korea': [
+    'Kimchi has over 180 documented regional varieties, and older fermented kimchi makes richer jjigae stews.',
+    'Toasting sesame oil is a finishing oil — adding it at the very end keeps its nutty aroma intact.',
+  ],
+  Italy: [
+    'Salting pasta water until it tastes like the sea seasons the pasta from the inside out.',
+    'Saving a splash of starchy pasta water helps emulsify oil, butter, or cheese into a glossy sauce.',
+  ],
+  Mexico: [
+    'Nixtamalization — cooking corn with lime — unlocks niacin and gives corn tortillas their signature aroma.',
+    'Dry-toasting dried chiles for 15 seconds wakes up their oils before soaking or blending.',
+  ],
+  India: [
+    'Blooming whole spices in hot oil (tadka) releases fat-soluble flavors that water alone cannot extract.',
+    'Adding a pinch of salt to onions while sautéing draws out moisture and helps them brown faster.',
+  ],
+  Thailand: [
+    'Thai dishes balance four notes at once: salty, sour, sweet, and spicy — taste and adjust at the very end.',
+    'Bruising lemongrass stalks with the flat of a knife releases their citrusy oils into broths and curries.',
+  ],
+  Vietnam: [
+    'Nuoc cham balances fish sauce, lime, sugar, garlic, and chili — a little warm water dissolves the sugar first.',
+    'Fresh herbs in Vietnamese cooking are added right at the table so the heat of the broth wakes them up.',
+  ],
+};
+
+const GENERAL_FOOD_FACTS = [
+  'Letting garlic rest 5 minutes after mincing boosts allicin, giving it a deeper, punchier flavor.',
+  'A pinch of acid (vinegar, lemon, or calamansi) at the end brightens a flat soup or stew better than extra salt.',
+  'Preheating your pan before adding oil helps prevent eggs and proteins from sticking.',
+  'Crowding a frying pan steams food instead of browning it — give ingredients a little breathing room.',
+  'Honey is one of the only foods that never spoils thanks to its low moisture and natural acidity.',
+  'Tomatoes taste sweeter at room temperature; cold fridges mute their aroma compounds.',
+  'Resting cooked meat for 5 minutes lets juices redistribute so it stays tender when sliced.',
+];
+
+function buildFactsFor(country) {
+  const local = country && COUNTRY_FOOD_FACTS[country] ? COUNTRY_FOOD_FACTS[country] : [];
+  const custom =
+    country && local.length === 0
+      ? [`Tomo tunes Nib’s seasonings and home-cooking ideas for ${country}.`]
+      : [];
+  return [...local, ...custom, ...GENERAL_FOOD_FACTS];
+}
+
+function UpdatingScreen({ progress, fromVersion = '', toVersion = '', country = '' }) {
   const indeterminate = progress ? progress.indeterminate !== false : true;
   const pct = progress && Number.isFinite(progress.percent)
     ? Math.round(Math.max(0, Math.min(100, progress.percent)))
     : 0;
   const text = progress?.text || 'Preparing update…';
   const detail = progress?.detail || '';
+  const facts = useMemo(() => buildFactsFor(country), [country]);
+  const [factIndex, setFactIndex] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setFactIndex((current) => (current + 1) % facts.length);
+    }, 4500);
+    return () => window.clearInterval(id);
+  }, [facts.length]);
+
+  const versionBadge =
+    toVersion && fromVersion && toVersion !== fromVersion
+      ? `v${fromVersion} → v${toVersion}`
+      : toVersion
+        ? `v${toVersion}`
+        : fromVersion
+          ? `v${fromVersion}`
+          : '';
+
   return (
     <div
       className="fixed inset-0 z-[120] grid place-items-center bg-paper px-6"
@@ -1438,6 +1526,11 @@ function UpdatingScreen({ progress }) {
         <p className="mt-4 font-display text-title font-extrabold uppercase tracking-[0.02em] text-ink">
           Updating Tomo
         </p>
+        {versionBadge && (
+          <p className="mt-1 rounded-md border border-line-strong bg-panel px-2.5 py-0.5 text-label font-bold tracking-[0.06em] text-ink-soft tabular">
+            {versionBadge}
+          </p>
+        )}
         <div className="mt-5 w-full">
           <div
             className="h-2 overflow-hidden rounded-xs bg-line"
@@ -1463,8 +1556,16 @@ function UpdatingScreen({ progress }) {
         </div>
         <p className="mt-2 text-body text-ink-soft text-pretty">{text}</p>
         <p className="mt-1 text-sm text-ink-mute text-pretty">
-          Keep this tab open. Tomo starts back up by itself in a few seconds.
+          Keep Tomo open. It starts back up by itself in a few seconds.
         </p>
+        <div className="mt-5 w-full rounded-xl border border-line-strong bg-panel px-3.5 py-3 text-left">
+          <p className="text-label font-bold uppercase tracking-[0.08em] text-basil">
+            {country ? `Kitchen fact · ${country}` : 'Kitchen fact'}
+          </p>
+          <p className="mt-1 text-sm leading-snug text-ink-soft text-pretty">
+            {facts[factIndex % facts.length]}
+          </p>
+        </div>
       </div>
     </div>
   );
