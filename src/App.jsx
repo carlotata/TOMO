@@ -23,6 +23,7 @@ import { scheduleMealReminders } from './lib/reminders.js';
 import { scoreRecipes } from './lib/scoreRecipes.js';
 import { resumeCookTimer } from './lib/cookTimer.js';
 import { isNativeApp } from './lib/platform.js';
+import { nibCharacter, nibVariantFor } from './lib/characters.js';
 import DownloadConfirm from './components/DownloadConfirm.jsx';
 const ChatPanel = lazy(() => import('./lib/ChatPanel.jsx'));
 const SystemSettings = lazy(() => import('./lib/SystemSettings.jsx'));
@@ -158,6 +159,8 @@ export default function App() {
   } = usePantry();
   const { cookedLog, cookedIds, markRecipeCooked, dropCooked } = useCookedLog();
   const { prefs, prefsRef, applyPrefs, updatePrefs } = usePrefs();
+  const activeVariant = nibVariantFor(prefs);
+  const activeChar = nibCharacter(activeVariant);
   const [quickRecipeId, setQuickRecipeId] = useState(null);
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const [deletingRecipe, setDeletingRecipe] = useState(false);
@@ -1076,7 +1079,7 @@ export default function App() {
           <div className="ui-page flex items-center justify-between gap-2 py-2 sm:py-3 max-[359px]:gap-1.5 max-[359px]:py-1.5">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-9">
-                <Nib size={32} title="Nib, the Tomo kitchen sprite" />
+                <Nib size={32} variant={activeVariant} title={`${activeChar.name}, ${activeChar.description}`} />
               </span>
               <div className="min-w-0">
                 <h1 className="font-display text-title font-extrabold uppercase leading-none tracking-[0.02em] text-cream">
@@ -1192,6 +1195,7 @@ export default function App() {
                 customItems={customItems}
                 kitchenStyle={prefs.kitchenStyle}
                 country={prefs.country}
+                helperName={activeChar.name}
                 onToggle={toggle}
                 onAddCustom={addCustomItem}
                 onRemoveCustom={removeCustomItem}
