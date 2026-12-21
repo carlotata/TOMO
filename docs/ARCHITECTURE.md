@@ -120,7 +120,7 @@ Existing local profiles therefore see the new guide once.
 4. **Mode:** exactly "Online mode only" and "Download offline Tomo Model
    (works without internet)", with a device-check loader while WebGPU is
    checked (the check starts only when this step opens), model size cards
-   (Lite / Full), and the save-recipes and meal-reminders switches. Reminder permission is requested when the cook
+   (Lite / Balanced / Full), and the save-recipes and meal-reminders switches. Reminder permission is requested when the cook
    turns reminders on. On finish, `downloadNow` starts the model download
    without blocking, and reminders are scheduled.
 
@@ -268,7 +268,8 @@ and "Clear chat history".
 - `src/lib/localModel.js` lazily imports `@mlc-ai/web-llm` only when the cook
   downloads or uses the Tomo Model.
 - Model choice (`pickModel(support, tier)`): `prefs.modelTier` selects **Lite**
-  (default): `SmolLM2-360M-Instruct-q4f16_1-MLC`, about 380 MB; or **Full**:
+  (default): `SmolLM2-360M-Instruct-q4f16_1-MLC`, about 380 MB; **Balanced**:
+  `Qwen2.5-0.5B-Instruct-q4f16_1-MLC`, about 640 MB; or **Full**:
   `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, about 1.6 GB (a `q4f32` build is tried
   when `shader-f16` is missing). WebGPU is checked for an adapter and enough
   storage textures and workgroup memory. `useLocalModel(tier, enabled)` runs
@@ -446,7 +447,7 @@ first; see `SECURITY.md`.
   it. Native builds also call `TomoUpdater.getAppVersion()` and compare the
   installed APK version with `nativeMin` in `version.json`. If the APK is
   older than `nativeMin` (or does not expose `getAppVersion`), the update
-  notice and Menu show **Get APK** / **Download new Android app** instead of
+  notice and Menu show **Install** / **Download new Android app** instead of
   the over-the-air **Update now**, because OTA sync cannot add native plugins
   or permissions. Manifests without `version` fall back to the old `build` /
   `buildTime` compare. Menu > About Tomo shows the current version number. On the web it updates and unregisters

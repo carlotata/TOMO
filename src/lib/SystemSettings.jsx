@@ -381,8 +381,8 @@ export default function SystemSettings({
               </span>
             </div>
             <p className="text-sm text-ink-mute text-pretty">
-              Pick the size before you download. Lite (Pip) is much smaller and faster.
-              Full (Pom) is smarter but needs more space and memory.
+              Pick the size before you download. Lite (Pip) is fastest, Balanced (Pod)
+              is the everyday mix, and Full (Pom) is smarter but needs more space and memory.
             </p>
             <div role="group" aria-label="Tomo Model size" className="grid gap-2">
               {MODEL_TIERS.map((tier) => {

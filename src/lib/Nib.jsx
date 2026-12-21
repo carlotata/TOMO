@@ -1,81 +1,120 @@
-// Tomo kitchen sprites: Nib (Online, tomato), Pip (Offline Lite, pea) and
-// Pom (Offline Full, pumpkin chef). Each is a 14x14 pixel character drawn as
-// crisp SVG rectangles, so it scales cleanly and ships offline.
+// Tomo kitchen sprites: Nib (Online, plump tomato), Pip (Offline Lite, tiny
+// pea sprout), Pod (Offline Balanced, basil pod with bandana and apron) and
+// Pom (Offline Full, pumpkin chef with tall toque). Each is a 16x16 pixel
+// character drawn as crisp SVG rectangles, so it scales cleanly and ships
+// offline.
 
 const SPRITES = {
   online: {
     pixels: {
       r: '#c3300f',
       d: '#9d260c',
+      h: '#ffe7da',
       c: '#fff9f2',
       k: '#16211b',
       g: '#1d6b46',
     },
+    eyes: { x1: 5, x2: 9, y: 7, w: 2 },
     body: [
-      '......gg......',
-      '.....gggg.....',
-      '......gg......',
-      '...rrrrrrrr...',
-      '..rrrrrrrrrr..',
-      '.rrrrrrrrrrrr.',
-      '.rrccccccccrr.',
-      '.rrccccccccrr.',
-      '.rrccccccccrr.',
-      '.rrccckkcccrr.',
-      '.rrrrrrrrrrrr.',
-      '..rrrrrrrrrr..',
-      '...rr....rr...',
-      '...dd....dd...',
+      '.......gg.......',
+      '.....gggggg.....',
+      '....gg.gg.gg....',
+      '...rrrrrrrrrr...',
+      '..rhrrrrrrrrrr..',
+      '.rrrrrrrrrrrrrr.',
+      '.rrccccccccccrr.',
+      '.rrccccccccccrr.',
+      '.rrccccccccccrr.',
+      '.rrccccccccccrr.',
+      '.rrcccckkccccrr.',
+      '.rrrrrrrrrrrrrr.',
+      '..rrrrrrrrrrrr..',
+      '...drrrrrrrrd...',
+      '....rr....rr....',
+      '....dd....dd....',
     ],
   },
   lite: {
     pixels: {
-      r: '#1d6b46',
-      d: '#175a3a',
+      g: '#1d6b46',
+      b: '#175a3a',
+      t: '#eaf3ec',
       c: '#fff9f2',
       k: '#16211b',
-      g: '#175a3a',
     },
+    eyes: { x1: 6, x2: 9, y: 8, w: 1 },
     body: [
-      '.....g..g.....',
-      '....gg..gg....',
-      '.....gggg.....',
-      '...rrrrrrrr...',
-      '..rrrrrrrrrr..',
-      '.rrrrrrrrrrrr.',
-      '.rrccccccccrr.',
-      '.rrccccccccrr.',
-      '.rrccccccccrr.',
-      '.rrccckkcccrr.',
-      '.rrrrrrrrrrrr.',
-      '..rrrrrrrrrr..',
-      '...rr....rr...',
-      '...dd....dd...',
+      '................',
+      '....gg....gg....',
+      '...ggg....ggg...',
+      '....ggg..ggg....',
+      '......gggg......',
+      '.....gggggg.....',
+      '....gtgggggg....',
+      '...ggccccccgg...',
+      '...ggccccccgg...',
+      '...ggccccccgg...',
+      '...ggcckkccgg...',
+      '...gggggggggg...',
+      '....bggggggb....',
+      '.....gg..gg.....',
+      '.....bb..bb.....',
+      '................',
+    ],
+  },
+  balanced: {
+    pixels: {
+      g: '#1d6b46',
+      b: '#175a3a',
+      c: '#fff9f2',
+      k: '#16211b',
+      a: '#c3300f',
+    },
+    eyes: { x1: 5, x2: 9, y: 7, w: 2 },
+    body: [
+      '.......gg.......',
+      '......gggg......',
+      '...ccccccccccc..',
+      '..caaaaaaaaaacc.',
+      '..bbbbbbbbbbbb.a',
+      '..bggggggggggb..',
+      '..bgccccccccgb..',
+      '..bgccccccccgb..',
+      '..bgccccccccgb..',
+      '..bgccckkcccgb..',
+      '..bggggggggggb..',
+      '..bbccccccccbb..',
+      '...bccccccccb...',
+      '...bbccccccbb...',
+      '....bb....bb....',
+      '....kk....kk....',
     ],
   },
   full: {
     pixels: {
-      r: '#9d260c',
-      d: '#16211b',
+      r: '#c3300f',
+      d: '#9d260c',
       c: '#fff9f2',
       k: '#16211b',
-      g: '#1d6b46',
     },
+    eyes: { x1: 5, x2: 9, y: 8, w: 2 },
     body: [
-      '...cccccccc...',
-      '..cccccccccc..',
-      '...ccrrrrcc...',
-      '......gg......',
-      '..rrrrrrrrrr..',
-      '.rrrrrrrrrrrr.',
-      '.rrccccccccrr.',
-      '.rrccccccccrr.',
-      '.rrccccccccrr.',
-      '.rrccckkcccrr.',
-      '.rrrrrrrrrrrr.',
-      '..rrrrrrrrrr..',
-      '...rr....rr...',
-      '...dd....dd...',
+      '....cc.cc.cc....',
+      '...cccccccccc...',
+      '...cccccccccc...',
+      '....cccccccc....',
+      '....ccddddcc....',
+      '..ddrrrrrrrrdd..',
+      '.drrddddddddrrd.',
+      '.drccccccccccrd.',
+      '.drccccccccccrd.',
+      '.drccccccccccrd.',
+      '.drcccckkccccrd.',
+      '.drrrrrrrrrrrrd.',
+      '..ddrrrrrrrrdd..',
+      '...dddddddddd...',
+      '...dd......dd...',
+      '...kk......kk...',
     ],
   },
 };
@@ -93,7 +132,11 @@ function rectsFor(variant) {
     });
     RECTS[key] = list;
   }
-  return { rects: RECTS[key], ink: SPRITES[key].pixels.k };
+  return {
+    rects: RECTS[key],
+    ink: SPRITES[key].pixels.k,
+    eyes: SPRITES[key].eyes,
+  };
 }
 
 export default function Nib({
@@ -103,8 +146,8 @@ export default function Nib({
   title,
   className = '',
 }) {
-  const key = variant === 'lite' || variant === 'full' ? variant : 'online';
-  const { rects, ink } = rectsFor(key);
+  const key = SPRITES[variant] ? variant : 'online';
+  const { rects, ink, eyes } = rectsFor(key);
   const happy = mood === 'happy';
   const think = mood === 'think';
   const motion = think ? 'nib-think' : 'nib-bob';
@@ -112,7 +155,7 @@ export default function Nib({
 
   return (
     <svg
-      viewBox="0 0 14 14"
+      viewBox="0 0 16 16"
       width={size}
       height={size}
       shapeRendering="crispEdges"
@@ -134,13 +177,18 @@ export default function Nib({
       ))}
       {happy ? (
         <>
-          <rect x="4" y="8" width="2" height="1" fill={ink} />
-          <rect x="8" y="8" width="2" height="1" fill={ink} />
+          <rect x={eyes.x1} y={eyes.y + 1} width={eyes.w} height="1" fill={ink} />
+          <rect x={eyes.x2} y={eyes.y + 1} width={eyes.w} height="1" fill={ink} />
+        </>
+      ) : think ? (
+        <>
+          <rect x={eyes.x1} y={eyes.y} width={eyes.w} height="1" fill={ink} />
+          <rect x={eyes.x2} y={eyes.y} width={eyes.w} height="1" fill={ink} />
         </>
       ) : (
         <g className="nib-blink">
-          <rect x="4" y="7" width="2" height="2" fill={ink} />
-          <rect x="8" y="7" width="2" height="2" fill={ink} />
+          <rect x={eyes.x1} y={eyes.y} width={eyes.w} height="2" fill={ink} />
+          <rect x={eyes.x2} y={eyes.y} width={eyes.w} height="2" fill={ink} />
         </g>
       )}
     </svg>

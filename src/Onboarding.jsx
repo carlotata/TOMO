@@ -102,7 +102,11 @@ export default function Onboarding({
   const [kitchenStyle, setKitchenStyle] = useState('accordion');
   const [mode, setMode] = useState('online');
   const [modelTier, setModelTier] = useState(() =>
-    initialTier === 'full' ? 'full' : 'lite'
+    initialTier === 'full'
+      ? 'full'
+      : initialTier === 'balanced'
+        ? 'balanced'
+        : 'lite'
   );
   const [learnRecipes, setLearnRecipes] = useState(true);
   const [mealReminders, setMealReminders] = useState(false);

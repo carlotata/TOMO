@@ -107,7 +107,11 @@ export function useLocalModel(tier = 'lite', enabled = true, warm = false) {
   const download = useCallback(
     async (tierOverride) => {
       const wantedTier =
-        tierOverride === 'full' || tierOverride === 'lite' ? tierOverride : tier;
+        tierOverride === 'full' ||
+        tierOverride === 'balanced' ||
+        tierOverride === 'lite'
+          ? tierOverride
+          : tier;
       let target = model;
       if (!target || target.tier !== wantedTier) {
         const result = await checkWebGpu();

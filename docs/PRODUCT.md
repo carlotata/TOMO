@@ -86,7 +86,8 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   (Gemini 3.5 Flash-Lite through `/api/chat`; key stays on the server;
   temperature 0.8, topP 0.95, up to 1,400 output tokens). **Offline mode**: the
   downloaded on-device model through WebLLM, chosen by `prefs.modelTier`:
-  **Lite** (default, SmolLM2 360M, about 380 MB, faster and lighter) or **Full**
+  **Lite** (default, SmolLM2 360M, about 380 MB, faster and lighter),
+  **Balanced** (Qwen2.5 0.5B, about 640 MB, everyday mix) or **Full**
   (Qwen2.5 1.5B, about 1.6 GB, smarter); needs WebGPU; temperature 0.8, topP
   0.95, penalties 0.25 / 0.2, up to 900 tokens, with a short local system
   prompt. Offline answers run as multi-turn chat so the model reuses its KV
@@ -186,7 +187,8 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   word.
 - Mascots: Nib, a tomato-red pixel sprite with a green sprout, shown in the
   masthead, loading splash, welcome chat card, and the Online chat avatar.
-  Offline Lite uses Pip, a green pea sprite, and Offline Full uses Pom, a
+  Offline Lite uses Pip, a green pea sprite, Offline Balanced uses Pod, a basil
+  pod sprite, and Offline Full uses Pom, a
   tomato-red pumpkin chef sprite. The chat header, avatars, greeting, thinking
   state, source lines and prompts use the active sprite name for the mode.
 - The tagline is "Cook from what you have".

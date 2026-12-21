@@ -1,6 +1,7 @@
 // Named kitchen sprites for each answer mode. Online uses Nib (the Tomo
-// mascot), Offline Lite uses Pip and Offline Full uses Pom. The names travel
-// with the model tier so chat labels, avatars and prompts stay in step.
+// mascot), Offline Lite uses Pip, Offline Balanced uses Pod and Offline Full
+// uses Pom. The names travel with the model tier so chat labels, avatars and
+// prompts stay in step.
 
 export const CHARACTERS = {
   online: {

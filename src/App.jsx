@@ -711,14 +711,20 @@ export default function App() {
     setSystemOpen(false);
     setSystemClosing(false);
     setChatOpen(false);
-    setOnboardingTier(prefs.modelTier === 'full' ? 'full' : 'lite');
+    setOnboardingTier(
+      prefs.modelTier === 'full'
+        ? 'full'
+        : prefs.modelTier === 'balanced'
+          ? 'balanced'
+          : 'lite'
+    );
     updatePrefs({ onboardingVersion: 0 });
   };
 
   const handleApplyUpdate = async () => {
     if (updating) return { ok: false };
     if (updateInfo?.needsApk) {
-      setUpdateError('This update needs the new Android app. Use Get APK to install it.');
+      setUpdateError('This update needs the new Android app. Tap Install to get it.');
       return { ok: false };
     }
     setUpdateError('');

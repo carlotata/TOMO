@@ -8,7 +8,7 @@ runtime behaviour.
 ## Project identity
 
 - Product name: **Tomo**. Tagline: "Cook from what you have".
-- Mascot and chat helper: **Nib**, a tomato-red pixel kitchen sprite. Each answer mode has its own sprite: **Nib** (Online), **Pip** (Offline Lite, green pea) and **Pom** (Offline Full, pumpkin chef). Names and variant helpers live in `src/lib/characters.js`; `Nib.jsx` accepts `variant` (`online` default, `lite`, `full`).
+- Mascot and chat helper: **Nib**, a tomato-red pixel kitchen sprite. Each answer mode has its own sprite: **Nib** (Online), **Pip** (Offline Lite, green pea), **Pod** (Offline Balanced, basil pod with bandana) and **Pom** (Offline Full, pumpkin chef). Names and variant helpers live in `src/lib/characters.js`; `Nib.jsx` accepts `variant` (`online` default, `lite`, `balanced`, `full`).
 - App: React 19 + Vite 6 + Tailwind CSS 4 (`@tailwindcss/vite`). Plain
   JavaScript/JSX, no TypeScript. ES modules.
 - No backend of our own except one Vercel serverless function: `api/chat.js`.
@@ -129,7 +129,7 @@ or `src/lib/scoreRecipes.js` changes.
    picture picks that seed the kitchen. Step 2: country
   (guessed from the browser language) with a custom SelectMenu. Step 3:
   kitchen style with two live sample cards (Accordion / Images). Step 4: only
-  "Online mode only" / "Download offline Tomo Model", model size (Lite / Full),
+  "Online mode only" / "Download offline Tomo Model", model size (Lite / Balanced / Full),
   a device-check loader with progress, and the "Save recipes Nib writes" and
   "Meal reminders" toggles. The offline card is disabled with a reason when
   WebGPU or the model is unavailable. Skip is always visible. Android Back
@@ -213,9 +213,10 @@ or `src/lib/scoreRecipes.js` changes.
   plus LEARN). Native builds call `https://tomokitchen.vercel.app/api/chat`;
   the server allows the Capacitor origins through CORS. `vite.config.js` runs
   the same handler as a dev proxy.
-- On-device model (`src/lib/localModel.js`): WebLLM with two tiers.
+- On-device model (`src/lib/localModel.js`): WebLLM with three tiers.
   `prefs.modelTier` is `'lite'` (default): `SmolLM2-360M-Instruct-q4f16_1-MLC`,
-  about 380 MB. `'full'`: `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, about 1.6 GB.
+  about 380 MB. `'balanced'`: `Qwen2.5-0.5B-Instruct-q4f16_1-MLC`, about 640 MB.
+  `'full'`: `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, about 1.6 GB.
   WebGPU is required; local generation uses temperature 0.8, topP 0.95,
   frequency penalty 0.25, presence penalty 0.2 and 900 tokens, with a short
   `localSystemPrompt()` so the steps and the hidden LEARN recipe line fit.
@@ -259,7 +260,7 @@ or `src/lib/scoreRecipes.js` changes.
   loads from OPFS with no second
   network download. If the app was in the background when the service
   finished, `modelCached()` imports the bundle on the next open, with its own
-  saving progress. Switching between Lite and Full while a download or load is
+  saving progress. Switching between Lite, Balanced and Full while a download or load is
   running cancels the old model (`cancelStaleDownload`), waits for it to
   settle, unloads the old engine, and starts the selected size; progress for
   the other size is hidden. Onboarding lifts the picked size into `App`
@@ -312,7 +313,7 @@ or `src/lib/scoreRecipes.js` changes.
   `build` / `buildTime` compare is used. On Android the app also reads the
   installed APK version with `TomoUpdater.getAppVersion` and compares it with
   `nativeMin`; when the APK is too old (or has no `getAppVersion` method), the
-  notice and Menu show a **Get APK** / **Download new Android app** link
+  notice and Menu show an **Install** / **Download new Android app** link
   instead of **Update now**, because an over-the-air sync only replaces web
   files and cannot add native code. Menu > About Tomo shows the current
   version. Web updates the service worker and removes

@@ -62,7 +62,7 @@ export const MODEL_TIERS = [
     label: 'Balanced',
     sizeText: BALANCED_MODEL.sizeText,
     description:
-      'Pip · About 640 MB. Better cooking answers with practical speed. Good for most modern phones and laptops.',
+      'Pod · About 640 MB. Better cooking answers with practical speed. Good for most modern phones and laptops.',
   },
   {
     id: 'full',
