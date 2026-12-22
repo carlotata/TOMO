@@ -43,7 +43,7 @@ Main state:
 - `prefs`: loaded from IndexedDB and cleaned by `normalizePrefs()`. Shape:
   `{ chatEngine: 'online' | 'offline', chatStyle: 'bubble' | 'plain',
   kitchenStyle: 'accordion' | 'images', country, profileName, servings,
-  learnRecipes, mealReminders, modelTier: 'lite' | 'full', onboarded,
+  learnRecipes, mealReminders, onboarded,
   onboardingVersion }`. `servings` (1 to 12, default 2) is the cook's usual
   number of people and sets the default servings in every prompt.
   Old keys (`forceOffline`, `aiEnabled`, `chatEngine: 'local'`) are only read
@@ -267,18 +267,12 @@ and "Clear chat history".
 
 - `src/lib/localModel.js` lazily imports `@mlc-ai/web-llm` only when the cook
   downloads or uses the Tomo Model.
-- Model choice (`pickModel(support, tier)`): `prefs.modelTier` selects **Lite**
-  (default): `SmolLM2-360M-Instruct-Q4_K_M` GGUF, about 270 MB; **Balanced**:
-  `Qwen2.5-0.5B-Instruct-Q4_K_M` GGUF, about 400 MB; or **Full**:
-  `Qwen2.5-1.5B-Instruct-Q4_K_M` GGUF, about 1.0 GB, running natively on Android
-  via `llama.cpp` (`TomoLlmPlugin.java`, no WebGPU/WebLLM).
-  `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, about 1.6 GB (a `q4f32` build is tried
-  when `shader-f16` is missing). WebGPU is checked for an adapter and enough
-  storage textures and workgroup memory. `useLocalModel(tier, enabled)` runs
+- Model (`pickModel(support)`): **Pom** (`Qwen2.5-1.5B-Instruct-Q4_K_M` GGUF,
+  about 1.0 GB), running natively on Android via `llama.cpp`
+  (`TomoLlmPlugin.java`, no WebGPU/WebLLM). `useLocalModel(enabled, warm)` runs
   `checkWebGpu()` only when enabled: Offline mode is active or the onboarding
-  model step opens, so Online-only cooks never call `requestAdapter()`.
-  Onboarding and Menu show the size before download. Download is available on
-  web and Android.
+  model step opens. Onboarding, Menu and Chat settings show the size before
+  download and ask for confirmation before deleting the model.
 - `generateLocal()` uses `temperature: 0.8`, `top_p: 0.95`,
   `frequency_penalty: 0.25`, `presence_penalty: 0.2`, `max_tokens: 900`, and
   the shorter `localSystemPrompt()` so a small model finishes the
@@ -425,10 +419,10 @@ first; see `SECURITY.md`.
   and a worker that runs on `localhost` (the Capacitor origin) clears its
   `tomo-*` caches, unregisters itself and does not intercept fetch. This stops
   a cached `/` from an older APK from hiding an OTA update.
-- `src/lib/characters.js` names the mode sprites: Nib (Online), Pip (Offline
-  Lite), Pom (Offline Full). `src/lib/Nib.jsx` draws each 14×14 pixel sprite by
-  `variant`; `ChatPanel.jsx`, `ChatSettings.jsx`, `OfflineCheck.jsx` and the
-  local prompt use the active character name.
+- `src/lib/characters.js` names the mode sprites: Nib (Online) and Pom (Offline).
+  `src/lib/Nib.jsx` draws each 16×16 pixel sprite by `variant`; `ChatPanel.jsx`,
+  `ChatSettings.jsx`, `OfflineCheck.jsx` and the local prompt use the active
+  character name.
 - `src/lib/OfflineCheck.jsx` tests where Tomo runs (`platformKind()`:
   Android app (APK), installed web app (PWA), or website in a browser tab),
   saved files, Tomo Model availability and connection status, and shows the

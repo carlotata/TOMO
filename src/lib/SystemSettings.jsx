@@ -5,7 +5,6 @@ import SelectMenu from '../components/SelectMenu.jsx';
 import KitchenStylePicker from '../components/KitchenStylePicker.jsx';
 import ServingsStepper from '../components/ServingsStepper.jsx';
 import { clampServings } from './servings.js';
-import { MODEL_TIERS } from './localModel.js';
 import {
   canScheduleExactAlarms,
   checkNativeNotificationPermission,
@@ -43,7 +42,6 @@ const DRAFT_KEYS = [
   'dietary',
   'kitchenStyle',
   'chatEngine',
-  'modelTier',
   'learnRecipes',
   'mealReminders',
 ];
@@ -97,6 +95,7 @@ export default function SystemSettings({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [backupStatus, setBackupStatus] = useState('');
+  const [confirmDeleteModel, setConfirmDeleteModel] = useState(false);
 
   const handleExportBackup = async () => {
     try {
@@ -199,7 +198,6 @@ export default function SystemSettings({
   const modelBusy = downloadingModel || loadingModel;
   const modelFailed = dl.phase === 'error' && !cached;
   const pct = Math.round(Math.min(1, Math.max(0, dl.progress || 0)) * 100);
-  const tierChanged = draft.modelTier !== prefs.modelTier;
 
   const handleSave = async () => {
     if (saving || !dirty) return;
@@ -463,27 +461,23 @@ export default function SystemSettings({
           <section className="space-y-2.5 border-t border-line pt-4" aria-labelledby="settings-model-title">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h3 id="settings-model-title" className="text-body font-semibold text-ink">
-                Tomo Model size
+                Offline model · Pom
               </h3>
               <span
                 className={`text-label font-bold uppercase tracking-[0.07em] ${
-                  tierChanged
-                    ? 'text-ink-mute'
-                    : cached || modelBusy
-                      ? 'text-basil'
-                      : modelFailed
-                        ? 'text-tomato-deep'
-                        : 'text-ink-mute'
+                  cached || modelBusy
+                    ? 'text-basil'
+                    : modelFailed
+                      ? 'text-tomato-deep'
+                      : 'text-ink-mute'
                 }`}
               >
                 {support.phase === 'unsupported'
                   ? support.reason === 'apk-update-needed'
                     ? 'APK update needed'
                     : 'Android APK only'
-                  : tierChanged
-                    ? 'Save to switch'
-                    : loadingModel
-                      ? `Loading · ${pct}%`
+                  : loadingModel
+                    ? `Loading · ${pct}%`
                       : downloadingModel
                         ? `Downloading · ${pct}%`
                         : cached
@@ -494,45 +488,8 @@ export default function SystemSettings({
               </span>
             </div>
             <p className="text-sm text-ink-mute text-pretty">
-              Pick a size before downloading.
+              Pom (~1.0 GB one-time download) gives full recipes and cooking answers offline.
             </p>
-            {support.phase !== 'unsupported' && (
-              <div role="group" aria-label="Tomo Model size" className="grid gap-2">
-                {MODEL_TIERS.map((tier) => {
-                  const active = draft.modelTier === tier.id;
-                  return (
-                    <button
-                      key={tier.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => set({ modelTier: tier.id })}
-                      className={`flex min-h-12 items-start gap-3 rounded-lg border-2 px-3 py-2.5 text-left transition-colors ${
-                        active ? 'border-ink bg-panel' : 'border-line bg-paper hover:border-line-strong'
-                      }`}
-                    >
-                      <span
-                        className={`mt-1 grid size-4 flex-none place-items-center rounded-full border-2 ${
-                          active ? 'border-ink' : 'border-tally'
-                        }`}
-                        aria-hidden="true"
-                      >
-                        {active && <span className="size-2 rounded-full bg-ink" />}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-                          <span className="text-sm font-semibold text-ink">
-                            {tier.label} · {tier.sizeText}
-                          </span>
-                        </span>
-                        <span className="mt-0.5 block text-sm text-ink-soft text-pretty">
-                          {tier.description}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
 
             {support.phase === 'checking' && (
               <p className="flex items-center gap-2 text-sm text-ink-mute" role="status">
@@ -586,24 +543,48 @@ export default function SystemSettings({
                   </div>
                 ) : cached ? (
                   <>
-                    {tierChanged && (
-                      <p className="text-sm text-ink-soft text-pretty" role="status">
-                        Save changes first to switch model size.
-                      </p>
+                    {confirmDeleteModel ? (
+                      <div className="rounded-lg border border-line-strong bg-panel p-3">
+                        <p className="text-sm text-ink-soft text-pretty">
+                          Delete {model.label} ({model.sizeText}) from this device?
+                          You will need to download it again to chat offline.
+                        </p>
+                        <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteModel(false)}
+                            className="ui-btn-secondary"
+                          >
+                            Keep model
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmDeleteModel(false);
+                              remove();
+                            }}
+                            className="ui-btn-primary bg-tomato-deep hover:bg-tomato"
+                          >
+                            <IconTrash width={16} height={16} />
+                            Delete model
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="min-w-0 flex-1 text-sm text-ink-soft text-pretty">
+                          {model.label} is saved on this device ({model.sizeText}). It works with no internet.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteModel(true)}
+                          className="ui-btn-secondary text-tomato-deep hover:border-tomato"
+                        >
+                          <IconTrash width={16} height={16} />
+                          Delete model
+                        </button>
+                      </div>
                     )}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="min-w-0 flex-1 text-sm text-ink-soft text-pretty">
-                        {model.label} is saved on this device ({model.sizeText}). It works with no internet.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={remove}
-                        className="ui-btn-secondary text-tomato-deep hover:border-tomato"
-                      >
-                        <IconTrash width={16} height={16} />
-                        Delete model
-                      </button>
-                    </div>
                   </>
                 ) : (
                   <>
@@ -621,20 +602,14 @@ export default function SystemSettings({
                         </p>
                       </div>
                     )}
-                    {tierChanged && (
-                      <p className="text-sm text-ink-soft text-pretty" role="status">
-                        Save changes first to switch model size, then download here.
-                      </p>
-                    )}
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={download}
-                        disabled={tierChanged}
                         className="ui-btn-primary"
                       >
                         <IconDownload width={16} height={16} />
-                        {modelFailed ? 'Try download again' : `Download ${model.label} · ${model.sizeText}`}
+                        {modelFailed ? 'Try download again' : `Download Pom · ${model.sizeText}`}
                       </button>
                     </div>
                     {!online && (

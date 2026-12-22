@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { COUNTRIES, guessCountry } from './lib/countries.js';
 import { INGREDIENT_MAP, countryStaplesFor, ingredientImage } from './lib/ingredients.js';
-import { MODEL_TIERS } from './lib/localModel.js';
 import { isNativeApp } from './lib/platform.js';
 import { requestNotificationPermission } from './lib/reminders.js';
 import KitchenStylePicker from './components/KitchenStylePicker.jsx';
@@ -83,8 +82,6 @@ function StepIcon({ children }) {
 // Nib recipes and meal reminders. One-time per onboarding version.
 export default function Onboarding({
   modelApi,
-  initialTier = 'lite',
-  onModelTierChange,
   onFinish,
   onSkip,
   onModelStep,
@@ -103,13 +100,6 @@ export default function Onboarding({
   const [picked, setPicked] = useState(() => new Set());
   const [kitchenStyle, setKitchenStyle] = useState('accordion');
   const [mode, setMode] = useState('online');
-  const [modelTier, setModelTier] = useState(() =>
-    initialTier === 'full'
-      ? 'full'
-      : initialTier === 'balanced'
-        ? 'balanced'
-        : 'lite'
-  );
   const [learnRecipes, setLearnRecipes] = useState(true);
   const [mealReminders, setMealReminders] = useState(false);
   const [reminderNote, setReminderNote] = useState('');
@@ -157,16 +147,10 @@ export default function Onboarding({
     panelRef.current?.focus({ preventScroll: true });
   }, [step]);
 
-  // Ask App to check WebGPU only when the model step opens.
+  // Ask App to check device support only when the model step opens.
   useEffect(() => {
     if (stepName === 'mode') onModelStep?.();
   }, [stepName, onModelStep]);
-
-  // Let App check the model size picked in this step so the cached state and
-  // download belong to the selected size.
-  useEffect(() => {
-    onModelTierChange?.(modelTier);
-  }, [modelTier, onModelTierChange]);
 
   // Keep the workspace behind the guide from scrolling under it.
   useEffect(() => {
@@ -220,7 +204,6 @@ export default function Onboarding({
       dietary,
       chatEngine: wantsOffline ? 'offline' : 'online',
       kitchenStyle,
-      modelTier: offlineSupported ? modelTier : 'lite',
       learnRecipes,
       mealReminders,
       downloadNow: wantsOffline && !cached,
@@ -637,46 +620,11 @@ export default function Onboarding({
               </fieldset>
 
               {offlineSupported && (
-                <fieldset className="mt-4 border-0 p-0">
-                  <legend className="ui-label">Model size</legend>
-                  <div className="mt-2 grid gap-2">
-                    {MODEL_TIERS.map((tier) => {
-                      const active = modelTier === tier.id;
-                      return (
-                        <label
-                          key={tier.id}
-                          className={`flex cursor-pointer items-start gap-3 rounded-xl border-2 p-3 transition-colors ${
-                            active
-                              ? 'border-ink bg-panel'
-                              : 'border-line bg-paper hover:border-line-strong'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="onboarding-tier"
-                            value={tier.id}
-                            checked={active}
-                            onChange={() => setModelTier(tier.id)}
-                            className="mt-1 size-4 flex-none accent-[#16211b]"
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-semibold text-ink">
-                              {tier.label} · {tier.sizeText}
-                            </span>
-                            <span className="mt-0.5 block text-sm text-ink-soft text-pretty">
-                              {tier.description}
-                            </span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                  <p className="mt-2 text-sm text-ink-mute text-pretty">
-                    {offlineChecked && !cached
-                      ? 'The download starts when you finish setup. Keep Tomo open while it downloads. You can cancel it in Menu or Chat settings.'
-                      : 'You can change the size and download later in Menu or Chat settings.'}
-                  </p>
-                </fieldset>
+                <p className="mt-3 text-sm text-ink-mute text-pretty">
+                  {offlineChecked && !cached
+                    ? 'Pom (~1.0 GB) starts downloading when you finish setup. Keep Tomo open while it downloads. You can cancel or delete it any time in Menu or Chat settings.'
+                    : 'Pom (~1.0 GB) runs offline on this device. You can download or delete it later in Menu or Chat settings.'}
+                </p>
               )}
 
               <div className="mt-5 space-y-3 border-t border-line pt-4">

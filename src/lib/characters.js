@@ -1,7 +1,6 @@
 // Named kitchen sprites for each answer mode. Online uses Nib (the Tomo
-// mascot), Offline Lite uses Pip, Offline Balanced uses Pod and Offline Full
-// uses Pom. The names travel with the model tier so chat labels, avatars and
-// prompts stay in step.
+// mascot) and Offline uses Pom (the pumpkin chef running the on-device Tomo
+// Model).
 
 export const CHARACTERS = {
   online: {
@@ -10,38 +9,21 @@ export const CHARACTERS = {
     modelLabel: 'Tomo Cloud',
     description: 'Nib is the Tomo kitchen sprite for Online mode.',
   },
-  lite: {
-    id: 'lite',
-    name: 'Pip',
-    modelLabel: 'Tomo Model · Lite',
-    description: 'Pip is the small and quick Offline Lite sprite.',
-  },
-  balanced: {
-    id: 'balanced',
-    name: 'Pod',
-    modelLabel: 'Tomo Model · Balanced',
-    description: 'Pod runs the Balanced offline model for practical speed and cooking quality.',
-  },
-  full: {
-    id: 'full',
+  offline: {
+    id: 'offline',
     name: 'Pom',
-    modelLabel: 'Tomo Model · Full',
-    description: 'Pom is the fuller Offline Full sprite.',
+    modelLabel: 'Tomo Model',
+    description: 'Pom is the Tomo pumpkin chef for Offline mode on this device.',
   },
 };
 
 export function nibCharacter(variant) {
-  return CHARACTERS[variant] || CHARACTERS.online;
-}
-
-export function offlineVariantForTier(tier) {
-  if (tier === 'full') return 'full';
-  if (tier === 'balanced') return 'balanced';
-  return 'lite';
+  if (variant === 'offline' || variant === 'full' || variant === 'balanced' || variant === 'lite') {
+    return CHARACTERS.offline;
+  }
+  return CHARACTERS.online;
 }
 
 export function nibVariantFor(prefs) {
-  return prefs?.chatEngine === 'offline'
-    ? offlineVariantForTier(prefs.modelTier)
-    : 'online';
+  return prefs?.chatEngine === 'offline' ? 'offline' : 'online';
 }

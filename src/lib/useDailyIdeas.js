@@ -52,7 +52,7 @@ export function useDailyIdeas({
       } else {
         const support = await checkWebGpu();
         if (support.ok) {
-          const candidate = pickModel(support, prefsNow.modelTier);
+          const candidate = pickModel(support);
           if (await modelCached(candidate)) {
             provider = 'local';
             model = candidate;

@@ -52,7 +52,7 @@ test('buildLocalMessages keeps the system prompt stable and puts the kitchen in 
     text: 'What can I cook?',
     country: 'Philippines',
     servings: 4,
-    character: 'Pip',
+    character: 'Pom',
   };
   const a = buildLocalMessages({ ...base, have: new Set(['egg', 'rice']) });
   const b = buildLocalMessages({ ...base, have: new Set(['egg', 'rice', 'tomato']) });
@@ -103,13 +103,13 @@ test('buildLocalMessages replays the exact local user turn and keeps a steady hi
     threadId: 'main',
     paragraphs: ['Cook eggs.'],
     source: 'local',
-    variant: 'balanced',
+    variant: 'offline',
     createdAt: '2026-01-01T00:00:01.000Z',
   });
-  assert.equal(storedAssistant.variant, 'balanced');
+  assert.equal(storedAssistant.variant, 'offline');
 });
 
-test('buildLocalMessages omits LEARN JSON prompt and history noise for lite and balanced tiers', () => {
+test('buildLocalMessages includes LEARN JSON prompt for Pom', () => {
   const history = [
     { role: 'user', text: 'egg?', modelText: 'Kitchen: Egg.\nCook: egg?' },
     {
@@ -118,25 +118,13 @@ test('buildLocalMessages omits LEARN JSON prompt and history noise for lite and 
       raw: 'Fried Egg\n1. Fry egg for 2 minutes.\nLEARN: {"title":"Fried Egg"}',
     },
   ];
-  for (const tier of ['lite', 'balanced']) {
-    const built = buildLocalMessages({
-      text: 'another?',
-      have: new Set(['egg']),
-      history,
-      character: tier === 'lite' ? 'Pip' : 'Pod',
-      tier,
-    });
-    assert.equal(built[0].content.includes('LEARN:'), false);
-    assert.equal(built[2].content.includes('LEARN:'), false);
-  }
-  const fullBuilt = buildLocalMessages({
+  const built = buildLocalMessages({
     text: 'another?',
     have: new Set(['egg']),
     history,
     character: 'Pom',
-    tier: 'full',
   });
-  assert.equal(fullBuilt[0].content.includes('LEARN:'), true);
+  assert.equal(built[0].content.includes('LEARN:'), true);
 });
 
 test('extractLearned reads inline and multi-line JSON', () => {

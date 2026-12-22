@@ -746,9 +746,8 @@ export default function Landing() {
               <ul className="mt-3 list-none space-y-1.5 border-t border-line p-0 pt-3 text-sm text-ink-soft">
                 <li className="flex items-start gap-2">
                   <IconCheck width={14} height={14} className="mt-1 flex-none text-basil" />
-                  Three sizes: Lite (~270 MB, fastest), Balanced (~400 MB,
-                  everyday mix), and Full (~1.0 GB, best quality). Cancel or
-                  delete any time.
+                  Pom (~1.0 GB one-time download) gives full recipes and cooking
+                  answers on your device. Cancel or delete any time.
                 </li>
                 <li className="flex items-start gap-2">
                   <IconCheck width={14} height={14} className="mt-1 flex-none text-basil" />

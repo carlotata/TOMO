@@ -4,7 +4,7 @@ import { useFocusTrap } from './useFocusTrap.js';
 import { useClosing } from './useClosing.js';
 import Nib from './Nib.jsx';
 import ChatSettings from './ChatSettings.jsx';
-import { nibCharacter, nibVariantFor, offlineVariantForTier } from './characters.js';
+import { nibCharacter, nibVariantFor } from './characters.js';
 import {
   IconArrow,
   IconCheck,
@@ -14,20 +14,18 @@ import {
   IconStop,
 } from './icons.jsx';
 
-function sourceLabel(source, messageChar, activeName) {
+function sourceLabel(source, messageChar) {
   if (source === 'local') {
     return `${messageChar.name} · ${messageChar.modelLabel} · on this device`;
   }
   if (source === 'online' || source === 'gemini') return 'Tomo Cloud · online';
-  if (source === 'system') return messageChar?.name || activeName;
+  if (source === 'system') return messageChar?.name || 'Nib';
   return 'Tomo Cloud · online';
 }
 
-function thinkingText(source, offlineChar, activeName, genState) {
+function thinkingText(source, messageName, genState) {
   if (genState === 'INITIALIZING') return 'Preparing local AI…';
-  if (source === 'local') return `${activeName} is thinking`;
-  if (source === 'system') return `${activeName} is thinking`;
-  return `${activeName || 'Nib'} is thinking`;
+  return `${messageName || 'Nib'} is thinking`;
 }
 
 function ThinkingBubble({ text }) {
@@ -91,16 +89,9 @@ export default function ChatPanel({
   const { mounted: sheetMounted, closing: sheetClosing } = useClosing(Boolean(sheet), 200);
   const profileName = prefs.profileName || '';
   const mode = prefs.chatEngine === 'online' ? 'online' : 'offline';
-  const offlineVariant = offlineVariantForTier(prefs.modelTier);
-  const offlineChar = nibCharacter(offlineVariant);
+  const offlineChar = nibCharacter('offline');
   const activeVariant = nibVariantFor(prefs);
   const activeChar = nibCharacter(activeVariant);
-  const tierLabel =
-    prefs.modelTier === 'full'
-      ? 'Full'
-      : prefs.modelTier === 'balanced'
-        ? 'Balanced'
-        : 'Lite';
   const { cached, downloadState: dl, support } = modelApi;
   const downloading = dl.phase === 'downloading';
   const loading = dl.phase === 'loading';
@@ -116,8 +107,8 @@ export default function ChatPanel({
         ? { label: 'TOMO ONLINE · Tomo Cloud', dot: 'bg-basil' }
         : { label: 'TOMO ONLINE · no connection', dot: 'bg-tally' }
       : cached
-        ? { label: `TOMO OFFLINE · ${activeChar.name} · ${tierLabel}`, dot: 'bg-basil' }
-        : { label: `TOMO OFFLINE · ${activeChar.name} · model not downloaded`, dot: 'bg-tally' };
+        ? { label: `TOMO OFFLINE · ${offlineChar.name}`, dot: 'bg-basil' }
+        : { label: `TOMO OFFLINE · ${offlineChar.name} · model not downloaded`, dot: 'bg-tally' };
 
   useEffect(() => {
     const node = scrollRef.current;
@@ -243,7 +234,7 @@ export default function ChatPanel({
                   </p>
                   <p className="mx-auto mt-2 max-w-[36ch] text-sm leading-normal text-ink-soft text-pretty">
                     {mode === 'offline'
-                      ? `Your kitchen helper on this device with Tomo Model ${tierLabel}. Tell me what you have, or ask me anything about cooking.`
+                      ? 'Your offline kitchen chef on this device. Tell me what you have, or ask me anything about cooking.'
                       : 'Your kitchen helper. Tell me what you have, or ask me anything about cooking. I adapt ideas to your country and your kitchen.'}
                   </p>
                 </div>
@@ -299,7 +290,7 @@ export default function ChatPanel({
             const shown = paragraphs;
             const messageVariant =
               message.variant ||
-              (message.source === 'local' ? offlineVariant : 'online');
+              (message.source === 'local' ? 'offline' : 'online');
             const messageChar = nibCharacter(messageVariant);
 
             return (
@@ -315,7 +306,7 @@ export default function ChatPanel({
                 <div className="min-w-0 flex-1 space-y-2">
                   {streaming && !hasText ? (
                     <ThinkingBubble
-                      text={thinkingText(message.source, offlineChar, activeChar.name, genState)}
+                      text={thinkingText(message.source, messageChar.name, genState)}
                     />
                   ) : (
                     <div
@@ -343,7 +334,7 @@ export default function ChatPanel({
                   {!streaming && (
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-0.5 text-label font-semibold text-ink-mute">
                       <span>
-                        {sourceLabel(message.source, messageChar, activeChar.name)}
+                        {sourceLabel(message.source, messageChar)}
                       </span>
                       {message.retryable && onRetry && (
                         <button

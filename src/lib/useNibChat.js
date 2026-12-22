@@ -8,7 +8,7 @@ import {
   splitAnswer,
   systemPrompt,
 } from './ai.js';
-import { nibCharacter, nibVariantFor, offlineVariantForTier } from './characters.js';
+import { nibCharacter, nibVariantFor } from './characters.js';
 import { generateOnline } from './gemini.js';
 import { checkWebGpu, generateLocal, modelCached, pickModel } from './localModel.js';
 import { clearMessages, newId, saveMessage } from './db.js';
@@ -150,7 +150,7 @@ export function useNibChat({
             ? 'Update to the latest Android app (APK) to use the offline Tomo Model, or switch to Online mode in Chat settings.'
             : 'Offline Tomo Model runs natively in the Android app (APK). Switch to Online mode in Chat settings.';
       } else {
-        const candidate = pickModel(support, prefsNow.modelTier);
+        const candidate = pickModel(support);
         if (await modelCached(candidate)) {
           provider = 'local';
           model = candidate;
@@ -177,10 +177,7 @@ export function useNibChat({
     const controller = new AbortController();
     abortRef.current = controller;
     const id = newId();
-    const character =
-      provider === 'local'
-        ? nibCharacter(offlineVariantForTier(prefsNow.modelTier))
-        : nibCharacter('online');
+    const character = nibCharacter(provider === 'local' ? 'offline' : 'online');
     let localMessages = null;
     let prompt = null;
     if (provider === 'local') {
@@ -195,7 +192,6 @@ export function useNibChat({
         randomStyle,
         nameOf,
         character: character.name,
-        tier: prefsNow.modelTier,
       });
       // Save the exact user turn the model sees so the next question keeps
       // the same conversation prefix and reuses WebLLM's KV cache.
@@ -214,8 +210,7 @@ export function useNibChat({
       });
     }
     saveMessage(forStorage(userMessage));
-    const messageVariant =
-      provider === 'local' ? offlineVariantForTier(prefsNow.modelTier) : 'online';
+    const messageVariant = provider === 'local' ? 'offline' : 'online';
     const placeholder = {
       id,
       role: 'assistant',

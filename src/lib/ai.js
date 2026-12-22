@@ -49,8 +49,7 @@ export function localSystemPrompt({
   dietary = [],
   kitchen = '',
   randomStyle = '',
-  name = 'Nib',
-  tier = 'full',
+  name = 'Pom',
 } = {}) {
   const people = clampServings(servings);
   const place = country
@@ -64,27 +63,6 @@ export function localSystemPrompt({
   const randomLine = randomStyle
     ? `Randomizer style: ${randomStyle}. Pick ONE meal in this style. Do not ask questions and do not give a menu. `
     : '';
-  const isSmall = tier === 'lite' || tier === 'balanced';
-  if (isSmall) {
-    return (
-      `You are ${name}, a friendly cooking helper in Tomo. ` +
-      `${place} ` +
-      `Cook for ${people} ${people === 1 ? 'person' : 'people'}. ` +
-      dietLine +
-      kitchenLine +
-      randomLine +
-      'Answer cooking questions clearly in plain text (no markdown, no asterisks). ' +
-      'When asked for a meal or recipe, give ONE simple recipe using the kitchen ingredients first:\n' +
-      'Dish Name\n' +
-      `Serves: ${people}\n` +
-      'Ingredients: comma-separated list with amounts\n' +
-      '1. Short step with cook time\n' +
-      '2. Short step with cook time\n' +
-      '3. Short step with cook time\n' +
-      'Look out for: one short tip\n' +
-      'Keep replies short and under 130 words.'
-    );
-  }
   return (
     `You are ${name}, a warm cooking helper in Tomo. ` +
     `${place} ` +
@@ -185,8 +163,7 @@ export function buildLocalMessages({
   dietary = [],
   randomStyle = '',
   nameOf = defaultNameOf,
-  character = 'Nib',
-  tier = 'full',
+  character = 'Pom',
 }) {
   const people = clampServings(servings);
   const haveNames = [...have].map((id) => nameOf(id, customItems));
@@ -200,7 +177,6 @@ export function buildLocalMessages({
     servings: people,
     dietary,
     name: character,
-    tier,
   });
   const userLines = [];
   if (randomStyle) {
@@ -231,20 +207,10 @@ export function buildLocalMessages({
       // randomizer style, cook message) so the next turn matches the KV cache.
       content = String(message.modelText || message.text || '').trim();
     } else {
-      const isSmall = tier === 'lite' || tier === 'balanced';
-      if (isSmall) {
-        content =
-          Array.isArray(message.paragraphs) && message.paragraphs.length > 0
-            ? message.paragraphs.join('\n').trim()
-            : typeof message.raw === 'string'
-              ? stripLearn(message.raw).trim()
-              : '';
-      } else {
-        content =
-          typeof message.raw === 'string' && message.raw.trim()
-            ? message.raw
-            : (Array.isArray(message.paragraphs) ? message.paragraphs.join('\n') : '').trim();
-      }
+      content =
+        typeof message.raw === 'string' && message.raw.trim()
+          ? message.raw
+          : (Array.isArray(message.paragraphs) ? message.paragraphs.join('\n') : '').trim();
     }
     if (!content) continue;
     turns.push({ role, content });

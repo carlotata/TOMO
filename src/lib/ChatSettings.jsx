@@ -1,56 +1,12 @@
 import { useState } from 'react';
-import { isNativeApp } from './platform.js';
 import { IconCheck, IconCloud, IconCpu, IconDownload, IconTrash } from './icons.jsx';
-import { MODEL_TIERS } from './localModel.js';
-import { nibCharacter, offlineVariantForTier } from './characters.js';
+import { nibCharacter } from './characters.js';
 
 const SUPPORT_COPY = {
-  'android-only': 'Offline Tomo Model runs natively in the Android app (APK).',
-  'apk-update-needed': 'Update to the latest Android app (APK) to run the offline Tomo Model.',
-  error: 'Offline Tomo Model is not available on this device.',
+  'android-only': 'Offline Tomo Model (Pom) runs natively in the Android app (APK).',
+  'apk-update-needed': 'Update to the latest Android app (APK) to run the offline Tomo Model (Pom).',
+  error: 'Offline Tomo Model (Pom) is not available on this device.',
 };
-
-function ModelTierPicker({ value, onChange, options }) {
-  return (
-    <div role="radiogroup" aria-label="Tomo Model size" className="flex flex-col gap-1.5">
-      {options.map((option) => {
-        const active = value === option.id;
-        return (
-          <button
-            key={option.id}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(option.id)}
-            className={`flex min-h-12 w-full flex-col justify-center rounded-lg border px-3 py-2 text-left transition-colors ${
-              active
-                ? 'border-ink bg-ink text-cream'
-                : 'border-line-strong bg-paper text-ink hover:border-ink'
-            }`}
-          >
-            <span className="flex w-full items-baseline justify-between gap-2">
-              <span className="text-sm font-semibold">{option.label}</span>
-              <span
-                className={`text-label font-semibold tabular ${
-                  active ? 'text-cream/80' : 'text-ink-mute'
-                }`}
-              >
-                {option.size}
-              </span>
-            </span>
-            <span
-              className={`mt-0.5 text-label leading-snug ${
-                active ? 'text-cream/80' : 'text-ink-mute'
-              }`}
-            >
-              {option.hint}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 function Segmented({ label, value, onChange, options }) {
   return (
@@ -82,8 +38,8 @@ function Segmented({ label, value, onChange, options }) {
   );
 }
 
-// Settings inside Ask Nib: Online mode vs Offline Tomo Model, download and
-// delete controls, chat style and clearing the saved chat.
+// Settings inside Ask Nib: Online mode (Nib) vs Offline mode (Pom), download
+// and delete controls, chat style and clearing the saved chat.
 export default function ChatSettings({
   prefs,
   updatePrefs,
@@ -92,25 +48,16 @@ export default function ChatSettings({
   onClearChat,
 }) {
   const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const { support, model, cached, downloadState: dl, download, cancel, remove, release } = modelApi;
 
   const mode = prefs.chatEngine === 'online' ? 'online' : 'offline';
-  const activeTier =
-    prefs.modelTier === 'full'
-      ? 'full'
-      : prefs.modelTier === 'balanced'
-        ? 'balanced'
-        : 'lite';
-  const offlineChar = nibCharacter(offlineVariantForTier(activeTier));
-  const dlMatchesTier = !dl.tier || dl.tier === activeTier;
-  const downloading = dl.phase === 'downloading' && dlMatchesTier;
-  const loading = dl.phase === 'loading' && dlMatchesTier;
+  const offlineChar = nibCharacter('offline');
+  const downloading = dl.phase === 'downloading';
+  const loading = dl.phase === 'loading';
   const busyModel = downloading || loading;
-  const busyOtherTier =
-    (dl.phase === 'downloading' || dl.phase === 'loading') && !dlMatchesTier;
-  const failed = dl.phase === 'error' && dlMatchesTier && !cached;
+  const failed = dl.phase === 'error' && !cached;
   const pct = Math.round(Math.min(1, Math.max(0, dl.progress || 0)) * 100);
-  const native = isNativeApp();
 
   const setMode = (next) => {
     updatePrefs({ chatEngine: next });
@@ -121,14 +68,14 @@ export default function ChatSettings({
   const modeText =
     mode === 'online'
       ? online
-        ? 'Uses Tomo Cloud (internet required).'
+        ? 'Nib · Uses Tomo Cloud (internet required).'
         : unsupported
           ? 'No connection. Reconnect for Online mode (offline AI runs in the Android APK).'
           : 'No connection. Switch to Offline or reconnect.'
       : unsupported
         ? 'Offline AI runs natively in the Android app (APK). Switch to Online mode above.'
         : cached
-          ? `On-device · ${offlineChar.name} · works offline.`
+          ? `${offlineChar.name} · On-device model · works offline.`
           : `Download ${offlineChar.name} below for offline answers.`;
 
   return (
@@ -143,8 +90,8 @@ export default function ChatSettings({
             value={mode}
             onChange={setMode}
             options={[
-              { id: 'online', label: 'Online', Icon: IconCloud },
-              { id: 'offline', label: 'Offline', Icon: IconCpu },
+              { id: 'online', label: 'Online · Nib', Icon: IconCloud },
+              { id: 'offline', label: 'Offline · Pom', Icon: IconCpu },
             ]}
           />
         </div>
@@ -156,7 +103,7 @@ export default function ChatSettings({
       <section aria-labelledby="tomo-model-label" className="border-t border-line pt-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h4 id="tomo-model-label" className="text-body font-semibold text-ink">
-            Offline model
+            Offline model · Pom
           </h4>
           <span
             className={`text-label font-bold uppercase tracking-[0.07em] ${
@@ -178,30 +125,6 @@ export default function ChatSettings({
                       : 'Not downloaded'}
           </span>
         </div>
-
-        {!unsupported && (
-          <div className="mt-2.5">
-            <ModelTierPicker
-              value={activeTier}
-              onChange={(value) => updatePrefs({ modelTier: value })}
-              options={[
-                { id: 'lite', label: 'Lite · Pip', size: '~270 MB', hint: 'Fastest · lowest memory' },
-                { id: 'balanced', label: 'Balanced · Pod', size: '~400 MB', hint: 'Best everyday mix' },
-                { id: 'full', label: 'Full · Pom', size: '~1.0 GB', hint: 'Best quality · more RAM' },
-              ]}
-            />
-            {busyOtherTier && (
-              <p className="mt-1.5 text-label font-semibold text-ink-mute" role="status">
-                {dl.tier === 'full'
-                  ? 'Full (Pom)'
-                  : dl.tier === 'balanced'
-                    ? 'Balanced (Pod)'
-                    : 'Lite (Pip)'}{' '}
-                is {dl.phase}. Switch back to view or cancel.
-              </p>
-            )}
-          </div>
-        )}
 
         {support.phase === 'checking' && (
           <p className="mt-2 text-sm text-ink-mute" role="status">
@@ -262,16 +185,45 @@ export default function ChatSettings({
                     ? ' Switch to Offline mode to use it for answers.'
                     : ''}
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={remove}
-                    className="ui-btn-secondary text-tomato-deep hover:border-tomato"
-                  >
-                    <IconTrash width={16} height={16} />
-                    Delete model
-                  </button>
-                </div>
+                {confirmDelete ? (
+                  <div className="rounded-lg border border-line-strong bg-panel p-3">
+                    <p className="text-sm text-ink-soft text-pretty">
+                      Delete {model.label} ({model.sizeText}) from this device?
+                      You will need to download it again to chat offline.
+                    </p>
+                    <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(false)}
+                        className="ui-btn-secondary"
+                      >
+                        Keep model
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDelete(false);
+                          remove();
+                        }}
+                        className="ui-btn-primary bg-tomato-deep hover:bg-tomato"
+                      >
+                        <IconTrash width={16} height={16} />
+                        Delete model
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      className="ui-btn-secondary text-tomato-deep hover:border-tomato"
+                    >
+                      <IconTrash width={16} height={16} />
+                      Delete model
+                    </button>
+                  </div>
+                )}
               </>
             ) : (
               <>
@@ -298,7 +250,7 @@ export default function ChatSettings({
                     className="ui-btn-primary"
                   >
                     <IconDownload width={16} height={16} />
-                    {failed ? 'Try download again' : `Download ${model.label} · ${model.sizeText}`}
+                    {failed ? 'Try download again' : `Download Pom · ${model.sizeText}`}
                   </button>
                 </div>
                 {!online && (
@@ -308,7 +260,7 @@ export default function ChatSettings({
                   </p>
                 )}
                 <p className="text-sm text-ink-mute text-pretty">
-                  Small on-device model — can make mistakes. Cancel or delete any time.
+                  On-device model — can make mistakes. Cancel or delete any time.
                 </p>
               </>
             )}

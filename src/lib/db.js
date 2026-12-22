@@ -29,7 +29,6 @@ export const ONBOARDING_VERSION = 3;
 
 export const DEFAULT_PREFS = {
   chatEngine: 'offline', // 'offline' (default) | 'online'
-  modelTier: 'lite', // 'lite' (about 270 MB) | 'balanced' (about 400 MB) | 'full' (about 1.0 GB)
   chatStyle: 'bubble', // 'bubble' | 'plain'
   kitchenStyle: 'accordion', // 'accordion' | 'images'
   country: '',
@@ -55,12 +54,6 @@ export function normalizePrefs(stored) {
   return {
     chatEngine:
       stored.chatEngine === 'online' ? 'online' : 'offline',
-    modelTier:
-      stored.modelTier === 'full'
-        ? 'full'
-        : stored.modelTier === 'balanced'
-          ? 'balanced'
-          : 'lite',
     chatStyle: stored.chatStyle === 'plain' ? 'plain' : 'bubble',
     kitchenStyle: stored.kitchenStyle === 'images' ? 'images' : 'accordion',
     country:

@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   cancelDownload,
-  cancelStaleDownload,
   checkWebGpu,
   deleteLocalModel,
   ensureEngine,
@@ -13,20 +12,11 @@ import {
   unloadEngine,
 } from './localModel.js';
 
-const IDLE_STATE = {
-  phase: 'idle',
-  modelId: null,
-  tier: null,
-  progress: 0,
-  text: '',
-  error: '',
-};
-
-// Owns the on-device model state for every screen: WebGPU support, which
-// model fits the chosen tier, whether its weights are cached, and download
-// progress. Nothing is checked until enabled is true (Offline mode or the
-// onboarding model step), and nothing downloads until download() is called.
-export function useLocalModel(tier = 'lite', enabled = true, warm = false) {
+// Owns the on-device Pom model state for every screen: device support, whether
+// Pom's weights are cached, and download progress. Nothing is checked until
+// enabled is true (Offline mode or the onboarding model step), and nothing
+// downloads until download() is called.
+export function useLocalModel(enabled = true, warm = false) {
   const [support, setSupport] = useState(() => ({
     phase: enabled ? 'checking' : 'idle',
     reason: '',
@@ -40,8 +30,6 @@ export function useLocalModel(tier = 'lite', enabled = true, warm = false) {
     () =>
       subscribeModelState((next) => {
         setDownloadState(next);
-        // Only mark the selected size as downloaded when its own model
-        // finished; a ready event for the other tier must not leak through.
         if (next.phase === 'ready' && next.modelId) {
           const current = modelRef.current;
           if (current && idsForModel(current).includes(next.modelId)) setCached(true);
@@ -69,23 +57,20 @@ export function useLocalModel(tier = 'lite', enabled = true, warm = false) {
         setSupport({ phase: 'unsupported', reason: result.reason || 'error' });
         return;
       }
-      const nextModel = pickModel(result, tier);
+      const nextModel = pickModel(result);
       modelRef.current = nextModel;
       setModel(nextModel);
       setSupport({ phase: 'ready', reason: '' });
-      // Keep any in-flight download for another tier running uninterrupted
-      // in the background; only check whether this selected tier is cached.
-      const isCached = await modelCached(nextModel, { isStale: () => !alive });
+      const isCached = await modelCached(nextModel);
       if (alive) setCached(isCached);
     })();
     return () => {
       alive = false;
     };
-  }, [tier, enabled]);
+  }, [enabled]);
 
-  // Load an already-cached model into GPU memory while the app is idle so the
-  // first Offline question does not pay the full cold load. Never starts a
-  // network download: only runs after modelCached() said the files are there.
+  // Load an already-cached model into memory while the app is idle so the
+  // first Offline question does not pay the full cold load.
   useEffect(() => {
     if (!warm || !enabled || !cached || !model) return undefined;
     const activeModel = model;
@@ -101,72 +86,52 @@ export function useLocalModel(tier = 'lite', enabled = true, warm = false) {
     return () => window.clearTimeout(id);
   }, [warm, enabled, cached, model]);
 
-  const download = useCallback(
-    async (tierOverride) => {
-      const wantedTier =
-        tierOverride === 'full' ||
-        tierOverride === 'balanced' ||
-        tierOverride === 'lite'
-          ? tierOverride
-          : tier;
-      let target = model;
-      if (!target || target.tier !== wantedTier) {
-        const result = await checkWebGpu();
-        if (!result.ok) return { ok: false, error: 'unsupported' };
-        target = pickModel(result, wantedTier);
+  const download = useCallback(async () => {
+    let target = modelRef.current || model;
+    if (!target) {
+      const result = await checkWebGpu();
+      if (!result.ok) return { ok: false, error: 'unsupported' };
+      target = pickModel(result);
+    }
+    if (!target) return { ok: false, error: 'no-model' };
+    if (modelRef.current !== target) {
+      modelRef.current = target;
+      setModel(target);
+    }
+    try {
+      await ensureEngine(target);
+      setCached(true);
+      return { ok: true };
+    } catch (error) {
+      if (error?.code === 'superseded') {
+        return { ok: false, error: 'superseded' };
       }
-      if (!target) return { ok: false, error: 'no-model' };
-      // Keep the hook's model in step when a tier override starts a download
-      // before the tier-change effect has finished checking WebGPU.
-      if (modelRef.current !== target) {
-        modelRef.current = target;
-        setModel(target);
-      }
-      try {
-        await ensureEngine(target);
-        if (modelRef.current && idsForModel(modelRef.current).includes(target.id)) {
-          setCached(true);
-        }
-        return { ok: true };
-      } catch (error) {
-        if (error?.code === 'superseded') {
-          return { ok: false, error: 'superseded' };
-        }
-        return { ok: false, error: String(error?.message || error || 'download failed') };
-      }
-    },
-    [model, tier]
-  );
+      return { ok: false, error: String(error?.message || error || 'download failed') };
+    }
+  }, [model]);
 
   const cancel = useCallback(() => {
     cancelDownload();
   }, []);
 
   const remove = useCallback(async () => {
-    const removed = await deleteLocalModel();
+    const targetId = modelRef.current?.id || '';
+    if (!targetId) return false;
+    const removed = await deleteLocalModel(targetId);
     if (removed) setCached(false);
     return removed;
   }, []);
 
-  // Frees GPU and memory when the cook switches back to Online mode.
+  // Frees memory when the cook switches back to Online mode.
   const release = useCallback(() => {
     unloadEngine();
   }, []);
-
-  // Hide progress that belongs to the other model size. Only the active size
-  // shows its own download state.
-  const visibleDownloadState = useMemo(() => {
-    if (!model || !downloadState.modelId) return downloadState;
-    return idsForModel(model).includes(downloadState.modelId)
-      ? downloadState
-      : IDLE_STATE;
-  }, [model, downloadState]);
 
   return {
     support,
     model,
     cached,
-    downloadState: visibleDownloadState,
+    downloadState,
     download,
     cancel,
     remove,

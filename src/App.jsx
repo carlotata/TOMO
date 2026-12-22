@@ -169,8 +169,6 @@ export default function App() {
   const [updateProgress, setUpdateProgress] = useState(null);
   const [updateError, setUpdateError] = useState('');
   const [onboardingModelStep, setOnboardingModelStep] = useState(false);
-  const [onboardingTier, setOnboardingTier] = useState('lite');
-  const [pendingDownloadTier, setPendingDownloadTier] = useState(null);
   const [activeId, setActiveId] = useState(() => {
     const saved = readSession(ACTIVE_RECIPE_KEY, null);
     return typeof saved === 'string' && saved ? saved : null;
@@ -223,37 +221,23 @@ export default function App() {
   const onboardingOpen =
     hydrated && (prefs.onboardingVersion !== ONBOARDING_VERSION || !prefs.onboarded);
 
-  // Check WebGPU only in Offline mode or once the onboarding model step opens.
-  // While onboarding is open, follow the size picked in the guide.
-  const activeModelTier = onboardingOpen ? onboardingTier : prefs.modelTier;
   const rawModelApi = useLocalModel(
-    activeModelTier,
     prefs.chatEngine === 'offline' || onboardingModelStep,
     prefs.chatEngine === 'offline' && !onboardingOpen
   );
   // Downloads on Android first open a confirm dialog that shows whether
   // notifications are on or off. Web starts at once.
-  const requestDownload = useCallback(
-    (tierOverride) => {
-      const wanted =
-        tierOverride === 'full' ||
-        tierOverride === 'balanced' ||
-        tierOverride === 'lite'
-          ? tierOverride
-          : null;
-      if (!isNativeApp()) {
-        rawModelApi.download(wanted || undefined);
-        return;
-      }
-      setPendingDownloadTier(wanted);
-      setDownloadConfirm(true);
-    },
-    [rawModelApi]
-  );
+  const requestDownload = useCallback(() => {
+    if (!isNativeApp()) {
+      rawModelApi.download();
+      return;
+    }
+    setDownloadConfirm(true);
+  }, [rawModelApi]);
   const modelApi = { ...rawModelApi, download: requestDownload };
   const startDownloadNow = () => {
     setDownloadConfirm(false);
-    rawModelApi.download(pendingDownloadTier || undefined);
+    rawModelApi.download();
   };
 
   const { ideas, ideasLoading, ideasError, fetchIdeas } = useDailyIdeas({
@@ -673,7 +657,6 @@ export default function App() {
     dietary,
     chatEngine,
     kitchenStyle,
-    modelTier,
     learnRecipes,
     mealReminders,
     downloadNow,
@@ -686,12 +669,6 @@ export default function App() {
       dietary: Array.isArray(dietary) ? dietary : [],
       chatEngine,
       kitchenStyle: kitchenStyle === 'images' ? 'images' : 'accordion',
-      modelTier:
-        modelTier === 'full'
-          ? 'full'
-          : modelTier === 'balanced'
-            ? 'balanced'
-            : 'lite',
       learnRecipes: learnRecipes !== false,
       mealReminders: Boolean(mealReminders),
       onboarded: true,
@@ -700,7 +677,7 @@ export default function App() {
     addItems(starterHave);
     scheduleMealReminders(Boolean(mealReminders));
     if (chatEngine === 'online') modelApi.release();
-    if (downloadNow) modelApi.download(modelTier);
+    if (downloadNow) modelApi.download();
   };
 
   // Settings save only applies when the cook taps Save changes.
@@ -721,13 +698,6 @@ export default function App() {
     setSystemOpen(false);
     setSystemClosing(false);
     setChatOpen(false);
-    setOnboardingTier(
-      prefs.modelTier === 'full'
-        ? 'full'
-        : prefs.modelTier === 'balanced'
-          ? 'balanced'
-          : 'lite'
-    );
     updatePrefs({ onboardingVersion: 0 });
   };
 
@@ -982,8 +952,6 @@ export default function App() {
         <Suspense fallback={<Splash />}>
           <Onboarding
             modelApi={modelApi}
-            initialTier={prefs.modelTier}
-            onModelTierChange={setOnboardingTier}
             onFinish={finishOnboarding}
             onSkip={skipOnboarding}
             onModelStep={requestModelStep}

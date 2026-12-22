@@ -7,35 +7,12 @@ import { isNativeApp } from './platform.js';
 
 const TomoLlm = registerPlugin('TomoLlm');
 
-export const NATIVE_GGUF_MODELS = {
-  lite: {
-    id: 'SmolLM2-360M-Instruct-Q4_K_M',
-    url: 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf',
-    tier: 'lite',
-    label: 'Tomo Model · Lite',
-    sizeText: 'about 270 MB',
-  },
-  balanced: {
-    id: 'Qwen2.5-0.5B-Instruct-Q4_K_M',
-    url: 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf',
-    tier: 'balanced',
-    label: 'Tomo Model · Balanced',
-    sizeText: 'about 400 MB',
-  },
-  full: {
-    id: 'Qwen2.5-1.5B-Instruct-Q4_K_M',
-    url: 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf',
-    tier: 'full',
-    label: 'Tomo Model · Full',
-    sizeText: 'about 1.0 GB',
-  },
+export const NATIVE_GGUF_MODEL = {
+  id: 'Qwen2.5-1.5B-Instruct-Q4_K_M',
+  url: 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf',
+  label: 'Tomo Model (Pom)',
+  sizeText: 'about 1.0 GB',
 };
-
-export function ggufModelForTier(tier) {
-  if (tier === 'full') return NATIVE_GGUF_MODELS.full;
-  if (tier === 'balanced') return NATIVE_GGUF_MODELS.balanced;
-  return NATIVE_GGUF_MODELS.lite;
-}
 
 export function isNativeLlmAvailable() {
   if (!isNativeApp()) return false;

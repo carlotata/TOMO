@@ -84,12 +84,9 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   (Open, I cooked this, Edit, Delete).
 - **Ask Nib:** direct chat in exactly two modes. **Online mode**: Tomo Cloud
   (Gemini 3.5 Flash-Lite through `/api/chat`; key stays on the server;
-  temperature 0.8, topP 0.95, up to 1,400 output tokens). **Offline mode**: the
-  downloaded on-device model through WebLLM, chosen by `prefs.modelTier`:
-  **Lite** (default, SmolLM2 360M GGUF, about 270 MB, faster and lighter),
-  **Balanced** (Qwen2.5 0.5B GGUF, about 400 MB, everyday mix) or **Full** (Qwen2.5 1.5B GGUF, about 1.0 GB) via native `llama.cpp` in the Android app (APK)
-  (Qwen2.5 1.5B, about 1.6 GB, smarter); needs WebGPU; temperature 0.8, topP
-  0.95, penalties 0.25 / 0.2, up to 900 tokens, with a short local system
+  temperature 0.8, topP 0.95, up to 1,400 output tokens). **Offline mode**:
+  **Pom** (`Qwen2.5-1.5B-Instruct-Q4_K_M` GGUF, about 1.0 GB) via native
+  `llama.cpp` in the Android app (APK), with a short local system
   prompt. Offline answers run as multi-turn chat so the model reuses its KV
   cache between turns: the system prompt holds only country, servings and the
   sprite name, the kitchen and randomizer style travel in the new user turn,
@@ -187,10 +184,9 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   word.
 - Mascots: Nib, a tomato-red pixel sprite with a green sprout, shown in the
   masthead, loading splash, welcome chat card, and the Online chat avatar.
-  Offline Lite uses Pip, a green pea sprite, Offline Balanced uses Pod, a basil
-  pod sprite, and Offline Full uses Pom, a
-  tomato-red pumpkin chef sprite. The chat header, avatars, greeting, thinking
-  state, source lines and prompts use the active sprite name for the mode.
+  Offline mode uses Pom, a tomato-red pumpkin chef sprite. The chat header,
+  avatars, greeting, thinking state, source lines and prompts use the active
+  sprite name for the mode.
 - The tagline is "Cook from what you have".
 
 ## Evidence on Hand

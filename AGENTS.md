@@ -8,7 +8,7 @@ runtime behaviour.
 ## Project identity
 
 - Product name: **Tomo**. Tagline: "Cook from what you have".
-- Mascot and chat helper: **Nib**, a tomato-red pixel kitchen sprite. Each answer mode has its own sprite: **Nib** (Online), **Pip** (Offline Lite, green pea), **Pod** (Offline Balanced, basil pod with bandana) and **Pom** (Offline Full, pumpkin chef). Names and variant helpers live in `src/lib/characters.js`; `Nib.jsx` accepts `variant` (`online` default, `lite`, `balanced`, `full`).
+- Mascot and chat helper: **Nib**, a tomato-red pixel kitchen sprite. Each answer mode has its own sprite: **Nib** (Online) and **Pom** (Offline, pumpkin chef). Names and variant helpers live in `src/lib/characters.js`; `Nib.jsx` accepts `variant` (`online` default, `offline`).
 - App: React 19 + Vite 6 + Tailwind CSS 4 (`@tailwindcss/vite`). Plain
   JavaScript/JSX, no TypeScript. ES modules.
 - No backend of our own except one Vercel serverless function: `api/chat.js`.
@@ -129,7 +129,7 @@ or `src/lib/scoreRecipes.js` changes.
    picture picks that seed the kitchen. Step 2: country
   (guessed from the browser language) with a custom SelectMenu. Step 3:
   kitchen style with two live sample cards (Accordion / Images). Step 4: only
-  "Online mode only" / "Download offline Tomo Model", model size (Lite / Balanced / Full),
+  "Online mode only" / "Download offline Tomo Model",
   a device-check loader with progress, and the "Save recipes Nib writes" and
   "Meal reminders" toggles. The offline card is disabled with a reason when
   WebGPU or the model is unavailable. Skip is always visible. Android Back
@@ -189,8 +189,8 @@ or `src/lib/scoreRecipes.js` changes.
   Tomo Cloud when the browser is online; Offline mode uses the Tomo Model when
   WebGPU is available and the model is cached. Prompt includes kitchen names,
   country, usual servings, recent messages and randomizer style. The chat
-  UI uses the matching sprite and name for the mode: Nib online, Pip for
-  Offline Lite and Pom for Offline Full. In Offline mode the kitchen list and
+  UI uses the matching sprite and name for the mode: Nib online and Pom
+  offline. Past replies stay locked to the sprite that wrote them when switching modes. In Offline mode the kitchen list and
   randomizer style travel in the new user turn, so ticking an item does not
   change the system prompt and reset the KV cache. Recipe answers state servings
   and detailed steps with times, amounts, heat, doneness and what to look out
@@ -215,11 +215,10 @@ or `src/lib/scoreRecipes.js` changes.
   the same handler as a dev proxy.
 - On-device model (`src/lib/localModel.js` + `src/lib/nativeLlm.js` + `TomoLlmPlugin.java`):
   Native Android `llama.cpp` via `net.ladenthin:llama-android:6.0.0` (`arm64-v8a`,
-  minSdk 28, no WebGPU/WebLLM). Three GGUF (`Q4_K_M`) tiers:
-  `prefs.modelTier` is `'lite'` (default): `SmolLM2-360M-Instruct-Q4_K_M`,
-  about 270 MB. `'balanced'`: `Qwen2.5-0.5B-Instruct-Q4_K_M`, about 400 MB.
-  `'full'`: `Qwen2.5-1.5B-Instruct-Q4_K_M`, about 1.0 GB. On web/PWA, Offline
-  mode reports `android-only` and Online mode works normally.
+  minSdk 28, no WebGPU/WebLLM). Single GGUF (`Q4_K_M`) model: **Pom**
+  (`Qwen2.5-1.5B-Instruct-Q4_K_M`, about 1.0 GB). On web/PWA, Offline
+  mode reports `android-only` and Online mode works normally. Delete asks for
+  confirmation in Chat settings and Menu and deletes only the targeted model.
   WebGPU is required; local generation uses temperature 0.8, topP 0.95,
   frequency penalty 0.25, presence penalty 0.2 and 900 tokens, with a short
   `localSystemPrompt()` so the steps and the hidden LEARN recipe line fit.

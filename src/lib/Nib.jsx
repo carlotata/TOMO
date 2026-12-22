@@ -1,8 +1,6 @@
-// Tomo kitchen sprites: Nib (Online, plump tomato), Pip (Offline Lite, tiny
-// pea sprout), Pod (Offline Balanced, basil pod with bandana and apron) and
-// Pom (Offline Full, pumpkin chef with tall toque). Each is a 16x16 pixel
-// character drawn as crisp SVG rectangles, so it scales cleanly and ships
-// offline.
+// Tomo kitchen sprites: Nib (Online, plump tomato) and Pom (Offline, pumpkin
+// chef with tall toque). Each is a 16x16 pixel character drawn as crisp SVG
+// rectangles, so it scales cleanly and ships offline.
 
 const SPRITES = {
   online: {
@@ -34,63 +32,7 @@ const SPRITES = {
       '....dd....dd....',
     ],
   },
-  lite: {
-    pixels: {
-      g: '#1d6b46',
-      b: '#175a3a',
-      t: '#eaf3ec',
-      c: '#fff9f2',
-      k: '#16211b',
-    },
-    eyes: { x1: 6, x2: 9, y: 8, w: 1 },
-    body: [
-      '................',
-      '....gg....gg....',
-      '...ggg....ggg...',
-      '....ggg..ggg....',
-      '......gggg......',
-      '.....gggggg.....',
-      '....gtgggggg....',
-      '...ggccccccgg...',
-      '...ggccccccgg...',
-      '...ggccccccgg...',
-      '...ggcckkccgg...',
-      '...gggggggggg...',
-      '....bggggggb....',
-      '.....gg..gg.....',
-      '.....bb..bb.....',
-      '................',
-    ],
-  },
-  balanced: {
-    pixels: {
-      g: '#1d6b46',
-      b: '#175a3a',
-      c: '#fff9f2',
-      k: '#16211b',
-      a: '#c3300f',
-    },
-    eyes: { x1: 5, x2: 9, y: 7, w: 2 },
-    body: [
-      '.......gg.......',
-      '......gggg......',
-      '...ccccccccccc..',
-      '..caaaaaaaaaacc.',
-      '..bbbbbbbbbbbb.a',
-      '..bggggggggggb..',
-      '..bgccccccccgb..',
-      '..bgccccccccgb..',
-      '..bgccccccccgb..',
-      '..bgccckkcccgb..',
-      '..bggggggggggb..',
-      '..bbccccccccbb..',
-      '...bccccccccb...',
-      '...bbccccccbb...',
-      '....bb....bb....',
-      '....kk....kk....',
-    ],
-  },
-  full: {
+  offline: {
     pixels: {
       r: '#c3300f',
       d: '#9d260c',
@@ -120,8 +62,15 @@ const SPRITES = {
 };
 
 const RECTS = {};
+function resolveVariant(variant) {
+  if (variant === 'offline' || variant === 'full' || variant === 'balanced' || variant === 'lite') {
+    return 'offline';
+  }
+  return 'online';
+}
+
 function rectsFor(variant) {
-  const key = SPRITES[variant] ? variant : 'online';
+  const key = resolveVariant(variant);
   if (!RECTS[key]) {
     const { body, pixels } = SPRITES[key];
     const list = [];
@@ -146,8 +95,7 @@ export default function Nib({
   title,
   className = '',
 }) {
-  const key = SPRITES[variant] ? variant : 'online';
-  const { rects, ink, eyes } = rectsFor(key);
+  const { rects, ink, eyes } = rectsFor(variant);
   const happy = mood === 'happy';
   const think = mood === 'think';
   const motion = think ? 'nib-think' : 'nib-bob';
