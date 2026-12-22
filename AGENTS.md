@@ -145,11 +145,11 @@ or `src/lib/scoreRecipes.js` changes.
   inset ring (no solid green check chip). Custom items, add-everyday-basics
   shortcut, search, SelectMenu group filter, Randomize button and Ask Nib
   button.
-- Randomizer (`src/components/Randomizer.jsx`): the cook lists ingredients
-  they have (or uses the ticked kitchen) and rolls a random cooking style, or
-  picks one saved recipe (own or AI-saved) at random and opens its drawer. The
-  roll opens Ask Nib with `randomStyle` so the model picks one detailed meal in
-  that style with amounts, times and a hidden LEARN line.
+- Randomizer (`src/components/Randomizer.jsx`): pre-filled with the ticked
+  kitchen (or editable by hand), rolls a random cooking style as a preference
+  using only the listed ingredients (plus water), or picks one saved recipe
+  (preferring ready-to-cook recipes when kitchen items are ticked) at random
+  and opens its drawer.
 - Recipes page (`src/components/RecipeList.jsx`): Today's ideas rail (five AI
   meal ideas for the day, cached in `tomo:daily-ideas`, with Cook this), then
   only saved recipes split into three tabs: **Cooked** (marked cooked, newest
@@ -182,9 +182,11 @@ or `src/lib/scoreRecipes.js` changes.
   draft state and apply only on **Save changes**. No bundled recipe set.
   Overlays use history Back and Escape; the shell is `inert` while one is open.
 - Recipe drawer (`src/components/RecipeDrawer.jsx`): spec table, cooking timer
-  from `src/lib/cookTimer.js` (start, pause, resume, +1 min, reset; survives
-  reloads; native alarm on Android), have/need checklist, numbered method, and
-  the Cooked panel showing the saved date and time after logging.
+  from `src/lib/cookTimer.js` (start, pause, resume, +1 min, reset; scoped to
+  the open recipe; step-level timer buttons parsed from Method durations;
+  in-app Web Audio chime + native alarm with sound on Android; survives
+  reloads), have/need checklist, numbered method, and the Cooked panel showing
+  the saved date and time after logging.
 - Ask Nib flow: pick the provider from `prefs.chatEngine`. Online mode uses
   Tomo Cloud when the browser is online; Offline mode uses the Tomo Model when
   WebGPU is available and the model is cached. Prompt includes kitchen names,

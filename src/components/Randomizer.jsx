@@ -22,7 +22,9 @@ export default function Randomizer({
   const closeRef = useRef(null);
   const { mounted, closing } = useClosing(open, 200);
   useFocusTrap(panelRef, mounted, closeRef);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() =>
+    pantryNames.length > 0 ? pantryNames.join(', ').slice(0, MAX_LIST) : ''
+  );
   if (!mounted) return null;
   const savedTotal = savedRecipes.length;
 

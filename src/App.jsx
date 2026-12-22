@@ -532,7 +532,7 @@ export default function App() {
       if (!list) return;
       const styles = RANDOM_STYLES;
       const style = styles[Math.floor(Math.random() * styles.length)];
-      const prompt = `Randomizer: pick one meal and cooking style for these ingredients I have: ${list}. Surprise me.`;
+      const prompt = `Randomizer: pick one meal using ONLY these ingredients I have (plus water): ${list}. Prefer a ${style} style if it fits these ingredients; otherwise pick a style that fits without adding unlisted ingredients. Surprise me.`;
       setRandomizerOpen(false);
       openAsk();
       askRef.current(prompt, { randomStyle: style });
@@ -541,8 +541,14 @@ export default function App() {
   );
 
   const randomizeSaved = () => {
-    const pool = [...(learnedRef.current || [])].sort(() => Math.random() - 0.5);
-    if (pool.length === 0) return;
+    const all = learnedRef.current || [];
+    if (all.length === 0) return;
+    const ready =
+      haveRef.current.size > 0
+        ? scoreRecipes(all, haveRef.current).filter((recipe) => recipe.missing.length === 0)
+        : [];
+    const source = ready.length > 0 ? ready : all;
+    const pool = [...source].sort(() => Math.random() - 0.5);
     setRandomizerOpen(false);
     setActiveId(pool[0].id);
   };

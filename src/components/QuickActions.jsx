@@ -17,7 +17,7 @@ export default function QuickActions({
   const panelRef = useRef(null);
   const { mounted, closing } = useClosing(Boolean(recipe), 200);
   const [shownRecipe, setShownRecipe] = useState(recipe);
-  if (recipe) setShownRecipe(recipe);
+  if (recipe && recipe !== shownRecipe) setShownRecipe(recipe);
   useFocusTrap(panelRef, mounted);
   if (!mounted || !shownRecipe) return null;
   const r = shownRecipe;
@@ -54,7 +54,7 @@ export default function QuickActions({
         </div>
 
         <div className="mt-4 grid gap-2">
-          <button type="button" onClick={() => onOpen(recipe)} className="ui-btn-primary w-full">
+          <button type="button" onClick={() => onOpen(r)} className="ui-btn-primary w-full">
             Open recipe
           </button>
           {!cooked && (
@@ -69,7 +69,7 @@ export default function QuickActions({
           )}
           <button
             type="button"
-            onClick={() => onEdit(recipe)}
+            onClick={() => onEdit(r)}
             className="ui-btn-secondary w-full"
           >
             <IconEdit width={16} height={16} />

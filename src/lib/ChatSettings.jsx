@@ -100,6 +100,7 @@ export default function ChatSettings({
         </p>
       </section>
 
+      {mode === 'offline' && (
       <section aria-labelledby="tomo-model-label" className="border-t border-line pt-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h4 id="tomo-model-label" className="text-body font-semibold text-ink">
@@ -267,6 +268,7 @@ export default function ChatSettings({
           </div>
         )}
       </section>
+      )}
 
       <section aria-labelledby="chat-style-label" className="border-t border-line pt-4">
         <h4 id="chat-style-label" className="text-body font-semibold text-ink">

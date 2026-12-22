@@ -39,6 +39,27 @@ function formatDateTime(value) {
   });
 }
 
+// Extracts the first duration mentioned in a method step (e.g. "3 minutes",
+// "10-12 min", "30 seconds", "1 hour") so the cook can start a step timer.
+function extractStepDuration(step) {
+  const match = String(step || '').match(
+    /\b(\d+)(?:\s*(?:-|–|to)\s*(\d+))?\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b/i
+  );
+  if (!match) return null;
+  const low = Number(match[1]);
+  const high = match[2] ? Number(match[2]) : low;
+  const amount = Number.isFinite(high) && high > 0 ? high : low;
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const unit = match[3].toLowerCase();
+  if (unit.startsWith('h')) {
+    return { seconds: amount * 3600, label: `${amount} hr` };
+  }
+  if (unit.startsWith('s')) {
+    return { seconds: amount, label: `${amount} sec` };
+  }
+  return { seconds: amount * 60, label: `${amount} min` };
+}
+
 export default function RecipeDrawer({
   recipe,
   have,
@@ -205,48 +226,13 @@ export default function RecipeDrawer({
                 <span className="text-label font-bold uppercase tracking-[0.07em] text-ink-mute">
                   {timerForThis
                     ? timer.running
-                      ? 'Running'
+                      ? timer.stepLabel ? `${timer.stepLabel} · Running` : 'Running'
                       : timer.done
                         ? 'Finished'
-                        : 'Paused'
+                        : timer.stepLabel ? `${timer.stepLabel} · Paused` : 'Paused'
                     : `${recipe.time} min recipe`}
                 </span>
               </div>
-
-              {timer && !timerForThis && (
-                <div className="mt-3 rounded-lg border border-line-strong bg-paper px-3 py-2.5">
-                  <p className="text-sm font-semibold text-ink">
-                    {timer.done
-                      ? 'Another timer finished'
-                      : timer.running
-                        ? `Another timer is running: ${timer.title}`
-                        : `Another timer is paused: ${timer.title}`}
-                  </p>
-                  <p className="mt-0.5 font-display text-title font-extrabold tabular leading-none text-ink">
-                    {formatClock(timer.remaining)}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {timer.running ? (
-                      <button type="button" onClick={pauseCookTimer} className="ui-btn-secondary">
-                        <IconPause width={14} height={14} />
-                        Pause
-                      </button>
-                    ) : !timer.done ? (
-                      <button
-                        type="button"
-                        onClick={resumePausedCookTimer}
-                        className="ui-btn-secondary"
-                      >
-                        <IconPlay width={14} height={14} />
-                        Resume
-                      </button>
-                    ) : null}
-                    <button type="button" onClick={resetCookTimer} className="ui-btn-secondary">
-                      Clear timer
-                    </button>
-                  </div>
-                </div>
-              )}
 
               <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
                 <p
@@ -382,22 +368,44 @@ export default function RecipeDrawer({
 
             <h3 className="ui-title mt-5 max-[359px]:mt-4">Method</h3>
             <ol className="mt-2.5 list-none border-t border-line p-0">
-              {recipe.steps.map((step, index) => (
-                <li
-                  key={index}
-                  className="flex items-start gap-3.5 border-b border-line px-0.5 py-3.5"
-                >
-                  <span
-                    className="w-8 flex-none font-display text-heading font-extrabold tabular leading-none text-basil"
-                    aria-hidden="true"
+              {recipe.steps.map((step, index) => {
+                const duration = extractStepDuration(step);
+                return (
+                  <li
+                    key={index}
+                    className="flex items-start gap-3.5 border-b border-line px-0.5 py-3.5"
                   >
-                    {index + 1}
-                  </span>
-                  <span className="min-w-0 break-words pt-0.5 text-body leading-[1.55] text-ink-soft text-pretty">
-                    {step}
-                  </span>
-                </li>
-              ))}
+                    <span
+                      className="w-8 flex-none font-display text-heading font-extrabold tabular leading-none text-basil"
+                      aria-hidden="true"
+                    >
+                      {index + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <span className="block break-words pt-0.5 text-body leading-[1.55] text-ink-soft text-pretty">
+                        {step}
+                      </span>
+                      {duration && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            startCookTimer({
+                              recipeId: recipe.id,
+                              title: recipe.title,
+                              seconds: duration.seconds,
+                              stepLabel: `Step ${index + 1} · ${duration.label}`,
+                            })
+                          }
+                          className="ui-btn-secondary mt-2 !min-h-9 !px-2.5 !text-sm"
+                        >
+                          <IconTimer width={14} height={14} />
+                          Start {duration.label} timer
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
 
             {editable && (

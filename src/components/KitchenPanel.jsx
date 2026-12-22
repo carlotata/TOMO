@@ -342,12 +342,12 @@ export default memo(function KitchenPanel({
                   const picked = have.has(item.id);
                   const custom = group.id === 'custom';
                   return (
-                    <div key={item.id} className="relative">
+                    <div key={item.id} className="relative h-[104px]">
                       <button
                         type="button"
                         aria-pressed={picked}
                         onClick={() => onToggle(item.id)}
-                        className={`flex min-h-[92px] w-full flex-col items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 text-center transition-colors active:scale-[0.98] ${
+                        className={`flex h-full w-full flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg border px-1.5 py-2 text-center transition-colors active:scale-[0.98] ${
                           picked
                             ? 'border-basil bg-basil-tint shadow-[inset_0_0_0_1px_var(--color-basil)] hover:bg-basil-tint-hover'
                             : 'border-line-strong bg-paper hover:border-ink'
@@ -355,7 +355,7 @@ export default memo(function KitchenPanel({
                       >
                         {custom ? (
                           <span
-                            className="grid size-12 place-items-center rounded-lg bg-panel font-display text-title font-extrabold uppercase leading-none text-ink-deep"
+                            className="grid size-12 flex-none place-items-center rounded-lg bg-panel font-display text-title font-extrabold uppercase leading-none text-ink-deep"
                             aria-hidden="true"
                           >
                             {item.name.trim().charAt(0) || '?'}
@@ -364,7 +364,7 @@ export default memo(function KitchenPanel({
                           <IngredientImage id={item.id} name={item.name} className="size-12" />
                         )}
                         <span
-                          className={`text-[12px] leading-tight ${
+                          className={`line-clamp-2 w-full break-words text-[12px] leading-tight ${
                             picked ? 'font-bold text-ink' : 'font-semibold text-ink-soft'
                           }`}
                         >

@@ -8,6 +8,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -119,6 +122,13 @@ public class TomoReminderReceiver extends BroadcastReceiver {
             NotificationManager.IMPORTANCE_HIGH
         );
         channel.setDescription("Breakfast, lunch and dinner reminders, plus cooking timers.");
+        Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        AudioAttributes audioAttrs = new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build();
+        channel.setSound(soundUri, audioAttrs);
+        channel.enableVibration(true);
         manager.createNotificationChannel(channel);
     }
 
@@ -138,6 +148,8 @@ public class TomoReminderReceiver extends BroadcastReceiver {
             .setContentText(body == null ? "" : body)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body == null ? "" : body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
             .setAutoCancel(true);
         if (contentIntent != null) builder.setContentIntent(contentIntent);
         try {

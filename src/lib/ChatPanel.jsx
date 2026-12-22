@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { INGREDIENT_MAP } from './ingredients.js';
 import { useFocusTrap } from './useFocusTrap.js';
 import { useClosing } from './useClosing.js';
@@ -79,6 +79,7 @@ export default function ChatPanel({
   // The draft lives here so typing does not re-render the whole workspace.
   const [draft, setDraft] = useState('');
   const stickToBottomRef = useRef(true);
+  const initialScrollSettledRef = useRef(false);
   const mountedAtRef = useRef(Date.now());
 
   useFocusTrap(panelRef, trapFocus && !sheet, closeRef);
@@ -109,6 +110,26 @@ export default function ChatPanel({
       : cached
         ? { label: `TOMO OFFLINE · ${offlineChar.name}`, dot: 'bg-basil' }
         : { label: `TOMO OFFLINE · ${offlineChar.name} · model not downloaded`, dot: 'bg-tally' };
+
+  useLayoutEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return undefined;
+    stickToBottomRef.current = true;
+    initialScrollSettledRef.current = false;
+    const jump = () => {
+      node.scrollTop = node.scrollHeight;
+    };
+    jump();
+    const frame = window.requestAnimationFrame(jump);
+    const settle = window.setTimeout(() => {
+      jump();
+      initialScrollSettledRef.current = true;
+    }, 120);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(settle);
+    };
+  }, [scrollRef]);
 
   useEffect(() => {
     const node = scrollRef.current;
@@ -214,6 +235,7 @@ export default function ChatPanel({
         <div
           ref={scrollRef}
           onScroll={(event) => {
+            if (!initialScrollSettledRef.current) return;
             const node = event.currentTarget;
             stickToBottomRef.current =
               node.scrollHeight - node.scrollTop - node.clientHeight < 80;

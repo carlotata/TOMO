@@ -60,11 +60,11 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
 - Cooks can add their own kitchen items (up to 80) and add, edit or delete
   their own recipes in the local recipe editor. "Add everyday basics" ticks
   the common staples in one tap.
-- **Randomizer:** a sheet where the cook lists everything they have (or reuses
-  the ticked kitchen). Tomo rolls a random cooking style (stir-fry, soup,
-  curry, traybake, rice bowl and more) and asks Nib for one meal in that style
-  with the ingredients listed. A second section picks one saved recipe (own or
-  AI-saved) at random and opens it directly in the recipe drawer.
+- **Randomizer:** a sheet pre-filled with the cook's ticked kitchen items (or
+  editable by hand). Tomo rolls a random cooking style as a preference and asks
+  Nib/Pom for one meal using only the listed ingredients (plus water). A second
+  section picks one saved recipe (preferring ready-to-cook recipes when kitchen
+  items are ticked) at random and opens it directly in the recipe drawer.
 - **Country-aware cooking:** onboarding asks for the cook's country (guessed
   from the browser language, optional) and Settings can change it. The country
   goes into the Nib prompt so meals, seasonings and cooking style fit home
@@ -105,10 +105,11 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   limits, same-origin checks (plus the native app origins), a 16 KB request
   cap and a 30 s timeout.
 - **Cooking timer and reminders:** every recipe drawer has a cooking timer
-  (start, pause, resume, +1 min, reset) that survives closing the drawer and
-  reloading. Three meal reminders fire at 8:00 AM, 12:30 PM and 6:30 PM: on
-  the web while Tomo is open, and on Android through local alarms even when
-  Tomo is closed.
+  (start, pause, resume, +1 min, reset) scoped to that recipe, plus step-level
+  timer buttons parsed from durations in the Method steps. Finishing plays an
+  in-app chime (Web Audio API) and fires a notification with sound. Three meal
+  reminders fire at 8:00 AM, 12:30 PM and 6:30 PM: on the web while Tomo is
+  open, and on Android through local alarms even when Tomo is closed.
 - **Menu:** borderless two-line hamburger in the top right of the header
   morphs into an X and opens a top drop-down flush under the header stats
   line. On desktop the app fills the viewport with no page scrollbar; the

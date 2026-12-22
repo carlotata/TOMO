@@ -453,6 +453,8 @@ function RecipeRow({
     startRef.current = null;
   };
 
+  useEffect(() => clearHold, []);
+
   const onPointerDown = (event) => {
     if (!onLongPress) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
@@ -506,7 +508,8 @@ function RecipeRow({
         onContextMenu={(event) => {
           if (onLongPress) event.preventDefault();
         }}
-        className={`grid w-full grid-cols-[48px_minmax(0,1fr)_auto] items-start gap-3 px-1.5 py-4 text-left transition-colors focus-visible:outline-offset-[-2px] sm:grid-cols-[52px_minmax(0,1fr)_auto] sm:gap-4 sm:px-2.5 ${
+        style={{ WebkitTouchCallout: 'none' }}
+        className={`grid w-full select-none grid-cols-[48px_minmax(0,1fr)_auto] items-start gap-3 px-1.5 py-4 text-left transition-colors focus-visible:outline-offset-[-2px] sm:grid-cols-[52px_minmax(0,1fr)_auto] sm:gap-4 sm:px-2.5 ${
           inCookedTab
             ? 'bg-transparent hover:bg-panel'
             : showMatch && ready

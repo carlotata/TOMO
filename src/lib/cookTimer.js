@@ -14,7 +14,49 @@ const KEY = 'tomo:cook-timer';
 const listeners = new Set();
 let state = readTimer();
 let ticker = null;
-let lastDoneKey = '';
+let audioCtx = null;
+
+function getAudioContext() {
+  if (typeof window === 'undefined') return null;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!audioCtx) audioCtx = new Ctx();
+  return audioCtx;
+}
+
+function unlockAudio() {
+  try {
+    const ctx = getAudioContext();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  } catch {
+    // Audio is optional.
+  }
+}
+
+export function playTimerSound() {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+    const notes = [880, 1108.73, 1318.51];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.18);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.22, now + i * 0.18 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.18 + 0.38);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.18);
+      osc.stop(now + i * 0.18 + 0.4);
+    });
+  } catch {
+    // Audio playback optional.
+  }
+}
 
 function readTimer() {
   try {
@@ -25,6 +67,7 @@ function readTimer() {
     return {
       recipeId: String(raw.recipeId || ''),
       title: String(raw.title || 'Cooking timer'),
+      stepLabel: String(raw.stepLabel || ''),
       total,
       remaining: Number.isFinite(Number(raw.remaining)) ? Math.max(0, Number(raw.remaining)) : total,
       endAt: Number(raw.endAt) || 0,
@@ -72,13 +115,15 @@ function finish(current) {
   stopTicker();
   const next = { ...current, running: false, remaining: 0, endAt: 0, done: true };
   save(next);
+  playTimerSound();
   try {
     navigator.vibrate?.([200, 100, 200]);
   } catch {
     // Vibration optional.
   }
   if (!isNativeApp()) {
-    notifyNow('Timer finished', `${current.title} is ready.`, 'tomo-cook-timer');
+    const label = current.stepLabel ? `${current.title} (${current.stepLabel})` : current.title;
+    notifyNow('Timer finished', `${label} is ready.`, 'tomo-cook-timer');
   }
 }
 
@@ -112,13 +157,18 @@ export function resumeCookTimer() {
   }
 }
 
-export async function startCookTimer({ recipeId, title, minutes }) {
+export async function startCookTimer({ recipeId, title, minutes, seconds, stepLabel = '' }) {
   stopTicker();
-  const total = Math.max(1, Math.round(Number(minutes) || 1)) * 60;
+  unlockAudio();
+  const total =
+    Number.isFinite(Number(seconds)) && Number(seconds) > 0
+      ? Math.max(1, Math.round(Number(seconds)))
+      : Math.max(1, Math.round(Number(minutes) || 1)) * 60;
   const endAt = Date.now() + total * 1000;
   save({
     recipeId: String(recipeId || ''),
     title: String(title || 'Cooking timer'),
+    stepLabel: String(stepLabel || ''),
     total,
     remaining: total,
     endAt,
@@ -127,11 +177,14 @@ export async function startCookTimer({ recipeId, title, minutes }) {
   });
   requestNotificationPermission().catch(() => {});
   ensureTicker();
+  const body = stepLabel
+    ? `${title || 'Your dish'} — ${stepLabel} is done.`
+    : `${title || 'Your dish'} is ready.`;
   await scheduleNativeTimer({
     id: 'cook',
     seconds: total,
     title: 'Timer finished',
-    body: `${title || 'Your dish'} is ready.`,
+    body,
   });
 }
 
@@ -145,6 +198,7 @@ export function pauseCookTimer() {
 
 export async function resumePausedCookTimer() {
   if (!state || state.running || state.done || state.remaining <= 0) return;
+  unlockAudio();
   const endAt = Date.now() + state.remaining * 1000;
   save({ ...state, running: true, endAt, done: false });
   ensureTicker();
