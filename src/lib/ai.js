@@ -70,7 +70,9 @@ export function localSystemPrompt({
     dietLine +
     kitchenLine +
     randomLine +
-    'Answer cooking questions warmly in plain text (no markdown, no asterisks). When you suggest a meal or recipe, use the kitchen ingredients first and follow this layout:\n' +
+    'Answer cooking questions warmly in plain text (no markdown, no asterisks). ' +
+    'STRICT KITCHEN RULE: Only use ingredients listed in Kitchen (plus water). Do NOT add any ingredient that is not in Kitchen, unless the cook explicitly names it. If Kitchen is empty or too short for a full dish, say what is missing instead of inventing ingredients. ' +
+    'When you suggest a meal or recipe, follow this layout:\n' +
     `Dish Name\n` +
     `Serves: ${people}\n` +
     'Ingredients: comma-separated list with amounts\n' +
@@ -185,6 +187,11 @@ export function buildLocalMessages({
     );
   }
   userLines.push(`Kitchen: ${kitchen}.`);
+  if (haveNames.length > 0) {
+    userLines.push(
+      'Rule: Use ONLY the Kitchen ingredients above (plus water). Do not add unlisted ingredients.'
+    );
+  }
   userLines.push(`Cook: ${text}`);
   const userContent = userLines.join('\n');
   const recent = Array.isArray(history)
