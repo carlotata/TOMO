@@ -50,6 +50,7 @@ export function localSystemPrompt({
   kitchen = '',
   randomStyle = '',
   name = 'Nib',
+  tier = 'full',
 } = {}) {
   const people = clampServings(servings);
   const place = country
@@ -63,6 +64,27 @@ export function localSystemPrompt({
   const randomLine = randomStyle
     ? `Randomizer style: ${randomStyle}. Pick ONE meal in this style. Do not ask questions and do not give a menu. `
     : '';
+  const isSmall = tier === 'lite' || tier === 'balanced';
+  if (isSmall) {
+    return (
+      `You are ${name}, a friendly cooking helper in Tomo. ` +
+      `${place} ` +
+      `Cook for ${people} ${people === 1 ? 'person' : 'people'}. ` +
+      dietLine +
+      kitchenLine +
+      randomLine +
+      'Answer cooking questions clearly in plain text (no markdown, no asterisks). ' +
+      'When asked for a meal or recipe, give ONE simple recipe using the kitchen ingredients first:\n' +
+      'Dish Name\n' +
+      `Serves: ${people}\n` +
+      'Ingredients: comma-separated list with amounts\n' +
+      '1. Short step with cook time\n' +
+      '2. Short step with cook time\n' +
+      '3. Short step with cook time\n' +
+      'Look out for: one short tip\n' +
+      'Keep replies short and under 130 words.'
+    );
+  }
   return (
     `You are ${name}, a warm cooking helper in Tomo. ` +
     `${place} ` +
@@ -70,7 +92,7 @@ export function localSystemPrompt({
     dietLine +
     kitchenLine +
     randomLine +
-    'Always reply with ONE complete recipe using the kitchen ingredients first. Plain text only (no markdown, no asterisks). Follow this exact layout:\n' +
+    'Answer cooking questions warmly in plain text (no markdown, no asterisks). When you suggest a meal or recipe, use the kitchen ingredients first and follow this layout:\n' +
     `Dish Name\n` +
     `Serves: ${people}\n` +
     'Ingredients: comma-separated list with amounts\n' +
@@ -79,7 +101,7 @@ export function localSystemPrompt({
     '3. Step with amount and cook time (3 to 5 steps total)\n' +
     'Look out for: one short cooking tip\n' +
     `${LEARN_FORMAT}\n` +
-    'Keep the visible recipe under 130 words. Always end with the single-line LEARN JSON for the same dish. Never mention LEARN or JSON in the visible text.'
+    'Keep the visible recipe under 130 words. When giving a recipe, end with the single-line LEARN JSON for the same dish. Never mention LEARN or JSON in the visible text.'
   );
 }
 
@@ -164,6 +186,7 @@ export function buildLocalMessages({
   randomStyle = '',
   nameOf = defaultNameOf,
   character = 'Nib',
+  tier = 'full',
 }) {
   const people = clampServings(servings);
   const haveNames = [...have].map((id) => nameOf(id, customItems));
@@ -177,6 +200,7 @@ export function buildLocalMessages({
     servings: people,
     dietary,
     name: character,
+    tier,
   });
   const userLines = [];
   if (randomStyle) {
@@ -207,10 +231,20 @@ export function buildLocalMessages({
       // randomizer style, cook message) so the next turn matches the KV cache.
       content = String(message.modelText || message.text || '').trim();
     } else {
-      content =
-        typeof message.raw === 'string' && message.raw.trim()
-          ? message.raw
-          : (Array.isArray(message.paragraphs) ? message.paragraphs.join('\n') : '').trim();
+      const isSmall = tier === 'lite' || tier === 'balanced';
+      if (isSmall) {
+        content =
+          Array.isArray(message.paragraphs) && message.paragraphs.length > 0
+            ? message.paragraphs.join('\n').trim()
+            : typeof message.raw === 'string'
+              ? stripLearn(message.raw).trim()
+              : '';
+      } else {
+        content =
+          typeof message.raw === 'string' && message.raw.trim()
+            ? message.raw
+            : (Array.isArray(message.paragraphs) ? message.paragraphs.join('\n') : '').trim();
+      }
     }
     if (!content) continue;
     turns.push({ role, content });
@@ -482,14 +516,20 @@ export function parseIdeas(raw) {
   return out;
 }
 
-// Stores only the fields we persist for an assistant message.
+// Stores only the fields we persist for a chat message.
 export function forStorage(message) {
   return {
     id: message.id,
     role: message.role,
     threadId: message.threadId || 'main',
+    ...(message.role === 'user' && typeof message.text === 'string'
+      ? { text: message.text }
+      : {}),
     paragraphs: Array.isArray(message.paragraphs) ? message.paragraphs : [],
     source: message.source ?? 'online',
+    ...(typeof message.variant === 'string' && message.variant.trim()
+      ? { variant: message.variant }
+      : {}),
     notice: message.notice ?? '',
     generated: Array.isArray(message.generated) ? message.generated : [],
     ...(message.role === 'user' &&

@@ -8,7 +8,7 @@ import {
   splitAnswer,
   systemPrompt,
 } from './ai.js';
-import { nibCharacter, offlineVariantForTier } from './characters.js';
+import { nibCharacter, nibVariantFor, offlineVariantForTier } from './characters.js';
 import { generateOnline } from './gemini.js';
 import { checkWebGpu, generateLocal, modelCached, pickModel } from './localModel.js';
 import { clearMessages, newId, saveMessage } from './db.js';
@@ -98,6 +98,7 @@ export function useNibChat({
       threadId: 'main',
       paragraphs: [text],
       source: 'system',
+      variant: nibVariantFor(prefsRef.current),
       notice: '',
       retryable,
       generated: [],
@@ -194,6 +195,7 @@ export function useNibChat({
         randomStyle,
         nameOf,
         character: character.name,
+        tier: prefsNow.modelTier,
       });
       // Save the exact user turn the model sees so the next question keeps
       // the same conversation prefix and reuses WebLLM's KV cache.

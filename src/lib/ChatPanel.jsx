@@ -14,12 +14,12 @@ import {
   IconStop,
 } from './icons.jsx';
 
-function sourceLabel(source, offlineChar, tierLabel, activeName) {
+function sourceLabel(source, messageChar, activeName) {
   if (source === 'local') {
-    return `${offlineChar.name} · Tomo Model ${tierLabel} · on this device`;
+    return `${messageChar.name} · ${messageChar.modelLabel} · on this device`;
   }
   if (source === 'online' || source === 'gemini') return 'Tomo Cloud · online';
-  if (source === 'system') return activeName;
+  if (source === 'system') return messageChar?.name || activeName;
   return 'Tomo Cloud · online';
 }
 
@@ -343,7 +343,7 @@ export default function ChatPanel({
                   {!streaming && (
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-0.5 text-label font-semibold text-ink-mute">
                       <span>
-                        {sourceLabel(message.source, offlineChar, tierLabel, activeChar.name)}
+                        {sourceLabel(message.source, messageChar, activeChar.name)}
                       </span>
                       {message.retryable && onRetry && (
                         <button

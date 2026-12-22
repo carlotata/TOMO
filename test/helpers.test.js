@@ -95,6 +95,48 @@ test('buildLocalMessages replays the exact local user turn and keeps a steady hi
     createdAt: '2026-01-01T00:00:00.000Z',
   });
   assert.equal(stored.modelText, 'Kitchen: egg.\nCook: question');
+  assert.equal(stored.text, 'question');
+
+  const storedAssistant = forStorage({
+    id: 'a1',
+    role: 'assistant',
+    threadId: 'main',
+    paragraphs: ['Cook eggs.'],
+    source: 'local',
+    variant: 'balanced',
+    createdAt: '2026-01-01T00:00:01.000Z',
+  });
+  assert.equal(storedAssistant.variant, 'balanced');
+});
+
+test('buildLocalMessages omits LEARN JSON prompt and history noise for lite and balanced tiers', () => {
+  const history = [
+    { role: 'user', text: 'egg?', modelText: 'Kitchen: Egg.\nCook: egg?' },
+    {
+      role: 'assistant',
+      paragraphs: ['Fried Egg', '1. Fry egg for 2 minutes.'],
+      raw: 'Fried Egg\n1. Fry egg for 2 minutes.\nLEARN: {"title":"Fried Egg"}',
+    },
+  ];
+  for (const tier of ['lite', 'balanced']) {
+    const built = buildLocalMessages({
+      text: 'another?',
+      have: new Set(['egg']),
+      history,
+      character: tier === 'lite' ? 'Pip' : 'Pod',
+      tier,
+    });
+    assert.equal(built[0].content.includes('LEARN:'), false);
+    assert.equal(built[2].content.includes('LEARN:'), false);
+  }
+  const fullBuilt = buildLocalMessages({
+    text: 'another?',
+    have: new Set(['egg']),
+    history,
+    character: 'Pom',
+    tier: 'full',
+  });
+  assert.equal(fullBuilt[0].content.includes('LEARN:'), true);
 });
 
 test('extractLearned reads inline and multi-line JSON', () => {
