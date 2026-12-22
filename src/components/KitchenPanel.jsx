@@ -1,6 +1,5 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { GROUPS, INGREDIENT_MAP, countryStaplesFor, ingredientImage } from '../lib/ingredients.js';
-import { groupByDateBucket, parseTime } from '../lib/dateGroups.js';
 import SelectMenu from './SelectMenu.jsx';
 import {
   IconChevron,
@@ -40,7 +39,6 @@ function IngredientImage({ id, name, className = 'size-14' }) {
 export default memo(function KitchenPanel({
   have,
   customItems,
-  addedAt = {},
   kitchenStyle = 'accordion',
   country = '',
   helperName = 'Nib',
@@ -55,7 +53,6 @@ export default memo(function KitchenPanel({
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [groupOpen, setGroupOpen] = useState({});
-  const [mineSort, setMineSort] = useState('grouped');
   // Start on the cook's own items. An empty kitchen starts on the full list so
   // there is always something to pick.
   const [view, setView] = useState(() => (have.size > 0 ? 'mine' : 'all'));
@@ -99,51 +96,27 @@ export default memo(function KitchenPanel({
   // search always looks at the full list, so the cook can find and add more.
   const mineView = view === 'mine' && q.length === 0;
 
-  const groups = useMemo(() => {
-    const filtered = baseGroups
-      .filter(
-        (group) =>
-          q.length > 0 || categoryFilter === 'all' || group.id === categoryFilter
-      )
-      .map((group) => ({
-        ...group,
-        pickedCount: group.items.filter((item) => have.has(item.id)).length,
-        items: group.items.filter(
-          (item) =>
-            (!mineView || have.has(item.id)) &&
-            (!qLower ||
-              item.name.toLowerCase().includes(qLower) ||
-              item.id.includes(qLower))
-        ),
-      }))
-      .filter((group) => group.items.length > 0);
-
-    if (mineView && mineSort !== 'grouped') {
-      const customIds = new Set(customItems.map((c) => c.id));
-      const seen = new Set();
-      const flat = [];
-      for (const group of filtered) {
-        for (const item of group.items) {
-          if (seen.has(item.id)) continue;
-          seen.add(item.id);
-          flat.push({ ...item, isCustom: customIds.has(item.id) });
-        }
-      }
-      flat.sort((a, b) => {
-        const ta = parseTime(addedAt[a.id]);
-        const tb = parseTime(addedAt[b.id]);
-        return mineSort === 'oldest' ? ta - tb : tb - ta;
-      });
-      return groupByDateBucket(flat, (item) => addedAt[item.id] || '').map((bucket) => ({
-        id: `date-${bucket.key}`,
-        label: bucket.label,
-        pickedCount: bucket.items.length,
-        items: bucket.items,
-      }));
-    }
-
-    return filtered;
-  }, [baseGroups, q.length, qLower, categoryFilter, have, mineView, mineSort, addedAt, customItems]);
+  const groups = useMemo(
+    () =>
+      baseGroups
+        .filter(
+          (group) =>
+            q.length > 0 || categoryFilter === 'all' || group.id === categoryFilter
+        )
+        .map((group) => ({
+          ...group,
+          pickedCount: group.items.filter((item) => have.has(item.id)).length,
+          items: group.items.filter(
+            (item) =>
+              (!mineView || have.has(item.id)) &&
+              (!qLower ||
+                item.name.toLowerCase().includes(qLower) ||
+                item.id.includes(qLower))
+          ),
+        }))
+        .filter((group) => group.items.length > 0),
+    [baseGroups, q.length, qLower, categoryFilter, have, mineView]
+  );
 
   const exactMatch =
     qLower.length > 0 &&
@@ -224,30 +197,6 @@ export default memo(function KitchenPanel({
               </button>
             );
           })}
-        </div>
-      )}
-
-      {mineView && (
-        <div
-          role="group"
-          aria-label="Sort my kitchen"
-          className="mt-2 grid grid-cols-3 gap-1 rounded-lg border border-line bg-paper p-[3px]"
-        >
-          {[
-            { id: 'grouped', label: 'Groups' },
-            { id: 'newest', label: 'Newest' },
-            { id: 'oldest', label: 'Oldest' },
-          ].map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={mineSort === option.id}
-              onClick={() => setMineSort(option.id)}
-              className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-md px-2 text-xs font-semibold text-ink-soft transition-colors hover:bg-panel hover:text-ink aria-pressed:bg-ink aria-pressed:text-cream"
-            >
-              {option.label}
-            </button>
-          ))}
         </div>
       )}
 

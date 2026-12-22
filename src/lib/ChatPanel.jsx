@@ -528,7 +528,7 @@ export default function ChatPanel({
             <section
               ref={sheetRef}
               tabIndex={-1}
-              className={`flex max-h-[90%] w-full flex-col overflow-hidden rounded-t-2xl bg-paper ${sheetClosing ? 'sheet-out' : 'animate-sheet-in'} sm:max-h-[86%] sm:rounded-2xl`}
+              className={`flex h-[76dvh] max-h-[640px] w-full flex-col overflow-hidden rounded-t-2xl bg-paper ${sheetClosing ? 'sheet-out' : 'animate-sheet-in'} sm:h-[72dvh] sm:rounded-2xl`}
               role="dialog"
               aria-modal="true"
               aria-labelledby="chat-sheet-title"
@@ -549,7 +549,7 @@ export default function ChatPanel({
                 </button>
               </header>
 
-              <div className="overflow-y-auto overscroll-contain px-4 py-4">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
                 <ChatSettings
                   prefs={prefs}
                   updatePrefs={updatePrefs}

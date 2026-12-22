@@ -12,6 +12,7 @@ import {
   IconPlus,
   IconRefresh,
   IconShuffle,
+  IconSort,
 } from '../lib/icons.jsx';
 
 const PAGE_SIZE = 10;
@@ -61,7 +62,7 @@ export default memo(function RecipeList({
   helperName = 'Nib',
 }) {
   const [tab, setTab] = useState('cooked');
-  const [sortBy, setSortBy] = useState('newest');
+  const [sortOrder, setSortOrder] = useState('newest');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const mine = useMemo(
@@ -91,8 +92,6 @@ export default memo(function RecipeList({
 
   const counts = { cooked: cooked.length, mine: mine.length, ai: ai.length };
   const rawVisible = tab === 'cooked' ? cooked : tab === 'mine' ? mine : ai;
-  const effectiveSort =
-    sortBy === 'match' && (!hasAnything || tab === 'cooked') ? 'newest' : sortBy;
 
   const getRecipeDate = (recipe) =>
     tab === 'cooked'
@@ -100,27 +99,23 @@ export default memo(function RecipeList({
       : recipe.createdAt || recipe.updatedAt || '';
 
   const visible = useMemo(() => {
-    if (effectiveSort === 'match') return rawVisible;
     const copy = [...rawVisible];
     copy.sort((a, b) => {
       const ta = parseTime(getRecipeDate(a));
       const tb = parseTime(getRecipeDate(b));
-      return effectiveSort === 'oldest' ? ta - tb : tb - ta;
+      return sortOrder === 'oldest' ? ta - tb : tb - ta;
     });
     return copy;
-  }, [rawVisible, effectiveSort, tab, cookedLog]);
+  }, [rawVisible, sortOrder, tab, cookedLog]);
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [tab, effectiveSort, have, ranked.length, cookedLog]);
+  }, [tab, sortOrder, have, ranked.length, cookedLog]);
 
   const shown = visible.slice(0, visibleCount);
   const groupedShown = useMemo(
-    () =>
-      effectiveSort === 'match'
-        ? null
-        : groupByDateBucket(shown, (recipe) => getRecipeDate(recipe)),
-    [shown, effectiveSort, tab, cookedLog]
+    () => groupByDateBucket(shown, (recipe) => getRecipeDate(recipe)),
+    [shown, tab, cookedLog]
   );
   const remaining = visible.length - shown.length;
   const readyNotCooked = ready.filter((recipe) => !cookedLog[recipe.id]);
@@ -210,8 +205,31 @@ export default memo(function RecipeList({
       </div>
 
       <div className="flex flex-col gap-4 pb-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-5">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
           <h2 className="ui-heading">Recipes</h2>
+          <button
+            type="button"
+            onClick={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+            aria-label={
+              sortOrder === 'newest'
+                ? 'Sorted newest first. Tap to sort oldest first.'
+                : 'Sorted oldest first. Tap to sort newest first.'
+            }
+            title={sortOrder === 'newest' ? 'Newest first' : 'Oldest first'}
+            className={`ui-icon-btn border transition-colors ${
+              sortOrder === 'oldest'
+                ? 'border-ink bg-ink text-cream hover:bg-ink-deep'
+                : 'border-line-strong bg-paper text-ink-soft hover:border-ink hover:text-ink'
+            }`}
+          >
+            <IconSort
+              width={18}
+              height={18}
+              className={`transition-transform duration-200 ${
+                sortOrder === 'oldest' ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
         </div>
 
         <div className="flex w-full flex-col gap-3 sm:w-auto sm:items-end">
@@ -252,32 +270,6 @@ export default memo(function RecipeList({
                   >
                     {counts[item.id]}
                   </span>
-                </button>
-              );
-            })}
-          </div>
-          <div
-            role="group"
-            aria-label="Sort recipes"
-            className="inline-flex w-full items-center gap-1 rounded-lg border border-line bg-paper p-[3px] sm:w-auto"
-          >
-            {[
-              { id: 'newest', label: 'Newest' },
-              { id: 'oldest', label: 'Oldest' },
-              ...(hasAnything && tab !== 'cooked'
-                ? [{ id: 'match', label: 'Best match' }]
-                : []),
-            ].map((option) => {
-              const active = effectiveSort === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSortBy(option.id)}
-                  className="inline-flex min-h-10 flex-1 items-center justify-center whitespace-nowrap rounded-md px-2.5 text-xs font-semibold text-ink-soft transition-colors hover:bg-panel hover:text-ink aria-pressed:bg-ink aria-pressed:text-cream sm:flex-none"
-                >
-                  {option.label}
                 </button>
               );
             })}

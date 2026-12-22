@@ -55,6 +55,15 @@ export function IconArrow(props) {
   );
 }
 
+export function IconSort(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M7 4.2v11.6M4.2 7 7 4.2 9.8 7" />
+      <path d="M13 15.8V4.2M10.2 13 13 15.8 15.8 13" />
+    </svg>
+  );
+}
+
 export function IconSend(props) {
   return (
     <svg {...base} {...props}>
