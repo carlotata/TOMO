@@ -161,7 +161,7 @@ export default function RecipeEditor({ open = true, draft, isExisting, customIte
   const closeRef = useRef(null);
   const { mounted, closing } = useClosing(open, 200);
   const [lastDraft, setLastDraft] = useState(draft);
-  if (draft) setLastDraft(draft);
+  if (draft && draft !== lastDraft) setLastDraft(draft);
   const workingDraft = draft || lastDraft || {};
   useFocusTrap(panelRef, trapFocus && mounted, closeRef);
 
