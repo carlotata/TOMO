@@ -181,12 +181,12 @@ or `src/lib/scoreRecipes.js` changes.
   panels, cards, tabs and rows, not short placeholder boxes. Settings use
   draft state and apply only on **Save changes**. No bundled recipe set.
   Overlays use history Back and Escape; the shell is `inert` while one is open.
-- Recipe drawer (`src/components/RecipeDrawer.jsx`): spec table, cooking timer
-  from `src/lib/cookTimer.js` (start, pause, resume, +1 min, reset; scoped to
-  the open recipe; step-level timer buttons parsed from Method durations;
-  in-app Web Audio chime + native alarm with sound on Android; survives
-  reloads), have/need checklist, numbered method, and the Cooked panel showing
-  the saved date and time after logging.
+- Recipe drawer (`src/components/RecipeDrawer.jsx`): spec table, sticky bottom
+  cooking timer dock from `src/lib/cookTimer.js` (start, pause, resume, +1m,
+  reset; scoped to the open recipe; adaptive to timed Method steps with
+  active-step highlight and next-step shortcut; in-app Web Audio chime + native
+  alarm with sound on Android; survives reloads), have/need checklist, numbered
+  method, and the Cooked panel showing the saved date and time after logging.
 - Ask Nib flow: pick the provider from `prefs.chatEngine`. Online mode uses
   Tomo Cloud when the browser is online; Offline mode uses the Tomo Model when
   WebGPU is available and the model is cached. Prompt includes kitchen names,

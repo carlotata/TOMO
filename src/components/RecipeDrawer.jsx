@@ -103,8 +103,36 @@ export default function RecipeDrawer({
   };
   const created = formatDate(recipe.createdAt);
   const cooked = Boolean(cookedAt);
+  const stepDurations = recipe.steps.map(extractStepDuration);
+  const timedSteps = stepDurations
+    .map((duration, index) => (duration ? { index, ...duration } : null))
+    .filter(Boolean);
+  const defaultTarget = timedSteps[0]
+    ? {
+        stepIndex: timedSteps[0].index,
+        seconds: timedSteps[0].seconds,
+        label: `Step ${timedSteps[0].index + 1} · ${timedSteps[0].label}`,
+      }
+    : {
+        stepIndex: -1,
+        seconds: Math.max(1, recipe.time || 1) * 60,
+        label: `Recipe · ${recipe.time} min`,
+      };
   const timerForThis = timer && timer.recipeId === recipe.id;
-  const timerSeconds = timerForThis ? timer.remaining : recipe.time * 60;
+  const timerSeconds = timerForThis ? timer.remaining : defaultTarget.seconds;
+  const nextTimedStep =
+    timerForThis && timer.stepIndex >= 0
+      ? timedSteps.find((item) => item.index > timer.stepIndex) || null
+      : null;
+
+  const startStepTimer = (stepIndex, seconds, label) =>
+    startCookTimer({
+      recipeId: recipe.id,
+      title: recipe.title,
+      seconds,
+      stepLabel: label,
+      stepIndex,
+    });
 
   return (
     <div
@@ -121,7 +149,7 @@ export default function RecipeDrawer({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="h-2 flex-none" style={{ background: accent }} aria-hidden="true" />
-        <div className="flex-1 overflow-y-auto overscroll-contain pb-[var(--sa-bottom)]">
+        <div className="flex-1 overflow-y-auto overscroll-contain">
           <header
             className="px-3 pb-3 pt-3 sm:px-6 sm:pb-5 sm:pt-5 max-[359px]:px-3 max-[359px]:pb-3 max-[359px]:pt-3"
             style={{
@@ -211,99 +239,6 @@ export default function RecipeDrawer({
               </div>
             </dl>
 
-            <section
-              aria-labelledby="cook-timer-title"
-              className="mt-5 rounded-xl border border-line-strong bg-panel p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3
-                  id="cook-timer-title"
-                  className="flex items-center gap-2 text-body font-bold text-ink"
-                >
-                  <IconTimer width={18} height={18} className="text-tomato-deep" />
-                  Cooking timer
-                </h3>
-                <span className="text-label font-bold uppercase tracking-[0.07em] text-ink-mute">
-                  {timerForThis
-                    ? timer.running
-                      ? timer.stepLabel ? `${timer.stepLabel} · Running` : 'Running'
-                      : timer.done
-                        ? 'Finished'
-                        : timer.stepLabel ? `${timer.stepLabel} · Paused` : 'Paused'
-                    : `${recipe.time} min recipe`}
-                </span>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-                <p
-                  className={`font-display text-hero font-extrabold tabular leading-none tracking-[0.01em] ${
-                    timerForThis && timer.done ? 'text-basil' : 'text-ink'
-                  }`}
-                  role="timer"
-                  aria-live="off"
-                >
-                  {formatClock(timerSeconds)}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {!timerForThis || timer.done ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        startCookTimer({
-                          recipeId: recipe.id,
-                          title: recipe.title,
-                          minutes: recipe.time,
-                        })
-                      }
-                      className="ui-btn-primary"
-                    >
-                      <IconPlay width={14} height={14} />
-                      {timerForThis && timer.done ? 'Start again' : `Start ${recipe.time} min`}
-                    </button>
-                  ) : timer.running ? (
-                    <button type="button" onClick={pauseCookTimer} className="ui-btn-primary">
-                      <IconPause width={14} height={14} />
-                      Pause
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={resumePausedCookTimer}
-                      className="ui-btn-primary"
-                    >
-                      <IconPlay width={14} height={14} />
-                      Resume
-                    </button>
-                  )}
-                  {timerForThis && !timer.done && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={addCookTimerMinute}
-                        className="ui-btn-secondary"
-                      >
-                        +1 min
-                      </button>
-                      <button
-                        type="button"
-                        onClick={resetCookTimer}
-                        className="ui-btn-secondary"
-                      >
-                        Reset
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-              <p className="mt-2 text-sm text-ink-mute text-pretty" role="status">
-                {timerForThis && timer.done
-                  ? 'Timer finished. Check your dish.'
-                  : timerForThis && timer.running
-                    ? 'Keep the app open for the in-app alert. Tomo also sends a notification when it can.'
-                    : 'Starts at the recipe time. Use +1 min if it needs longer.'}
-              </p>
-            </section>
-
             <h3 className="ui-title mt-5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 max-[359px]:mt-4">
               Ingredients
               <span className="font-sans text-meta font-medium normal-case tracking-normal tabular text-ink-mute">
@@ -369,11 +304,14 @@ export default function RecipeDrawer({
             <h3 className="ui-title mt-5 max-[359px]:mt-4">Method</h3>
             <ol className="mt-2.5 list-none border-t border-line p-0">
               {recipe.steps.map((step, index) => {
-                const duration = extractStepDuration(step);
+                const duration = stepDurations[index];
+                const isThisStep = timerForThis && timer.stepIndex === index && !timer.done;
                 return (
                   <li
                     key={index}
-                    className="flex items-start gap-3.5 border-b border-line px-0.5 py-3.5"
+                    className={`flex items-start gap-3.5 border-b border-line px-1.5 py-3.5 transition-colors ${
+                      isThisStep ? 'bg-basil-tint' : ''
+                    }`}
                   >
                     <span
                       className="w-8 flex-none font-display text-heading font-extrabold tabular leading-none text-basil"
@@ -388,18 +326,36 @@ export default function RecipeDrawer({
                       {duration && (
                         <button
                           type="button"
-                          onClick={() =>
-                            startCookTimer({
-                              recipeId: recipe.id,
-                              title: recipe.title,
-                              seconds: duration.seconds,
-                              stepLabel: `Step ${index + 1} · ${duration.label}`,
-                            })
-                          }
-                          className="ui-btn-secondary mt-2 !min-h-9 !px-2.5 !text-sm"
+                          onClick={() => {
+                            if (isThisStep && timer.running) pauseCookTimer();
+                            else if (isThisStep && !timer.running) resumePausedCookTimer();
+                            else
+                              startStepTimer(
+                                index,
+                                duration.seconds,
+                                `Step ${index + 1} · ${duration.label}`
+                              );
+                          }}
+                          className={`mt-2 !min-h-9 !px-2.5 !text-sm ${
+                            isThisStep ? 'ui-btn-primary' : 'ui-btn-secondary'
+                          }`}
                         >
-                          <IconTimer width={14} height={14} />
-                          Start {duration.label} timer
+                          {isThisStep && timer.running ? (
+                            <>
+                              <IconPause width={13} height={13} />
+                              Timing · {formatClock(timer.remaining)}
+                            </>
+                          ) : isThisStep ? (
+                            <>
+                              <IconPlay width={13} height={13} />
+                              Paused · {formatClock(timer.remaining)}
+                            </>
+                          ) : (
+                            <>
+                              <IconTimer width={14} height={14} />
+                              Start {duration.label} timer
+                            </>
+                          )}
                         </button>
                       )}
                     </div>
@@ -454,6 +410,123 @@ export default function RecipeDrawer({
             </div>
           </div>
         </div>
+
+        <section
+          aria-labelledby="cook-timer-title"
+          className={`flex-none border-t-2 px-3 py-2.5 pb-[max(0.625rem,var(--sa-bottom))] sm:px-6 ${
+            timerForThis && timer.done
+              ? 'border-basil bg-basil-tint'
+              : 'border-ink bg-panel'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p
+                id="cook-timer-title"
+                className="flex items-center gap-1.5 truncate text-label font-bold uppercase tracking-[0.07em] text-ink-mute"
+              >
+                <IconTimer width={14} height={14} className="flex-none text-tomato-deep" />
+                <span className="truncate">
+                  {timerForThis
+                    ? timer.done
+                      ? `Done · ${timer.stepLabel || 'Timer finished'}`
+                      : timer.stepLabel || 'Cooking timer'
+                    : defaultTarget.label}
+                </span>
+              </p>
+              <p
+                className={`mt-0.5 font-display text-heading font-extrabold tabular leading-none tracking-[0.01em] ${
+                  timerForThis && timer.done ? 'text-basil' : 'text-ink'
+                }`}
+                role="timer"
+                aria-live="off"
+              >
+                {formatClock(timerSeconds)}
+              </p>
+            </div>
+
+            <div className="flex flex-none flex-wrap items-center justify-end gap-1.5">
+              {!timerForThis ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    startStepTimer(
+                      defaultTarget.stepIndex,
+                      defaultTarget.seconds,
+                      defaultTarget.label
+                    )
+                  }
+                  className="ui-btn-primary"
+                >
+                  <IconPlay width={14} height={14} />
+                  Start
+                </button>
+              ) : timer.done ? (
+                <>
+                  {nextTimedStep && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        startStepTimer(
+                          nextTimedStep.index,
+                          nextTimedStep.seconds,
+                          `Step ${nextTimedStep.index + 1} · ${nextTimedStep.label}`
+                        )
+                      }
+                      className="ui-btn-primary"
+                    >
+                      <IconPlay width={14} height={14} />
+                      Step {nextTimedStep.index + 1} ({nextTimedStep.label})
+                    </button>
+                  )}
+                  <button type="button" onClick={resetCookTimer} className="ui-btn-secondary">
+                    Dismiss
+                  </button>
+                </>
+              ) : (
+                <>
+                  {timer.running ? (
+                    <button
+                      type="button"
+                      onClick={pauseCookTimer}
+                      aria-label="Pause timer"
+                      className="ui-btn-primary !px-3"
+                    >
+                      <IconPause width={14} height={14} />
+                      Pause
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={resumePausedCookTimer}
+                      aria-label="Resume timer"
+                      className="ui-btn-primary !px-3"
+                    >
+                      <IconPlay width={14} height={14} />
+                      Resume
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={addCookTimerMinute}
+                    aria-label="Add one minute"
+                    className="ui-btn-secondary !px-2.5"
+                  >
+                    +1m
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetCookTimer}
+                    aria-label="Reset timer"
+                    className="ui-btn-secondary !px-2.5"
+                  >
+                    Reset
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
       </aside>
     </div>
   );

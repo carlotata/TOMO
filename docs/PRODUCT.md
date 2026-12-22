@@ -104,9 +104,10 @@ Ask Nib needs either a connection or the downloaded Tomo Model.
   saved in IndexedDB (Dexie). The proxy enforces per-IP minute and daily
   limits, same-origin checks (plus the native app origins), a 16 KB request
   cap and a 30 s timeout.
-- **Cooking timer and reminders:** every recipe drawer has a cooking timer
-  (start, pause, resume, +1 min, reset) scoped to that recipe, plus step-level
-  timer buttons parsed from durations in the Method steps. Finishing plays an
+- **Cooking timer and reminders:** every recipe drawer has a sticky bottom
+  timer dock (start, pause, resume, +1m, reset) scoped to that recipe, adaptive
+  to the first timed step in the Method (with inline step timers, active-step
+  highlighting, and a next-step shortcut when finished). Finishing plays an
   in-app chime (Web Audio API) and fires a notification with sound. Three meal
   reminders fire at 8:00 AM, 12:30 PM and 6:30 PM: on the web while Tomo is
   open, and on Android through local alarms even when Tomo is closed.

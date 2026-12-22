@@ -68,6 +68,7 @@ function readTimer() {
       recipeId: String(raw.recipeId || ''),
       title: String(raw.title || 'Cooking timer'),
       stepLabel: String(raw.stepLabel || ''),
+      stepIndex: Number.isInteger(Number(raw.stepIndex)) ? Number(raw.stepIndex) : -1,
       total,
       remaining: Number.isFinite(Number(raw.remaining)) ? Math.max(0, Number(raw.remaining)) : total,
       endAt: Number(raw.endAt) || 0,
@@ -157,7 +158,14 @@ export function resumeCookTimer() {
   }
 }
 
-export async function startCookTimer({ recipeId, title, minutes, seconds, stepLabel = '' }) {
+export async function startCookTimer({
+  recipeId,
+  title,
+  minutes,
+  seconds,
+  stepLabel = '',
+  stepIndex = -1,
+}) {
   stopTicker();
   unlockAudio();
   const total =
@@ -169,6 +177,7 @@ export async function startCookTimer({ recipeId, title, minutes, seconds, stepLa
     recipeId: String(recipeId || ''),
     title: String(title || 'Cooking timer'),
     stepLabel: String(stepLabel || ''),
+    stepIndex: Number.isInteger(stepIndex) ? stepIndex : -1,
     total,
     remaining: total,
     endAt,
