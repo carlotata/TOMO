@@ -27,7 +27,7 @@ function thinkingText(source, offlineChar, activeName, genState) {
   if (genState === 'INITIALIZING') return 'Preparing local AI…';
   if (source === 'local') return `${activeName} is thinking`;
   if (source === 'system') return `${activeName} is thinking`;
-  return 'Nib is thinking';
+  return `${activeName || 'Nib'} is thinking`;
 }
 
 function ThinkingBubble({ text }) {

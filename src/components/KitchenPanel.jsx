@@ -163,10 +163,10 @@ export default memo(function KitchenPanel({
 
       <p className="mt-1.5 text-sm text-ink-mute text-pretty">
         {!hasAnything
-          ? 'Pick what you have at home. Only your picks go to Nib.'
+          ? `Pick what you have at home. Only your picks go to ${helperName}.`
           : mineView
-            ? 'Untick an item to take it out. Nib only sees what you ticked.'
-            : 'Tick what you have. Nib only sees what you ticked.'}
+            ? `Untick an item to take it out. ${helperName} only sees what you ticked.`
+            : `Tick what you have. ${helperName} only sees what you ticked.`}
       </p>
 
       {hasAnything && (
@@ -497,12 +497,12 @@ export default memo(function KitchenPanel({
           Randomize a meal
         </button>
         <button type="button" onClick={onAsk} className="ui-btn-secondary w-full">
-          {hasAnything ? 'Ask Nib what to cook now' : 'Ask Nib for ideas'}
+          {hasAnything ? `Ask ${helperName} what to cook now` : `Ask ${helperName} for ideas`}
         </button>
         <p className="pt-0.5 text-sm text-ink-mute text-pretty">
           {hasAnything
-            ? 'Nib cooks with the items you ticked.'
-            : 'List what you have, then let Nib cook up an idea.'}
+            ? `${helperName} cooks with the items you ticked.`
+            : `List what you have, then let ${helperName} cook up an idea.`}
         </p>
       </div>
     </div>

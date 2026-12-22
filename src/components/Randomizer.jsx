@@ -16,6 +16,7 @@ export default function Randomizer({
   onClose,
   onSubmit,
   onRandomSaved,
+  helperName = 'Nib',
 }) {
   const panelRef = useRef(null);
   const closeRef = useRef(null);
@@ -81,7 +82,7 @@ export default function Randomizer({
           </label>
           <p id="randomizer-help" className="mt-1 text-sm text-ink-mute text-pretty">
             Type any ingredients you have, separated by commas or new lines.
-            Nib rolls a random cooking style and writes one detailed recipe
+            {` ${helperName}`} rolls a random cooking style and writes one detailed recipe
             around it, ready to save.
           </p>
           <textarea
@@ -113,7 +114,7 @@ export default function Randomizer({
             <div className="mt-4 rounded-xl border border-line-strong bg-panel p-3.5">
               <p className="text-body font-semibold text-ink">Or pick from your saved recipes</p>
               <p className="mt-1 text-sm text-ink-mute text-pretty">
-                Tomo picks one of your own recipes or one Nib wrote, at random.
+                Tomo picks one of your own recipes or one {helperName} wrote, at random.
                 No waiting and no internet needed.
               </p>
               <button
@@ -145,7 +146,7 @@ export default function Randomizer({
             className="ui-btn-primary disabled:opacity-50"
           >
             <IconShuffle width={16} height={16} />
-            Roll a meal with Nib
+            Roll a meal with {helperName}
           </button>
         </div>
       </form>

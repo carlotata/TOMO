@@ -1142,7 +1142,7 @@ export default function App() {
                 className="ui-btn-cream hidden lg:inline-flex"
               >
                 <IconChat width={16} height={16} />
-                Ask Nib
+                Ask {activeChar.name}
               </button>
             </div>
           </div>
@@ -1234,6 +1234,7 @@ export default function App() {
                 onGetIdeas={requestIdeas}
                 onUseIdea={useIdea}
                 nameOf={nameOf}
+                helperName={activeChar.name}
               />
             </Suspense>
           </section>
@@ -1243,7 +1244,7 @@ export default function App() {
           <div className="fixed inset-x-0 bottom-[calc(4rem+var(--sa-bottom))] z-20 border-t border-line-strong bg-paper px-4 py-2.5 lg:hidden">
             <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-3">
               <p className="min-w-0 truncate text-sm font-semibold text-ink">
-                {have.size} {have.size === 1 ? 'item' : 'items'} ready for Nib
+                {have.size} {have.size === 1 ? 'item' : 'items'} ready for {activeChar.name}
               </p>
               <button
                 type="button"
@@ -1275,7 +1276,7 @@ export default function App() {
                 }`}
               >
                 <item.Icon width={20} height={20} />
-                {item.label}
+                {item.id === 'ask' ? `Ask ${activeChar.name}` : item.label}
               </button>
             );
           })}
@@ -1332,6 +1333,7 @@ export default function App() {
           onClose={() => setRandomizerOpen(false)}
           onSubmit={randomizeMeal}
           onRandomSaved={randomizeSaved}
+          helperName={activeChar.name}
         />
       )}
 

@@ -3,7 +3,7 @@ import { clampServings, personLabel } from '../lib/servings.js';
 
 // Squared stepper for the usual number of people the cook feeds. Nib uses it
 // to set the default servings and scale amounts in every recipe.
-export default function ServingsStepper({ value, onChange, label = 'People you cook for' }) {
+export default function ServingsStepper({ value, onChange, label = 'People you cook for', helperName = 'Nib' }) {
   const id = useId();
   const current = clampServings(value);
   const set = (next) => onChange(clampServings(next));
@@ -50,7 +50,7 @@ export default function ServingsStepper({ value, onChange, label = 'People you c
         </button>
       </div>
       <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-        Nib sets servings and amounts for this many people.
+        {helperName} sets servings and amounts for this many people.
       </p>
     </div>
   );

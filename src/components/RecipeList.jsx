@@ -53,6 +53,7 @@ export default memo(function RecipeList({
   ideasError,
   onGetIdeas,
   onUseIdea,
+  helperName = 'Nib',
 }) {
   const [tab, setTab] = useState('cooked');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -109,15 +110,16 @@ export default memo(function RecipeList({
         error={ideasError}
         onGetIdeas={onGetIdeas}
         onUseIdea={onUseIdea}
+        helperName={helperName}
       />
 
       <div className="mb-5 rounded-xl border border-line-strong bg-panel p-4 sm:p-5">
         {ranked.length === 0 ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <h2 className="ui-title">Let Nib roll dinner</h2>
+              <h2 className="ui-title">Let {helperName} roll dinner</h2>
               <p className="mt-1.5 text-sm text-ink-soft text-pretty">
-                Roll a random style or ask Nib for a dish.
+                Roll a random style or ask {helperName} for a dish.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -126,7 +128,7 @@ export default memo(function RecipeList({
                 Randomize a meal
               </button>
               <button type="button" onClick={onAsk} className="ui-btn-secondary">
-                Ask Nib
+                Ask {helperName}
               </button>
             </div>
           </div>
@@ -169,7 +171,7 @@ export default memo(function RecipeList({
                 </button>
               )}
               <button type="button" onClick={onAsk} className="ui-btn-secondary flex-none">
-                Ask Nib
+                Ask {helperName}
               </button>
             </div>
           </div>
@@ -234,6 +236,7 @@ export default memo(function RecipeList({
             onShowTab={setTab}
             savedTab={savedTab}
             savedCount={counts.mine + counts.ai}
+            helperName={helperName}
           />
         ) : (
           <>
@@ -271,7 +274,7 @@ export default memo(function RecipeList({
   );
 });
 
-function IdeasRail({ ideas, loading, error, onGetIdeas, onUseIdea }) {
+function IdeasRail({ ideas, loading, error, onGetIdeas, onUseIdea, helperName = 'Nib' }) {
   const list = Array.isArray(ideas) ? ideas : [];
   return (
     <section aria-labelledby="ideas-title" className="mb-5 min-w-0 max-w-full">
@@ -335,7 +338,7 @@ function IdeasRail({ ideas, loading, error, onGetIdeas, onUseIdea }) {
       ) : list.length === 0 && !error ? (
         <div className="mt-3 flex flex-col gap-3 rounded-xl border border-dashed border-line-strong bg-paper px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="max-w-[48ch] text-sm text-ink-soft text-pretty">
-            Five simple meals from Nib for your kitchen today.
+            Five simple meals from {helperName} for your kitchen today.
           </p>
           <button type="button" onClick={onGetIdeas} className="ui-btn-primary flex-none">
             <IconBulb width={16} height={16} />
@@ -386,7 +389,7 @@ function IdeasRail({ ideas, loading, error, onGetIdeas, onUseIdea }) {
   );
 }
 
-function EmptyState({ tab, rankedCount, onShowTab, savedTab, savedCount }) {
+function EmptyState({ tab, rankedCount, onShowTab, savedTab, savedCount, helperName = 'Nib' }) {
   let title = 'No recipes yet';
   let body = '';
   if (tab === 'cooked') {
@@ -400,7 +403,7 @@ function EmptyState({ tab, rankedCount, onShowTab, savedTab, savedCount }) {
     body = 'Use “Add recipe” above to write one.';
   } else {
     title = 'No AI recipes saved yet';
-    body = 'Ask Nib in chat and tap “Add to Recipe Book” to save one here.';
+    body = `Ask ${helperName} in chat and tap “Add to Recipe Book” to save one here.`;
   }
 
   return (
