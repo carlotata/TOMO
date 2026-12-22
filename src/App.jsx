@@ -969,7 +969,57 @@ export default function App() {
           onCancel={() => setDownloadConfirm(false)}
           onConfirm={startDownloadNow}
         />
-        {updating && (
+        {updateInfo?.available && !updating && (
+        <div
+          className={`pointer-events-none fixed inset-x-0 bottom-0 z-[110] px-4 pb-[max(0.75rem,var(--sa-bottom))] pt-2 lg:mb-0 lg:pb-4 ${
+            anyOverlay ? 'mb-2' : 'mb-16'
+          }`}
+          role="status"
+        >
+          <div className="pointer-events-auto mx-auto flex max-w-md flex-col gap-2 rounded-xl bg-ink px-4 py-3 text-cream shadow-drawer sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <p
+              className={`text-sm font-semibold ${updateError ? 'text-cream-soft' : ''}`}
+              role={updateError ? 'alert' : undefined}
+            >
+              {updateError ||
+                (updateInfo?.needsApk
+                  ? 'A new Android app (APK) version is ready.'
+                  : isNativeApp()
+                    ? 'A new Android app update is ready.'
+                    : 'A new version of the Tomo website is ready.')}
+            </p>
+            <div className="flex flex-none items-center gap-2">
+              {updateInfo?.needsApk ? (
+                <a
+                  href={updateInfo.apkUrl}
+                  download
+                  className="inline-flex min-h-11 items-center rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
+                >
+                  Install
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleApplyUpdate}
+                  className="min-h-11 rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
+                >
+                  Update now
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setUpdateInfo(null)}
+                aria-label="Dismiss update notice"
+                className="min-h-11 px-2 text-xs font-semibold text-cream-soft hover:text-cream"
+              >
+                Later
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {updating && (
           <UpdatingScreen
             progress={updateProgress}
             fromVersion={getCurrentVersion()}
@@ -995,54 +1045,6 @@ export default function App() {
         >
           Skip to recipes
         </a>
-
-        {updateInfo?.available && (
-          <div
-            className="fixed inset-x-0 bottom-0 z-40 mb-16 px-4 pb-[max(0.75rem,var(--sa-bottom))] pt-2 lg:mb-0 lg:pb-4"
-            role="status"
-          >
-            <div className="mx-auto flex max-w-md flex-col gap-2 rounded-xl bg-ink px-4 py-3 text-cream shadow-drawer sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-              <p
-                className={`text-sm font-semibold ${updateError ? 'text-cream-soft' : ''}`}
-                role={updateError ? 'alert' : undefined}
-              >
-                {updateError ||
-                  (updateInfo?.needsApk
-                    ? 'A new Android app (APK) version is ready.'
-                    : isNativeApp()
-                      ? 'A new Android app update is ready.'
-                      : 'A new version of the Tomo website is ready.')}
-              </p>
-              <div className="flex flex-none items-center gap-2">
-                {updateInfo?.needsApk ? (
-                  <a
-                    href={updateInfo.apkUrl}
-                    download
-                    className="inline-flex min-h-11 items-center rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
-                  >
-                    Install
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleApplyUpdate}
-                    className="min-h-11 rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
-                  >
-                    Update now
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setUpdateInfo(null)}
-                  aria-label="Dismiss update notice"
-                  className="min-h-11 px-2 text-xs font-semibold text-cream-soft hover:text-cream"
-                >
-                  Later
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
 
         <header
           ref={headerRef}
@@ -1413,6 +1415,56 @@ export default function App() {
             onCancel={() => setDownloadConfirm(false)}
             onConfirm={startDownloadNow}
           />
+
+      {updateInfo?.available && !updating && (
+        <div
+          className={`pointer-events-none fixed inset-x-0 bottom-0 z-[110] px-4 pb-[max(0.75rem,var(--sa-bottom))] pt-2 lg:mb-0 lg:pb-4 ${
+            anyOverlay ? 'mb-2' : 'mb-16'
+          }`}
+          role="status"
+        >
+          <div className="pointer-events-auto mx-auto flex max-w-md flex-col gap-2 rounded-xl bg-ink px-4 py-3 text-cream shadow-drawer sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <p
+              className={`text-sm font-semibold ${updateError ? 'text-cream-soft' : ''}`}
+              role={updateError ? 'alert' : undefined}
+            >
+              {updateError ||
+                (updateInfo?.needsApk
+                  ? 'A new Android app (APK) version is ready.'
+                  : isNativeApp()
+                    ? 'A new Android app update is ready.'
+                    : 'A new version of the Tomo website is ready.')}
+            </p>
+            <div className="flex flex-none items-center gap-2">
+              {updateInfo?.needsApk ? (
+                <a
+                  href={updateInfo.apkUrl}
+                  download
+                  className="inline-flex min-h-11 items-center rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
+                >
+                  Install
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleApplyUpdate}
+                  className="min-h-11 rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
+                >
+                  Update now
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setUpdateInfo(null)}
+                aria-label="Dismiss update notice"
+                className="min-h-11 px-2 text-xs font-semibold text-cream-soft hover:text-cream"
+              >
+                Later
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {updating && (
         <UpdatingScreen
