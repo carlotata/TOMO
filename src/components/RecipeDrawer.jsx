@@ -480,7 +480,7 @@ export default function RecipeDrawer({
                     </button>
                   )}
                   <button type="button" onClick={resetCookTimer} className="ui-btn-secondary">
-                    Dismiss
+                    Stop alarm
                   </button>
                 </>
               ) : (

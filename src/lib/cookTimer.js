@@ -15,6 +15,8 @@ const listeners = new Set();
 let state = readTimer();
 let ticker = null;
 let audioCtx = null;
+let alarmLoop = null;
+let alarmStopTimeout = null;
 
 function getAudioContext() {
   if (typeof window === 'undefined') return null;
@@ -33,29 +35,60 @@ function unlockAudio() {
   }
 }
 
-export function playTimerSound() {
+// Plays one classic iOS/Android-style 4-beep digital kitchen timer burst.
+function playAlarmBurst() {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     const now = ctx.currentTime;
-    const notes = [880, 1108.73, 1318.51];
-    notes.forEach((freq, i) => {
+    for (let i = 0; i < 4; i += 1) {
+      const start = now + i * 0.14;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + i * 0.18);
-      gain.gain.setValueAtTime(0.0001, now + i * 0.18);
-      gain.gain.exponentialRampToValueAtTime(0.22, now + i * 0.18 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.18 + 0.38);
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(2200, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.18, start + 0.01);
+      gain.gain.setValueAtTime(0.18, start + 0.075);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.1);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(now + i * 0.18);
-      osc.stop(now + i * 0.18 + 0.4);
-    });
+      osc.start(start);
+      osc.stop(start + 0.11);
+    }
   } catch {
     // Audio playback optional.
   }
+  try {
+    navigator.vibrate?.([180, 90, 180, 90, 180]);
+  } catch {
+    // Vibration optional.
+  }
+}
+
+export function stopTimerSound() {
+  if (alarmLoop) {
+    window.clearInterval(alarmLoop);
+    alarmLoop = null;
+  }
+  if (alarmStopTimeout) {
+    window.clearTimeout(alarmStopTimeout);
+    alarmStopTimeout = null;
+  }
+  try {
+    navigator.vibrate?.(0);
+  } catch {
+    // Ignore vibration cancel failure.
+  }
+}
+
+export function playTimerSound() {
+  stopTimerSound();
+  playAlarmBurst();
+  // Repeat every 1.15s like a real phone timer until dismissed (60s safety cap).
+  alarmLoop = window.setInterval(playAlarmBurst, 1150);
+  alarmStopTimeout = window.setTimeout(stopTimerSound, 60_000);
 }
 
 function readTimer() {
@@ -167,6 +200,7 @@ export async function startCookTimer({
   stepIndex = -1,
 }) {
   stopTicker();
+  stopTimerSound();
   unlockAudio();
   const total =
     Number.isFinite(Number(seconds)) && Number(seconds) > 0
@@ -242,6 +276,7 @@ export function addCookTimerMinute() {
 
 export function resetCookTimer() {
   stopTicker();
+  stopTimerSound();
   save(null);
   cancelNativeTimer('cook');
 }

@@ -5,6 +5,7 @@ import { useClosing } from './useClosing.js';
 import Nib from './Nib.jsx';
 import ChatSettings from './ChatSettings.jsx';
 import { nibCharacter, nibVariantFor } from './characters.js';
+import { dayKey, formatDayHeading, formatTimeOnly } from './dateGroups.js';
 import {
   IconArrow,
   IconCheck,
@@ -284,24 +285,44 @@ export default function ChatPanel({
             </div>
           )}
 
-          {messages.map((message) => {
+          {messages.map((message, msgIndex) => {
+            const prevDay = msgIndex > 0 ? dayKey(messages[msgIndex - 1]?.createdAt) : '';
+            const curDay = dayKey(message.createdAt);
+            const showDayDivider = Boolean(curDay && curDay !== prevDay);
+            const timeLabel = formatTimeOnly(message.createdAt);
+
             if (message.role === 'user') {
               return (
-                <div
-                  key={message.id}
-                  className={`ui-cv-message flex justify-end ${
-                    isFreshMessage(message) ? 'animate-msg-in' : ''
-                  }`}
-                >
-                  <p
-                    className={
-                      chatStyle === 'plain'
-                        ? 'chat-text max-w-[88%] border-r-2 border-ink py-1.5 pl-3 pr-3 text-body leading-normal text-ink text-pretty'
-                        : 'chat-text max-w-[88%] rounded-xl rounded-br-sm bg-ink px-3.5 py-2.5 text-body leading-normal text-cream text-pretty'
-                    }
+                <div key={message.id} className="space-y-2">
+                  {showDayDivider && (
+                    <div className="flex items-center gap-3 py-1" role="separator">
+                      <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                      <span className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
+                        {formatDayHeading(message.createdAt)}
+                      </span>
+                      <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                    </div>
+                  )}
+                  <div
+                    className={`ui-cv-message flex flex-col items-end gap-1 ${
+                      isFreshMessage(message) ? 'animate-msg-in' : ''
+                    }`}
                   >
-                    {message.text}
-                  </p>
+                    <p
+                      className={
+                        chatStyle === 'plain'
+                          ? 'chat-text max-w-[88%] border-r-2 border-ink py-1.5 pl-3 pr-3 text-body leading-normal text-ink text-pretty'
+                          : 'chat-text max-w-[88%] rounded-xl rounded-br-sm bg-ink px-3.5 py-2.5 text-body leading-normal text-cream text-pretty'
+                      }
+                    >
+                      {message.text}
+                    </p>
+                    {timeLabel && (
+                      <span className="pr-0.5 text-label font-medium tabular text-ink-mute">
+                        {timeLabel}
+                      </span>
+                    )}
+                  </div>
                 </div>
               );
             }
@@ -316,12 +337,21 @@ export default function ChatPanel({
             const messageChar = nibCharacter(messageVariant);
 
             return (
-              <div
-                key={message.id}
-                className={`flex items-start gap-2.5 ${
-                  isFreshMessage(message) ? 'animate-msg-in' : ''
-                } ${streaming ? '' : 'ui-cv-message'}`}
-              >
+              <div key={message.id} className="space-y-2">
+                {showDayDivider && (
+                  <div className="flex items-center gap-3 py-1" role="separator">
+                    <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                    <span className="text-label font-bold uppercase tracking-[0.08em] text-ink-mute">
+                      {formatDayHeading(message.createdAt)}
+                    </span>
+                    <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                  </div>
+                )}
+                <div
+                  className={`flex items-start gap-2.5 ${
+                    isFreshMessage(message) ? 'animate-msg-in' : ''
+                  } ${streaming ? '' : 'ui-cv-message'}`}
+                >
                 <span className="ui-avatar mt-0.5 size-8 rounded-md">
                   <Nib size={24} mood={streaming ? 'think' : 'idle'} variant={messageVariant} />
                 </span>
@@ -357,6 +387,7 @@ export default function ChatPanel({
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-0.5 text-label font-semibold text-ink-mute">
                       <span>
                         {sourceLabel(message.source, messageChar)}
+                        {timeLabel ? ` · ${timeLabel}` : ''}
                       </span>
                       {message.retryable && onRetry && (
                         <button
@@ -433,6 +464,7 @@ export default function ChatPanel({
                     )}
 
                 </div>
+              </div>
               </div>
             );
           })}

@@ -3,6 +3,7 @@ import { COUNTRY_STAPLE_MAP, INGREDIENT_MAP } from './ingredients.js';
 
 const STORAGE_KEY = 'cook-from-what-you-have:pantry';
 const CUSTOM_ITEMS_KEY = 'cook-from-what-you-have:custom-items';
+const ADDED_AT_KEY = 'tomo:pantry-added';
 export const MAX_CUSTOM = 80;
 const STARTER_STAPLES = [
   'salt',
@@ -55,11 +56,21 @@ function loadPantry(customList) {
   }
 }
 
+function loadAddedAt() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(ADDED_AT_KEY) || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
 // The kitchen: the items the cook ticked, plus the cook's own items. Both are
 // stored on this device only.
 export function usePantry() {
   const [customItems, setCustomItems] = useState(loadCustomItems);
   const [have, setHave] = useState(() => loadPantry(customItems));
+  const [addedAt, setAddedAt] = useState(loadAddedAt);
   const customItemsRef = useRef(customItems);
   const haveRef = useRef(have);
 
@@ -88,17 +99,30 @@ export function usePantry() {
     }
   }, [customItems]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ADDED_AT_KEY, JSON.stringify(addedAt));
+    } catch {
+      // Ignore storage failures.
+    }
+  }, [addedAt]);
+
   const toggle = useCallback((id) => {
     setHave((previous) => {
       const next = new Set(previous);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+        setAddedAt((prev) => ({ ...prev, [id]: new Date().toISOString() }));
+      }
       return next;
     });
   }, []);
 
   const clearAll = useCallback(() => {
     setHave(new Set());
+    setAddedAt({});
   }, []);
 
   const addCustomItem = useCallback((rawName) => {
@@ -122,6 +146,7 @@ export function usePantry() {
       next.add(id);
       return next;
     });
+    setAddedAt((prev) => ({ ...prev, [id]: new Date().toISOString() }));
   }, []);
 
   const removeCustomItem = useCallback((id) => {
@@ -139,18 +164,34 @@ export function usePantry() {
   }, []);
 
   const pickStarterStaples = useCallback(() => {
+    const now = new Date().toISOString();
     setHave((previous) => {
       const next = new Set(previous);
       STARTER_STAPLES.forEach((id) => next.add(id));
+      return next;
+    });
+    setAddedAt((prev) => {
+      const next = { ...prev };
+      STARTER_STAPLES.forEach((id) => {
+        if (!next[id]) next[id] = now;
+      });
       return next;
     });
   }, []);
 
   const addItems = useCallback((ids) => {
     if (!Array.isArray(ids) || ids.length === 0) return;
+    const now = new Date().toISOString();
     setHave((previous) => {
       const next = new Set(previous);
       ids.forEach((id) => next.add(id));
+      return next;
+    });
+    setAddedAt((prev) => {
+      const next = { ...prev };
+      ids.forEach((id) => {
+        if (!next[id]) next[id] = now;
+      });
       return next;
     });
   }, []);
@@ -160,6 +201,7 @@ export function usePantry() {
     haveRef,
     customItems,
     customItemsRef,
+    addedAt,
     toggle,
     clearAll,
     addCustomItem,

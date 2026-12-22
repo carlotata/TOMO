@@ -150,6 +150,7 @@ export default function App() {
     haveRef,
     customItems,
     customItemsRef,
+    addedAt,
     toggle,
     clearAll,
     addCustomItem,
@@ -1169,6 +1170,7 @@ export default function App() {
               <KitchenPanel
                 have={have}
                 customItems={customItems}
+                addedAt={addedAt}
                 kitchenStyle={prefs.kitchenStyle}
                 country={prefs.country}
                 helperName={activeChar.name}

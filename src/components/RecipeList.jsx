@@ -1,5 +1,10 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  formatShortDateTime,
+  groupByDateBucket,
+  parseTime,
+} from '../lib/dateGroups.js';
+import {
   IconArrow,
   IconBulb,
   IconCheck,
@@ -56,6 +61,7 @@ export default memo(function RecipeList({
   helperName = 'Nib',
 }) {
   const [tab, setTab] = useState('cooked');
+  const [sortBy, setSortBy] = useState('newest');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const mine = useMemo(
@@ -84,13 +90,38 @@ export default memo(function RecipeList({
   }, [ranked, cookedLog]);
 
   const counts = { cooked: cooked.length, mine: mine.length, ai: ai.length };
-  const visible = tab === 'cooked' ? cooked : tab === 'mine' ? mine : ai;
+  const rawVisible = tab === 'cooked' ? cooked : tab === 'mine' ? mine : ai;
+  const effectiveSort =
+    sortBy === 'match' && (!hasAnything || tab === 'cooked') ? 'newest' : sortBy;
+
+  const getRecipeDate = (recipe) =>
+    tab === 'cooked'
+      ? cookedLog[recipe.id] || recipe.updatedAt || recipe.createdAt || ''
+      : recipe.createdAt || recipe.updatedAt || '';
+
+  const visible = useMemo(() => {
+    if (effectiveSort === 'match') return rawVisible;
+    const copy = [...rawVisible];
+    copy.sort((a, b) => {
+      const ta = parseTime(getRecipeDate(a));
+      const tb = parseTime(getRecipeDate(b));
+      return effectiveSort === 'oldest' ? ta - tb : tb - ta;
+    });
+    return copy;
+  }, [rawVisible, effectiveSort, tab, cookedLog]);
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [tab, have, ranked.length, cookedLog]);
+  }, [tab, effectiveSort, have, ranked.length, cookedLog]);
 
   const shown = visible.slice(0, visibleCount);
+  const groupedShown = useMemo(
+    () =>
+      effectiveSort === 'match'
+        ? null
+        : groupByDateBucket(shown, (recipe) => getRecipeDate(recipe)),
+    [shown, effectiveSort, tab, cookedLog]
+  );
   const remaining = visible.length - shown.length;
   const readyNotCooked = ready.filter((recipe) => !cookedLog[recipe.id]);
 
@@ -225,6 +256,32 @@ export default memo(function RecipeList({
               );
             })}
           </div>
+          <div
+            role="group"
+            aria-label="Sort recipes"
+            className="inline-flex w-full items-center gap-1 rounded-lg border border-line bg-paper p-[3px] sm:w-auto"
+          >
+            {[
+              { id: 'newest', label: 'Newest' },
+              { id: 'oldest', label: 'Oldest' },
+              ...(hasAnything && tab !== 'cooked'
+                ? [{ id: 'match', label: 'Best match' }]
+                : []),
+            ].map((option) => {
+              const active = effectiveSort === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSortBy(option.id)}
+                  className="inline-flex min-h-10 flex-1 items-center justify-center whitespace-nowrap rounded-md px-2.5 text-xs font-semibold text-ink-soft transition-colors hover:bg-panel hover:text-ink aria-pressed:bg-ink aria-pressed:text-cream sm:flex-none"
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -240,21 +297,53 @@ export default memo(function RecipeList({
           />
         ) : (
           <>
-            <ol className="list-none border-t-2 border-ink p-0">
-              {shown.map((recipe) => (
-                <RecipeRow
-                  key={recipe.id}
-                  recipe={recipe}
-                  have={have}
-                  showMatch={hasAnything && tab !== 'cooked'}
-                  cookedAt={cookedLog[recipe.id] || ''}
-                  inCookedTab={tab === 'cooked'}
-                  nameOf={nameOf}
-                  onOpen={() => onOpen(recipe.id)}
-                  onLongPress={onLongPress ? () => onLongPress(recipe) : undefined}
-                />
-              ))}
-            </ol>
+            {groupedShown ? (
+              <div className="space-y-5">
+                {groupedShown.map((group) => (
+                  <section key={group.key}>
+                    <div className="flex items-baseline justify-between gap-2 border-b-2 border-ink pb-1.5">
+                      <h3 className="text-label font-bold uppercase tracking-[0.08em] text-ink">
+                        {group.label}
+                      </h3>
+                      <span className="text-label font-semibold tabular text-ink-mute">
+                        {group.items.length}
+                      </span>
+                    </div>
+                    <ol className="list-none p-0">
+                      {group.items.map((recipe) => (
+                        <RecipeRow
+                          key={recipe.id}
+                          recipe={recipe}
+                          have={have}
+                          showMatch={hasAnything && tab !== 'cooked'}
+                          cookedAt={cookedLog[recipe.id] || ''}
+                          inCookedTab={tab === 'cooked'}
+                          nameOf={nameOf}
+                          onOpen={() => onOpen(recipe.id)}
+                          onLongPress={onLongPress ? () => onLongPress(recipe) : undefined}
+                        />
+                      ))}
+                    </ol>
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <ol className="list-none border-t-2 border-ink p-0">
+                {shown.map((recipe) => (
+                  <RecipeRow
+                    key={recipe.id}
+                    recipe={recipe}
+                    have={have}
+                    showMatch={hasAnything && tab !== 'cooked'}
+                    cookedAt={cookedLog[recipe.id] || ''}
+                    inCookedTab={tab === 'cooked'}
+                    nameOf={nameOf}
+                    onOpen={() => onOpen(recipe.id)}
+                    onLongPress={onLongPress ? () => onLongPress(recipe) : undefined}
+                  />
+                ))}
+              </ol>
+            )}
             {remaining > 0 && (
               <div className="mt-5 flex justify-center">
                 <button
@@ -561,7 +650,12 @@ function RecipeRow({
           )}
           {inCookedTab && cookedAt && (
             <span className="text-meta font-semibold text-basil">
-              Cooked {formatCooked(cookedAt)}
+              Cooked {formatShortDateTime(cookedAt) || formatCooked(cookedAt)}
+            </span>
+          )}
+          {!inCookedTab && (recipe.createdAt || recipe.updatedAt) && (
+            <span className="text-label font-medium text-ink-mute">
+              Added {formatShortDateTime(recipe.createdAt || recipe.updatedAt)}
             </span>
           )}
         </span>
