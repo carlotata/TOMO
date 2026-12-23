@@ -141,11 +141,8 @@ const SAFARI_STEPS = [
 
 function CountUpNumber({ target, pad = 2 }) {
   const [value, setValue] = useState(target);
-  const startedRef = useRef(false);
 
   useEffect(() => {
-    if (startedRef.current) return undefined;
-    startedRef.current = true;
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     if (reduce) {
       setValue(target);

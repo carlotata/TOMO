@@ -994,6 +994,14 @@ input[type='search']::-webkit-search-decoration {
   overflow-x: clip;
 }
 
+@media (min-width: 900px) and (min-height: 680px) {
+  .landing-hero {
+    display: flex;
+    align-items: center;
+    min-height: calc(100svh - 72px);
+  }
+}
+
 .landing-hero::before {
   content: '';
   position: absolute;
