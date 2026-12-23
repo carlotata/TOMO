@@ -668,7 +668,8 @@ export default function Landing() {
       <main id="top" ref={mainRef}>
         {/* CALM CREAM HERO */}
         <section className="landing-hero" aria-labelledby="hero-title">
-          <div className="ui-page relative z-[2] pb-7 pt-5 sm:pb-9 sm:pt-6 min-[900px]:pb-10 min-[900px]:pt-[34px]">
+          <div className="relative z-[2] flex flex-1 items-center">
+            <div className="ui-page pb-7 pt-5 sm:pb-9 sm:pt-6 min-[900px]:py-8">
             {/* Top Pantry Index Coordinates Bar */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-line-strong pb-3 text-[11px] font-bold uppercase tracking-[0.09em] text-ink-mute max-[639px]:mb-3.5 max-[639px]:text-[10px]">
               <span className="inline-flex items-center gap-2.5">
@@ -973,38 +974,39 @@ export default function Landing() {
                 </div>
               </div>
             </div>
-          </div>
-        </section>
-
-        {/* INFINITE MARQUEE RIBBON */}
-        <div
-          className="overflow-hidden border-b-[1.5px] border-ink bg-ink text-cream"
-          aria-label="Key product highlights"
-        >
-          <div className="marquee-viewport">
-            <div className="marquee-track">
-              {MARQUEE_ITEMS.map((item) => (
-                <span
-                  key={item}
-                  className="inline-flex flex-none items-center gap-2 whitespace-nowrap text-cream-soft"
-                >
-                  <span className="size-[7px] rounded-xs bg-tomato" aria-hidden="true" />
-                  {item}
-                </span>
-              ))}
-              {MARQUEE_ITEMS.map((item) => (
-                <span
-                  key={`dup-${item}`}
-                  aria-hidden="true"
-                  className="inline-flex flex-none items-center gap-2 whitespace-nowrap text-cream-soft"
-                >
-                  <span className="size-[7px] rounded-xs bg-tomato" />
-                  {item}
-                </span>
-              ))}
             </div>
           </div>
-        </div>
+
+          {/* INFINITE MARQUEE RIBBON — anchored to the bottom of the adaptive hero */}
+          <div
+            className="relative z-[2] overflow-hidden border-t-[2.5px] border-ink bg-ink text-cream"
+            aria-label="Key product highlights"
+          >
+            <div className="marquee-viewport">
+              <div className="marquee-track">
+                {MARQUEE_ITEMS.map((item) => (
+                  <span
+                    key={item}
+                    className="inline-flex flex-none items-center gap-2 whitespace-nowrap text-cream-soft"
+                  >
+                    <span className="size-[7px] rounded-xs bg-tomato" aria-hidden="true" />
+                    {item}
+                  </span>
+                ))}
+                {MARQUEE_ITEMS.map((item) => (
+                  <span
+                    key={`dup-${item}`}
+                    aria-hidden="true"
+                    className="inline-flex flex-none items-center gap-2 whitespace-nowrap text-cream-soft"
+                  >
+                    <span className="size-[7px] rounded-xs bg-tomato" />
+                    {item}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* #DEMO: INTERACTIVE KITCHEN WORKBENCH */}
         <section

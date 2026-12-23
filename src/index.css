@@ -990,14 +990,13 @@ input[type='search']::-webkit-search-decoration {
   min-height: 0;
   background: var(--color-cream);
   color: var(--color-ink);
-  border-bottom: 2.5px solid var(--color-ink);
   overflow-x: clip;
 }
 
 @media (min-width: 900px) and (min-height: 680px) {
   .landing-hero {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     min-height: calc(100svh - 72px);
   }
 }
