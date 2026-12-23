@@ -22,13 +22,20 @@ country. There is no bundled recipe catalogue and no local keyword search.
 
 ## Screens
 
-Two builds of the same app, side by side: the website / installed web app
-(PWA) in a browser, and the separate Android app (APK). The kitchen demo uses
-image tiles.
+### App workspace
 
-| Web app | Android app |
+Two builds of the same app, side by side: the website / installed web app
+(PWA) in a browser, and the separate Android app (APK).
+
+| Web app | Android / mobile app |
 | --- | --- |
-| ![Tomo web app](docs/screenshots/web.png) | ![Tomo Android app](docs/screenshots/android.png) |
+| ![Tomo web app](docs/screenshots/app-web.png) | ![Tomo Android app](docs/screenshots/app-android.png) |
+
+### Landing page
+
+| Desktop | Mobile |
+| --- | --- |
+| ![Tomo desktop landing](docs/screenshots/web.png) | ![Tomo mobile landing](docs/screenshots/android.png) |
 
 ## Promo video
 
