@@ -16,7 +16,7 @@ export default function Splash() {
       aria-label="Loading Tomo"
     >
       <div className="flex flex-col items-center px-6 text-center">
-        <Nib size={96} mood="think" />
+        <Nib size={96} mood="think" variant="tomo" />
         <p className="mt-4 font-display text-hero font-extrabold uppercase tracking-[0.015em] text-ink">
           Tomo
         </p>

@@ -226,7 +226,7 @@ export default function Onboarding({
         <div className="ui-page mx-auto flex max-w-[620px] items-center justify-between gap-2 py-2.5 sm:gap-3 sm:py-3">
           <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-9">
-              <Nib size={32} title="Nib, the Tomo kitchen sprite" />
+              <Nib size={32} variant="tomo" title="Tomo kitchen logo" />
             </span>
             <div className="min-w-0">
               <p className="font-display text-title font-extrabold uppercase leading-none tracking-[0.02em] text-cream">

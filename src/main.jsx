@@ -68,7 +68,7 @@ class AppErrorBoundary extends Component {
         role="alert"
       >
         <div className="flex max-w-sm flex-col items-center">
-          <Nib size={80} mood="think" />
+          <Nib size={80} mood="think" variant="tomo" />
           <p className="mt-4 font-display text-title font-extrabold uppercase tracking-[0.02em] text-ink">
             Tomo could not start
           </p>
