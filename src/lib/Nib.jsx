@@ -36,6 +36,7 @@ const SPRITES = {
     pixels: {
       r: '#1d6b46',
       d: '#175a3a',
+      b: '#c3300f',
       c: '#fff9f2',
       t: '#e6ece8',
       k: '#16211b',
@@ -46,7 +47,7 @@ const SPRITES = {
       '...kttkttkttk...',
       '...kttttttttk...',
       '....kttttttk....',
-      '....kddddddk....',
+      '....kbbbbbbk....',
       '..ddrrrrrrrrdd..',
       '.drrddddddddrrd.',
       '.drccccccccccrd.',
