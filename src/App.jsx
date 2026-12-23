@@ -1056,7 +1056,7 @@ export default function App() {
           <div className="ui-page flex items-center justify-between gap-2 py-2 sm:py-3 max-[359px]:gap-1.5 max-[359px]:py-1.5">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="grid size-10 flex-none place-items-center rounded-lg bg-cream sm:size-9">
-                <Nib size={32} variant="tomo" title="Tomo kitchen logo" />
+                <Nib size={32} variant={activeVariant} title={`${activeChar.name}, ${activeChar.description}`} />
               </span>
               <div className="min-w-0">
                 <h1 className="font-display text-title font-extrabold uppercase leading-none tracking-[0.02em] text-cream">
