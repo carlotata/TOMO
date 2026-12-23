@@ -8,7 +8,8 @@ runtime behaviour.
 ## Project identity
 
 - Product name: **Tomo**. Tagline: "Cook from what you have".
-- Mascot and chat helper: **Nib**, a tomato-red pixel kitchen sprite. Each answer mode has its own sprite: **Nib** (Online) and **Pom** (Offline, pumpkin chef). Names and variant helpers live in `src/lib/characters.js`; `Nib.jsx` accepts `variant` (`online` default, `offline`).
+- Brand mark and chat helpers: **TOMO** keeps its original 16×16 red pixel tomato brand mark (`variant="tomo"` in masthead, splash, and icons). Each answer mode has its own companion sprite in `src/lib/Nib.jsx`: **Nib** (`variant="online"`, default, smooth geometric Jade-Teal vector bot) and **Pom** (`variant="offline"`, 16×16 Roasted Amber pixel pumpkin chef). Names and variant helpers live in `src/lib/characters.js`.
+- Landing page (`src/Landing.jsx`): calm cream `#fff9f2` hero with ink ledger gridlines, tomato `HAVE.` slam stamp badge, interactive Dinner Ticket (Nib/Pom toggle, live shelf tally), infinite marquee ribbon, `900px` animated 2-line→X hamburger breakpoint, and logical content-driven section heights.
 - App: React 19 + Vite 6 + Tailwind CSS 4 (`@tailwindcss/vite`). Plain
   JavaScript/JSX, no TypeScript. ES modules.
 - No backend of our own except one Vercel serverless function: `api/chat.js`.

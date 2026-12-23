@@ -325,3 +325,11 @@ Ink focus outline on light surfaces (2px ring, 2px offset) and a cream focus rin
 Selection is tomato with cream text; input caret is tomato; thin scrollbars
 tinted from the neutral line colour; tabular numerals on counts, fractions and
 times. HTML declares `color-scheme: light`.
+
+
+## Approved Landing & Companion Sprite Overrides
+
+- **TOMO brand logo (`variant="tomo"`):** Unchanged 16×16 red pixel tomato sprite used in the masthead, mobile menu header, splash screen, favicon, and PWA icons.
+- **Nib (`variant="online"` · Tomo Cloud):** Smooth geometric vector companion in Jade-Teal (`#0f766e` / `#14b8a6` body, `#115e59` stem, `#fff9f2` visor, `#f9a8a0` blush, `#fde047` sparkle). Assets also exported in `public/sprites/nib-vector.{svg,192.png,512.png}`.
+- **Pom (`variant="offline"` · Tomo Model):** 16×16 pixel-art pumpkin chef in Roasted Amber (`#d97706` / `#b45309` / `#78350f` body, `#f59e0b` highlight, `#1d6b46` basil stem, `#fff9f2` / `#e8ded0` fluted toque, `#16211b` boots). Assets also exported in `public/sprites/pom-pixel.{svg,192.png,512.png}`.
+- **Landing hero (`src/Landing.jsx`):** Calm cream `#fff9f2` hero with subtle ink ledger gridlines under the flat tomato `#c3300f` masthead, tomato `HAVE.` slam stamp badge, count-up proof metrics, live interactive Dinner Ticket, infinite marquee ribbon, logical content-driven section heights (no forced `svh` locks), and a `900px` animated 2-line→X hamburger breakpoint.
