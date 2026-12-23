@@ -37,45 +37,6 @@ Two builds of the same app, side by side: the website / installed web app
 | --- | --- |
 | ![Tomo web app](docs/screenshots/app-web.png) | ![Tomo Android app](docs/screenshots/app-android.png) |
 
-## Promo video
-
-### 16:9 Widescreen Walkthrough
-
-![TOMO 16:9 walkthrough](docs/assets/tomo-walkthrough.gif)
-
-Watch or download full HD MP4: [tomo-mograph-v2-16x9.mp4](video/out/tomo-mograph-v2-16x9.mp4)
-
-### 30-second vertical promo
-
-A 30-second vertical video (`1080x1920`, 30 fps, 900 frames) lives in
-[`video/out/tomo-promo.mp4`](video/out/tomo-promo.mp4). It uses the Remotion
-scenes in `video/src/scenes/`, the real Nib sprite and ingredient pictures, a
-voice-over, sound effects and a music bed.
-
-<video src="https://github.com/carlotata/TOMO/raw/main/video/out/tomo-promo.mp4" poster="docs/assets/screens/tomo-poster.png" controls width="320"></video>
-
-Download: [tomo-promo.mp4](https://github.com/carlotata/TOMO/raw/main/video/out/tomo-promo.mp4)
-
-### Mobile web recording
-
-A short screen recording of the mobile web app (exact 1:1, not a rendered mockup):
-
-<video src="https://github.com/carlotata/TOMO/raw/main/video/out/tomo-mobile.mp4" controls width="320"></video>
-
-Download: [tomo-mobile.mp4](https://github.com/carlotata/TOMO/raw/main/video/out/tomo-mobile.mp4)
-
-```bash
-cd video
-npm install
-npm run audio   # rebuild the voice-over, sound effects and music
-npm run dev     # open Remotion Studio
-npm run render  # write out/tomo-promo.mp4
-```
-
-`npm run audio` rebuilds the voice-over (`video/scripts/make-vo.mjs`, Google
-speech voice, no key), the sound effects and the music bed. It needs a network
-connection for the voice.
-
 ## At a glance
 
 | | |
