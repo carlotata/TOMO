@@ -997,7 +997,7 @@ input[type='search']::-webkit-search-decoration {
   .landing-hero {
     display: flex;
     flex-direction: column;
-    min-height: calc(100svh - 72px);
+    min-height: calc(100svh - 66px);
   }
 }
 
