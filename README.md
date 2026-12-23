@@ -22,6 +22,12 @@ country. There is no bundled recipe catalogue and no local keyword search.
 
 ## Screens
 
+### Landing page
+
+| Desktop | Mobile |
+| --- | --- |
+| ![Tomo desktop landing](docs/screenshots/web.png) | ![Tomo mobile landing](docs/screenshots/android.png) |
+
 ### App workspace
 
 Two builds of the same app, side by side: the website / installed web app
@@ -30,12 +36,6 @@ Two builds of the same app, side by side: the website / installed web app
 | Web app | Android / mobile app |
 | --- | --- |
 | ![Tomo web app](docs/screenshots/app-web.png) | ![Tomo Android app](docs/screenshots/app-android.png) |
-
-### Landing page
-
-| Desktop | Mobile |
-| --- | --- |
-| ![Tomo desktop landing](docs/screenshots/web.png) | ![Tomo mobile landing](docs/screenshots/android.png) |
 
 ## Promo video
 
