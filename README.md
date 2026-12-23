@@ -34,11 +34,9 @@ image tiles.
 
 ### 16:9 Widescreen Walkthrough
 
-[`video/out/tomo-mograph-v2-16x9.mp4`](video/out/tomo-mograph-v2-16x9.mp4) (`16:9` motion-graphics walkthrough):
+![TOMO 16:9 walkthrough](docs/assets/tomo-walkthrough.gif)
 
-<video src="https://github.com/carlotata/TOMO/raw/main/video/out/tomo-mograph-v2-16x9.mp4" controls width="720"></video>
-
-Download: [tomo-mograph-v2-16x9.mp4](https://github.com/carlotata/TOMO/raw/main/video/out/tomo-mograph-v2-16x9.mp4)
+Watch or download full HD MP4: [tomo-mograph-v2-16x9.mp4](video/out/tomo-mograph-v2-16x9.mp4)
 
 ### 30-second vertical promo
 

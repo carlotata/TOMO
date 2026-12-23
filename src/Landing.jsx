@@ -325,7 +325,6 @@ export default function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuClosing, setMenuClosing] = useState(false);
   const [headerHidden, setHeaderHidden] = useState(false);
-  const [videoOpen, setVideoOpen] = useState(false);
 
   const closeBtnRef = useRef(null);
   const menuBtnRef = useRef(null);
@@ -358,15 +357,6 @@ export default function Landing() {
   closeMenuRef.current = closeMenu;
 
   useEffect(() => () => window.clearTimeout(menuCloseTimerRef.current), []);
-
-  useEffect(() => {
-    if (!videoOpen) return undefined;
-    const onKey = (event) => {
-      if (event.key === 'Escape') setVideoOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [videoOpen]);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -743,14 +733,13 @@ export default function Landing() {
 
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-ink-mute">
                   <span>Free · Local-first</span>
-                  <button
-                    type="button"
-                    onClick={() => setVideoOpen(true)}
+                  <a
+                    href="#promo"
                     className="inline-flex min-h-9 items-center gap-1.5 font-bold text-tomato-deep underline decoration-[1.5px] underline-offset-[3px] transition-colors hover:text-ink"
                   >
                     <IconPlay width={13} height={13} />
                     Watch promo
-                  </button>
+                  </a>
                   {!native && (
                     <a
                       href={RELEASE_URL}
@@ -1415,71 +1404,6 @@ export default function Landing() {
           </section>
         )}
       </main>
-
-      {/* ==================== PROMO VIDEO MODAL ==================== */}
-      {videoOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-scrim p-0 sm:items-center sm:p-4"
-          style={{
-            paddingTop: 'max(12px, var(--sa-top))',
-            paddingLeft: 'var(--sa-left)',
-            paddingRight: 'var(--sa-right)',
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="promo-modal-title"
-          onClick={() => setVideoOpen(false)}
-        >
-          <div
-            className="w-full max-w-[780px] overflow-hidden rounded-t-2xl border-t-[2.5px] border-ink bg-paper shadow-[0_-8px_28px_rgb(8_16_12/0.35)] sm:rounded-2xl sm:border-[2.5px] sm:shadow-[10px_10px_0_var(--color-ink)]"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="on-tomato flex items-center justify-between gap-3 border-b-2 border-ink bg-tomato px-4 py-3 text-cream">
-              <h2
-                id="promo-modal-title"
-                className="font-display text-[26px] font-extrabold uppercase leading-none"
-              >
-                TOMO Promo Video
-              </h2>
-              <button
-                type="button"
-                onClick={() => setVideoOpen(false)}
-                aria-label="Close promo video"
-                className="on-tomato grid size-11 flex-none place-items-center rounded-lg text-cream transition-colors hover:bg-cream/15"
-              >
-                <IconClose width={20} height={20} />
-              </button>
-            </div>
-            <div className="p-4 pb-[max(1.25rem,var(--sa-bottom))]">
-              <div className="overflow-hidden rounded-xl border-2 border-ink bg-ink">
-                <video
-                  src={PROMO_VIDEO_URL}
-                  controls
-                  playsInline
-                  preload="metadata"
-                  className="block max-h-[calc(100dvh-14rem)] w-full bg-ink"
-                />
-              </div>
-              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
-                <a
-                  href={PROMO_VIDEO_URL}
-                  download="tomo-mograph-v2-16x9.mp4"
-                  className="ui-link"
-                >
-                  Download MP4
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setVideoOpen(false)}
-                  className="ui-btn-primary"
-                >
-                  Done
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ==================== FOOTER ==================== */}
       <footer className="mt-12 border-t-[1.5px] border-line pb-[max(2rem,calc(1rem+var(--sa-bottom)))] pt-6 text-meta text-ink-mute">
