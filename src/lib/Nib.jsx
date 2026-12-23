@@ -34,8 +34,8 @@ const SPRITES = {
   },
   offline: {
     pixels: {
-      r: '#d97706',
-      d: '#b45309',
+      r: '#1d6b46',
+      d: '#175a3a',
       c: '#fff9f2',
       k: '#16211b',
     },

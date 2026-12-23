@@ -1198,7 +1198,7 @@ export default function Landing() {
                   <Nib size={42} variant="online" title="Nib, online kitchen bot" />
                 </span>
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#0f766e]">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-tomato-deep">
                     Online Mode · Tomo Cloud
                   </div>
                   <h3 className="mt-0.5 font-display text-[28px] font-extrabold uppercase leading-[0.96] text-ink">
@@ -1232,7 +1232,7 @@ export default function Landing() {
                   <Nib size={42} variant="offline" title="Pom, offline kitchen chef" />
                 </span>
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#b45309]">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-basil-deep">
                     Offline Mode · Native llama.cpp
                   </div>
                   <h3 className="mt-0.5 font-display text-[28px] font-extrabold uppercase leading-[0.96] text-ink">
