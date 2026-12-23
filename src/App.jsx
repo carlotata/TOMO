@@ -1069,25 +1069,6 @@ export default function App() {
             </div>
 
             <div className="flex flex-none items-center gap-1.5">
-              {!isNativeApp() &&
-                (/Android/i.test(navigator.userAgent || '') ? (
-                  <a
-                    href="https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center rounded-md border border-cream/40 px-2.5 text-label font-bold uppercase tracking-[0.06em] text-cream transition-colors hover:bg-cream/15"
-                  >
-                    Install
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setOfflineOpen(true)}
-                    className="inline-flex min-h-11 items-center rounded-md border border-cream/40 px-2.5 text-label font-bold uppercase tracking-[0.06em] text-cream transition-colors hover:bg-cream/15"
-                  >
-                    Install
-                  </button>
-                ))}
               <button
                 type="button"
                 onClick={() => {
@@ -1124,7 +1105,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="border-t border-cream/20">
+          <div className="hidden border-t border-cream/20 sm:block">
             <div className="ui-page grid grid-cols-3 divide-x divide-cream/20 py-2 text-center">
               <div className="flex flex-col gap-0.5 px-1.5 max-[359px]:px-1">
                 <span className="font-display text-status font-extrabold tabular leading-none">
@@ -1159,7 +1140,7 @@ export default function App() {
           </p>
         </header>
 
-        <main className="ui-page grid grid-cols-1 gap-6 pb-[calc(9rem+var(--sa-bottom))] pt-5 sm:pt-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[360px_minmax(0,1fr)] lg:grid-rows-1 lg:items-stretch lg:gap-8 lg:overflow-hidden lg:pb-4 lg:pt-7">
+        <main className="ui-page grid grid-cols-1 gap-6 pb-[calc(5.25rem+var(--sa-bottom))] pt-4 sm:pt-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[360px_minmax(0,1fr)] lg:grid-rows-1 lg:items-stretch lg:gap-8 lg:overflow-hidden lg:pb-4 lg:pt-7">
           <aside
             className={`ui-panel min-w-0 flex-col lg:flex lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain ${
               mobileTab === 'kitchen' ? 'flex' : 'hidden'
@@ -1217,24 +1198,6 @@ export default function App() {
             </Suspense>
           </section>
         </main>
-
-        {mobileTab === 'kitchen' && hasAnything && (
-          <div className="fixed inset-x-0 bottom-[calc(4rem+var(--sa-bottom))] z-20 border-t border-line-strong bg-paper px-4 py-2.5 lg:hidden">
-            <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-3">
-              <p className="min-w-0 truncate text-sm font-semibold text-ink">
-                {have.size} {have.size === 1 ? 'item' : 'items'} ready for {activeChar.name}
-              </p>
-              <button
-                type="button"
-                onClick={goRecipes}
-                className="ui-btn-primary flex-none px-3 text-sm"
-              >
-                Saved meals
-                <IconArrow width={16} height={16} />
-              </button>
-            </div>
-          </div>
-        )}
 
         <nav
           aria-label="Sections"

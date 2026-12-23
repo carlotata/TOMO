@@ -139,119 +139,59 @@ export default memo(function RecipeList({
         helperName={helperName}
       />
 
-      <div className="mb-5 rounded-xl border border-line-strong bg-panel p-4 sm:p-5">
-        {ranked.length === 0 ? (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <h2 className="ui-title">Let {helperName} roll dinner</h2>
-              <p className="mt-1.5 text-sm text-ink-soft text-pretty">
-                Roll a random style or ask {helperName} for a dish.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={onRandomize} className="ui-btn-primary flex-none">
-                <IconShuffle width={16} height={16} />
-                Randomize a meal
-              </button>
-              <button type="button" onClick={onAsk} className="ui-btn-secondary">
-                Ask {helperName}
-              </button>
-            </div>
-          </div>
-        ) : topReady ? (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <h2 className="ui-title break-words">Ready when you are: {topReady.title}</h2>
-              <p className="mt-1.5 text-sm text-ink-soft text-pretty">
-                {readyNotCooked.length > 0
-                  ? `${readyNotCooked.length} saved ${readyNotCooked.length === 1 ? 'recipe is' : 'recipes are'} ready from your kitchen.`
-                  : 'All ready recipes are already cooked. Roll something new.'}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => onOpen(topReady.id)} className="ui-btn-primary">
-                Open recipe
-                <IconArrow width={16} height={16} />
-              </button>
-              <button type="button" onClick={onRandomize} className="ui-btn-secondary">
-                Randomize
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <h2 className="ui-title">
-                {hasAnything ? 'Nothing is complete yet' : 'Saved recipes wait for your kitchen'}
-              </h2>
-              <p className="mt-1.5 text-sm text-ink-soft text-pretty">
-                {hasAnything
-                  ? `Closest: ${closest?.title}. Need ${closestNames}${closest && closest.missing.length > 3 ? ', and more' : ''}.`
-                  : 'Tick your kitchen to check saved recipes against it.'}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {!hasAnything && (
-                <button type="button" onClick={onGoKitchen} className="ui-btn-primary flex-none">
-                  Open kitchen
-                </button>
-              )}
-              <button type="button" onClick={onAsk} className="ui-btn-secondary flex-none">
-                Ask {helperName}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-4 pb-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-5">
+      <div className="flex flex-col gap-3 pb-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-5">
         <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
           <h2 className="ui-heading">Recipes</h2>
-          <button
-            type="button"
-            onClick={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
-            aria-label={
-              sortOrder === 'newest'
-                ? 'Sorted newest first. Tap to sort oldest first.'
-                : 'Sorted oldest first. Tap to sort newest first.'
-            }
-            title={sortOrder === 'newest' ? 'Newest first' : 'Oldest first'}
-            className={`ui-icon-btn border transition-colors ${
-              sortOrder === 'oldest'
-                ? 'border-ink bg-ink text-cream hover:bg-ink-deep'
-                : 'border-line-strong bg-paper text-ink-soft hover:border-ink hover:text-ink'
-            }`}
-          >
-            <IconSort
-              width={18}
-              height={18}
-              className={`transition-transform duration-200 ${
-                sortOrder === 'oldest' ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-        </div>
-
-        <div className="flex w-full flex-col gap-3 sm:w-auto sm:items-end">
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={onCreate} className="ui-btn-secondary flex-1 sm:flex-none">
-              <IconPlus width={16} height={16} />
-              Add recipe
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onCreate}
+              aria-label="Add recipe"
+              title="Add recipe"
+              className="ui-icon-btn border border-line-strong bg-paper text-ink-soft transition-colors hover:border-ink hover:text-ink"
+            >
+              <IconPlus width={18} height={18} />
             </button>
             <button
               type="button"
               onClick={onRandomize}
-              className="ui-btn-secondary flex-1 sm:flex-none"
+              aria-label="Randomize a meal"
+              title="Randomize a meal"
+              className="ui-icon-btn border border-line-strong bg-paper text-ink-soft transition-colors hover:border-ink hover:text-ink"
             >
-              <IconShuffle width={16} height={16} />
-              Randomize
+              <IconShuffle width={18} height={18} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+              aria-label={
+                sortOrder === 'newest'
+                  ? 'Sorted newest first. Tap to sort oldest first.'
+                  : 'Sorted oldest first. Tap to sort newest first.'
+              }
+              title={sortOrder === 'newest' ? 'Newest first' : 'Oldest first'}
+              className={`ui-icon-btn border transition-colors ${
+                sortOrder === 'oldest'
+                  ? 'border-ink bg-ink text-cream hover:bg-ink-deep'
+                  : 'border-line-strong bg-paper text-ink-soft hover:border-ink hover:text-ink'
+              }`}
+            >
+              <IconSort
+                width={18}
+                height={18}
+                className={`transition-transform duration-200 ${
+                  sortOrder === 'oldest' ? 'rotate-180' : ''
+                }`}
+              />
             </button>
           </div>
-          <div
-            role="group"
-            aria-label="Recipe lists"
-            className="grid w-full grid-cols-3 gap-[3px] rounded-lg border border-line-strong bg-panel p-[3px] sm:w-auto"
-          >
+        </div>
+
+        <div
+          role="group"
+          aria-label="Recipe lists"
+          className="grid w-full grid-cols-3 gap-[3px] rounded-lg border border-line-strong bg-panel p-[3px] sm:w-auto"
+        >
             {TABS.map((item) => {
               const active = tab === item.id;
               return (
@@ -274,7 +214,6 @@ export default memo(function RecipeList({
               );
             })}
           </div>
-        </div>
       </div>
 
       <div id="recipe-results">

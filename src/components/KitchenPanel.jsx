@@ -1,6 +1,5 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { GROUPS, INGREDIENT_MAP, countryStaplesFor, ingredientImage } from '../lib/ingredients.js';
-import SelectMenu from './SelectMenu.jsx';
 import {
   IconChevron,
   IconClose,
@@ -51,7 +50,6 @@ export default memo(function KitchenPanel({
   onRandomize,
 }) {
   const [query, setQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
   const [groupOpen, setGroupOpen] = useState({});
   // Start on the cook's own items. An empty kitchen starts on the full list so
   // there is always something to pick.
@@ -63,14 +61,6 @@ export default memo(function KitchenPanel({
   const qLower = q.toLowerCase();
 
   const localStaples = useMemo(() => countryStaplesFor(country), [country]);
-
-  useEffect(() => {
-    if (categoryFilter === 'custom' && customItems.length === 0) {
-      setCategoryFilter('all');
-    } else if (categoryFilter === 'local' && localStaples.length === 0) {
-      setCategoryFilter('all');
-    }
-  }, [categoryFilter, customItems.length, localStaples.length]);
 
   useEffect(() => {
     if (!hasAnything && view === 'mine') setView('all');
@@ -99,10 +89,6 @@ export default memo(function KitchenPanel({
   const groups = useMemo(
     () =>
       baseGroups
-        .filter(
-          (group) =>
-            q.length > 0 || categoryFilter === 'all' || group.id === categoryFilter
-        )
         .map((group) => ({
           ...group,
           pickedCount: group.items.filter((item) => have.has(item.id)).length,
@@ -115,7 +101,7 @@ export default memo(function KitchenPanel({
           ),
         }))
         .filter((group) => group.items.length > 0),
-    [baseGroups, q.length, qLower, categoryFilter, have, mineView]
+    [baseGroups, qLower, have, mineView]
   );
 
   const exactMatch =
@@ -145,7 +131,7 @@ export default memo(function KitchenPanel({
   const isOpen = (group, index) => {
     if (q.length > 0) return true;
     if (groupOpen[group.id] !== undefined) return groupOpen[group.id];
-    if (mineView || categoryFilter !== 'all') return true;
+    if (mineView) return true;
     if (!hasAnything) return index === 0;
     return group.pickedCount > 0;
   };
@@ -161,14 +147,6 @@ export default memo(function KitchenPanel({
         )}
       </div>
 
-      <p className="mt-1.5 text-sm text-ink-mute text-pretty">
-        {!hasAnything
-          ? `Pick what you have at home. Only your picks go to ${helperName}.`
-          : mineView
-            ? `Untick an item to take it out. ${helperName} only sees what you ticked.`
-            : `Tick what you have. ${helperName} only sees what you ticked.`}
-      </p>
-
       {hasAnything && (
         <div
           role="group"
@@ -176,7 +154,7 @@ export default memo(function KitchenPanel({
           className="mt-3 grid grid-cols-2 gap-[3px] rounded-lg border border-line-strong bg-panel p-[3px]"
         >
           {[
-            { id: 'mine', label: 'My kitchen' },
+            { id: 'mine', label: `My kitchen (${have.size})` },
             { id: 'all', label: 'All ingredients' },
           ].map((item) => {
             // A search always looks at the full list, so it shows as the
@@ -251,19 +229,6 @@ export default memo(function KitchenPanel({
         </p>
       )}
 
-      <SelectMenu
-        id="kitchen-group"
-        label="Ingredient group"
-        className="mt-3"
-        value={categoryFilter}
-        onChange={setCategoryFilter}
-        options={[
-          { value: 'all', label: 'All groups' },
-          ...GROUPS.map((group) => ({ value: group.id, label: group.label })),
-          ...(customItems.length > 0 ? [{ value: 'custom', label: 'My items' }] : []),
-        ]}
-      />
-
       {!hasAnything && (
         <button
           type="button"
@@ -297,7 +262,6 @@ export default memo(function KitchenPanel({
           {groups.map((group, index) => {
             const defaultOpen =
               mineView ||
-              categoryFilter !== 'all' ||
               group.isLocal ||
               group.id === 'custom' ||
               index === 0;
@@ -491,19 +455,11 @@ export default memo(function KitchenPanel({
         </div>
       )}
 
-      <div className="mt-4 space-y-2 border-t border-line pt-3">
+      <div className="mt-4 border-t border-line pt-3">
         <button type="button" onClick={onRandomize} className="ui-btn-primary w-full">
           <IconShuffle width={17} height={17} />
           Randomize a meal
         </button>
-        <button type="button" onClick={onAsk} className="ui-btn-secondary w-full">
-          {hasAnything ? `Ask ${helperName} what to cook now` : `Ask ${helperName} for ideas`}
-        </button>
-        <p className="pt-0.5 text-sm text-ink-mute text-pretty">
-          {hasAnything
-            ? `${helperName} cooks with the items you ticked.`
-            : `List what you have, then let ${helperName} cook up an idea.`}
-        </p>
       </div>
     </div>
   );
