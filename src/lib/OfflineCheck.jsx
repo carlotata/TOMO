@@ -141,13 +141,13 @@ export default function OfflineDialog({ open = true, modelApi, onClose }) {
 
   return (
     <div
-      className={`fixed inset-0 z-[70] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] ${closing ? 'scrim-out' : 'animate-scrim-in'} sm:items-center sm:p-6`}
+      className={`fixed inset-0 z-[70] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] pt-[max(1rem,var(--sa-top))] ${closing ? 'scrim-out' : 'animate-scrim-in'} sm:items-center sm:p-6`}
       onClick={onClose}
     >
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`flex max-h-[92dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl bg-paper ${closing ? 'sheet-out' : 'animate-sheet-in'} sm:max-h-[88dvh] sm:rounded-2xl`}
+        className={`flex max-h-full w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl bg-paper ${closing ? 'sheet-out' : 'animate-sheet-in'} sm:max-h-[88dvh] sm:rounded-2xl`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="offline-title"

@@ -151,7 +151,7 @@ export default function RecipeDrawer({
         <div className="h-2 flex-none" style={{ background: accent }} aria-hidden="true" />
         <div className="flex-1 overflow-y-auto overscroll-contain">
           <header
-            className="px-3 pb-3 pt-3 sm:px-6 sm:pb-5 sm:pt-5 max-[359px]:px-3 max-[359px]:pb-3 max-[359px]:pt-3"
+            className="px-4 pb-4 pt-[max(0.75rem,var(--sa-top))] sm:px-6 sm:pb-5 sm:pt-5"
             style={{
               background: `color-mix(in srgb, ${accent} 18%, #ffffff)`,
             }}

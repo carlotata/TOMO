@@ -393,14 +393,16 @@ function IdeasRail({ ideas, loading, error, onGetIdeas, onUseIdea, helperName = 
                   {idea.ingredients.join(', ')}
                 </p>
               )}
-              <button
-                type="button"
-                onClick={() => onUseIdea(idea)}
-                className="ui-btn-secondary mt-3 w-full"
-              >
-                Cook this
-                <IconArrow width={15} height={15} />
-              </button>
+              <div className="mt-auto pt-3">
+                <button
+                  type="button"
+                  onClick={() => onUseIdea(idea)}
+                  className="ui-btn-secondary w-full"
+                >
+                  Cook this
+                  <IconArrow width={15} height={15} />
+                </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -529,7 +531,7 @@ function RecipeRow({
           if (onLongPress) event.preventDefault();
         }}
         style={{ WebkitTouchCallout: 'none' }}
-        className={`grid w-full select-none grid-cols-[48px_minmax(0,1fr)_auto] items-start gap-3 px-1.5 py-4 text-left transition-colors focus-visible:outline-offset-[-2px] sm:grid-cols-[52px_minmax(0,1fr)_auto] sm:gap-4 sm:px-2.5 ${
+        className={`grid w-full select-none grid-cols-[48px_minmax(0,1fr)_auto] items-start gap-3 px-2.5 py-4 text-left transition-colors focus-visible:outline-offset-[-2px] sm:grid-cols-[52px_minmax(0,1fr)_auto] sm:gap-4 sm:px-3 ${
           inCookedTab
             ? 'bg-transparent hover:bg-panel'
             : showMatch && ready
@@ -603,7 +605,7 @@ function RecipeRow({
               <span className="mx-px text-status text-ink-mute">/</span>
               <span className="text-status text-ink-mute">{recipe.total}</span>
             </span>
-            <span className="inline-flex gap-[3px]" aria-hidden="true">
+            <span className="inline-flex max-w-[84px] flex-wrap justify-end gap-[3px] sm:max-w-[110px]" aria-hidden="true">
               {recipe.ingredients.map((id, index) => (
                 <span
                   key={`${id}-${index}`}

@@ -42,7 +42,7 @@ export default function Randomizer({
 
   return (
     <div
-      className={`fixed inset-0 z-[65] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] ${closing ? 'scrim-out' : 'animate-scrim-in'} sm:items-center sm:p-6`}
+      className={`fixed inset-0 z-[65] flex items-end justify-center bg-scrim pb-[var(--sa-bottom)] pt-[max(1rem,var(--sa-top))] ${closing ? 'scrim-out' : 'animate-scrim-in'} sm:items-center sm:p-6`}
       onClick={onClose}
     >
       <form
@@ -52,7 +52,7 @@ export default function Randomizer({
         aria-modal="true"
         aria-labelledby="randomizer-title"
         onSubmit={submit}
-        className={`flex max-h-[92dvh] w-full max-w-[520px] flex-col overflow-hidden rounded-t-2xl bg-paper ${closing ? 'sheet-out' : 'animate-sheet-in'} sm:rounded-2xl`}
+        className={`flex max-h-full w-full max-w-[520px] flex-col overflow-hidden rounded-t-2xl bg-paper ${closing ? 'sheet-out' : 'animate-sheet-in'} sm:max-h-[88dvh] sm:rounded-2xl`}
         onClick={(event) => event.stopPropagation()}
       >
         <header className="flex flex-none items-center gap-3 border-b border-line bg-panel px-4 py-3 sm:px-5">
