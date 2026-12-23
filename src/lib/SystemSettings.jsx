@@ -315,8 +315,8 @@ export default function SystemSettings({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`absolute inset-x-0 bottom-0 flex w-full origin-top flex-col overflow-hidden bg-paper sm:bottom-auto sm:left-auto sm:mx-0 sm:w-[440px] sm:rounded-b-2xl sm:border-x sm:border-b sm:border-line-strong sm:shadow-[0_28px_48px_-24px_var(--color-drawer-shadow)] ${
-          closing ? 'landing-menu-out sm:menu-panel-out' : 'landing-menu sm:menu-panel'
+        className={`absolute inset-x-0 bottom-0 flex w-full origin-top flex-col overflow-hidden bg-paper will-change-transform sm:bottom-auto sm:left-auto sm:mx-0 sm:w-[440px] sm:rounded-b-2xl sm:border-x sm:border-b sm:border-line-strong sm:shadow-[0_28px_48px_-24px_var(--color-drawer-shadow)] ${
+          closing ? 'menu-panel-out' : 'menu-panel'
         }`}
         style={{
           top: topOffset,
@@ -327,8 +327,11 @@ export default function SystemSettings({
         aria-labelledby="system-settings-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="flex flex-none items-center gap-3 border-b border-line bg-panel px-4 py-3">
-          <h2 id="system-settings-title" className="ui-title min-w-0 flex-1">
+        <header className="on-tomato flex flex-none items-center gap-3 border-t border-cream/20 bg-tomato px-4 py-2.5 text-cream">
+          <h2
+            id="system-settings-title"
+            className="min-w-0 flex-1 font-display text-title font-bold uppercase leading-[1.05] tracking-[0.02em] text-cream"
+          >
             Menu
           </h2>
         </header>

@@ -35,6 +35,8 @@ const Onboarding = lazy(loadOnboarding);
 // Warm the overlay chunks after first paint so the first tap opens at once,
 // without making boot wait for them.
 function preloadOverlayChunks() {
+  import('./lib/SystemSettings.jsx').catch(() => {});
+  import('./lib/ChatPanel.jsx').catch(() => {});
   import('./components/RecipeDrawer.jsx').catch(() => {});
   import('./components/QuickActions.jsx').catch(() => {});
   import('./components/ConfirmDialog.jsx').catch(() => {});

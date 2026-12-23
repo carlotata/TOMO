@@ -301,17 +301,17 @@ export default memo(function KitchenPanel({
                 </span>
               </button>
               {open && (
-              <div className="mt-2 pb-1 grid grid-cols-3 gap-2">
+              <div className="mt-2 grid grid-cols-4 gap-1.5 pb-1 sm:grid-cols-3 sm:gap-2">
                 {group.items.map((item) => {
                   const picked = have.has(item.id);
                   const custom = group.id === 'custom' || Boolean(item.isCustom);
                   return (
-                    <div key={item.id} className="relative h-[104px]">
+                    <div key={item.id} className="relative h-[82px] sm:h-[96px]">
                       <button
                         type="button"
                         aria-pressed={picked}
                         onClick={() => onToggle(item.id)}
-                        className={`flex h-full w-full flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg border px-1.5 py-2 text-center transition-colors active:scale-[0.98] ${
+                        className={`flex h-full w-full flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border px-1 py-1.5 text-center transition-colors active:scale-[0.98] sm:gap-1.5 sm:px-1.5 sm:py-2 ${
                           picked
                             ? 'border-basil bg-basil-tint shadow-[inset_0_0_0_1px_var(--color-basil)] hover:bg-basil-tint-hover'
                             : 'border-line-strong bg-paper hover:border-ink'
@@ -319,16 +319,16 @@ export default memo(function KitchenPanel({
                       >
                         {custom ? (
                           <span
-                            className="grid size-12 flex-none place-items-center rounded-lg bg-panel font-display text-title font-extrabold uppercase leading-none text-ink-deep"
+                            className="grid size-9 flex-none place-items-center rounded-lg bg-panel font-display text-status font-extrabold uppercase leading-none text-ink-deep sm:size-11 sm:text-title"
                             aria-hidden="true"
                           >
                             {item.name.trim().charAt(0) || '?'}
                           </span>
                         ) : (
-                          <IngredientImage id={item.id} name={item.name} className="size-12" />
+                          <IngredientImage id={item.id} name={item.name} className="size-9 sm:size-11" />
                         )}
                         <span
-                          className={`line-clamp-2 w-full break-words text-[12px] leading-tight ${
+                          className={`line-clamp-2 w-full break-words text-[11px] leading-tight sm:text-[12px] ${
                             picked ? 'font-bold text-ink' : 'font-semibold text-ink-soft'
                           }`}
                         >
