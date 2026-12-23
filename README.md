@@ -32,6 +32,16 @@ image tiles.
 
 ## Promo video
 
+### 16:9 Widescreen Walkthrough
+
+[`video/out/tomo-mograph-v2-16x9.mp4`](video/out/tomo-mograph-v2-16x9.mp4) (`16:9` motion-graphics walkthrough):
+
+<video src="https://github.com/carlotata/TOMO/raw/main/video/out/tomo-mograph-v2-16x9.mp4" controls width="720"></video>
+
+Download: [tomo-mograph-v2-16x9.mp4](https://github.com/carlotata/TOMO/raw/main/video/out/tomo-mograph-v2-16x9.mp4)
+
+### 30-second vertical promo
+
 A 30-second vertical video (`1080x1920`, 30 fps, 900 frames) lives in
 [`video/out/tomo-promo.mp4`](video/out/tomo-promo.mp4). It uses the Remotion
 scenes in `video/src/scenes/`, the real Nib sprite and ingredient pictures, a

@@ -30,8 +30,7 @@ import {
 const APK_URL =
   'https://github.com/carlotata/TOMO/releases/download/apk/tomo.apk';
 const RELEASE_URL = 'https://github.com/carlotata/TOMO/releases/tag/apk';
-const PROMO_VIDEO_URL =
-  'https://github.com/carlotata/TOMO/raw/main/video/out/tomo-promo.mp4';
+const PROMO_VIDEO_URL = '/tomo-mograph-v2-16x9.mp4';
 
 function enterApp() {
   try {
@@ -1008,6 +1007,35 @@ export default function Landing() {
           </div>
         </section>
 
+        {/* #PROMO: INLINE 16:9 VIDEO SHOWCASE */}
+        <section
+          id="promo"
+          aria-labelledby="promo-sec-title"
+          className="reveal-sec ui-page scroll-mt-20 pt-9 sm:pt-12"
+        >
+          <p className="text-[11px] font-bold uppercase tracking-[0.09em] text-tomato-deep">
+            See Tomo in action
+          </p>
+          <h2
+            id="promo-sec-title"
+            className="mt-1 font-display text-[32px] font-extrabold uppercase leading-[0.96] tracking-[0.015em] text-ink sm:text-[40px]"
+          >
+            Watch the walkthrough
+          </h2>
+          <p className="mt-1.5 max-w-[58ch] text-body text-ink-mute text-pretty">
+            From ticking your shelf to cooking dinner — online with Nib or offline with Pom.
+          </p>
+          <div className="mt-5 overflow-hidden rounded-2xl border-[2.5px] border-ink bg-ink shadow-[8px_8px_0_var(--color-ink)] max-[639px]:shadow-[5px_5px_0_var(--color-ink)]">
+            <video
+              src={PROMO_VIDEO_URL}
+              controls
+              playsInline
+              preload="metadata"
+              className="block aspect-video w-full bg-ink"
+            />
+          </div>
+        </section>
+
         {/* #DEMO: INTERACTIVE KITCHEN WORKBENCH */}
         <section
           id="demo"
@@ -1435,11 +1463,10 @@ export default function Landing() {
               <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
                 <a
                   href={PROMO_VIDEO_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  download="tomo-mograph-v2-16x9.mp4"
                   className="ui-link"
                 >
-                  Open original MP4 on GitHub
+                  Download MP4
                 </a>
                 <button
                   type="button"
