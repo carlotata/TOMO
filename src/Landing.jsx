@@ -21,7 +21,6 @@ import {
   IconGrid,
   IconKitchen,
   IconList,
-  IconPlay,
   IconShuffle,
 } from './lib/icons.jsx';
 
@@ -307,17 +306,30 @@ export default function Landing() {
   }, []);
 
   const [downloading, setDownloading] = useState(false);
-  const [downloadCount, setDownloadCount] = useState(null);
+  const [downloadCount, setDownloadCount] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('tomo:apk-downloads');
+      const parsed = saved === null ? NaN : Number(saved);
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
     let alive = true;
     const loadDownloads = async () => {
       try {
-        const res = await fetch('/api/downloads', { cache: 'no-store' });
+        const res = await fetch('/api/downloads');
         if (!res.ok) return;
         const data = await res.json();
         if (alive && data?.ok && typeof data.downloads === 'number') {
           setDownloadCount(data.downloads);
+          try {
+            window.localStorage.setItem('tomo:apk-downloads', String(data.downloads));
+          } catch {
+            // Storage can be blocked.
+          }
         }
       } catch {
         // Live count is optional when offline or unreachable.
@@ -761,26 +773,13 @@ export default function Landing() {
                   <span>Free · Local-first</span>
                   {typeof downloadCount === 'number' && (
                     <span
-                      className="inline-flex items-center gap-1.5 rounded border border-line-strong bg-paper px-2 py-0.5 text-[12px] font-bold tabular text-ink"
-                      title="Live Android APK download count from GitHub Releases"
+                      className="inline-flex items-center rounded border border-line-strong bg-paper px-2 py-0.5 text-[12px] font-bold tabular text-ink"
+                      title="Android APK download count from GitHub Releases"
                     >
-                      <span
-                        className="inline-block size-2 rounded-full bg-basil animate-pulse"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        <CountUpNumber target={downloadCount} pad={1} />{' '}
-                        {downloadCount === 1 ? 'APK download' : 'APK downloads'}
-                      </span>
+                      <CountUpNumber target={downloadCount} pad={1} />{' '}
+                      {downloadCount === 1 ? 'APK download' : 'APK downloads'}
                     </span>
                   )}
-                  <a
-                    href="#promo"
-                    className="inline-flex min-h-9 items-center gap-1.5 font-bold text-tomato-deep underline decoration-[1.5px] underline-offset-[3px] transition-colors hover:text-ink"
-                  >
-                    <IconPlay width={13} height={13} />
-                    Watch promo
-                  </a>
                   {!native && (
                     <a
                       href={RELEASE_URL}
@@ -1392,17 +1391,11 @@ export default function Landing() {
                 </p>
                 {typeof downloadCount === 'number' && (
                   <span
-                    className="inline-flex items-center gap-1.5 rounded border border-line-strong bg-paper px-2.5 py-1 text-[12px] font-bold tabular text-ink"
+                    className="inline-flex items-center rounded border border-line-strong bg-paper px-2.5 py-1 text-[12px] font-bold tabular text-ink"
                     aria-live="polite"
                   >
-                    <span
-                      className="inline-block size-2 rounded-full bg-basil animate-pulse"
-                      aria-hidden="true"
-                    />
-                    <span>
-                      Live: {downloadCount.toLocaleString()}{' '}
-                      {downloadCount === 1 ? 'download' : 'downloads'}
-                    </span>
+                    {downloadCount.toLocaleString()}{' '}
+                    {downloadCount === 1 ? 'download' : 'downloads'}
                   </span>
                 )}
               </div>
