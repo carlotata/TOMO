@@ -1,5 +1,6 @@
 import { Component, lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Analytics } from '@vercel/analytics/react';
 import Nib from './lib/Nib.jsx';
 import Splash from './lib/Splash.jsx';
 import { isNativeApp } from './lib/platform.js';
@@ -107,6 +108,7 @@ createRoot(document.getElementById('root')).render(
           <App />
         </Suspense>
       )}
+      <Analytics />
     </AppErrorBoundary>
   </StrictMode>
 );
