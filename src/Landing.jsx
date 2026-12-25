@@ -307,6 +307,31 @@ export default function Landing() {
   }, []);
 
   const [downloading, setDownloading] = useState(false);
+  const [downloadCount, setDownloadCount] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    const loadDownloads = async () => {
+      try {
+        const res = await fetch('/api/downloads', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (alive && data?.ok && typeof data.downloads === 'number') {
+          setDownloadCount(data.downloads);
+        }
+      } catch {
+        // Live count is optional when offline or unreachable.
+      }
+    };
+    loadDownloads();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') loadDownloads();
+    }, 60_000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, []);
   const [heroMode, setHeroMode] = useState('online');
   const [heroHave, setHeroHave] = useState(() => new Set(['egg', 'rice', 'garlic', 'tomato']));
   const [heroStyle, setHeroStyle] = useState('stir-fry');
@@ -464,6 +489,7 @@ export default function Landing() {
 
   const handleDownload = () => {
     setDownloading(true);
+    setDownloadCount((count) => (typeof count === 'number' ? count + 1 : count));
     window.setTimeout(() => setDownloading(false), 6000);
   };
 
@@ -733,6 +759,21 @@ export default function Landing() {
 
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-ink-mute">
                   <span>Free · Local-first</span>
+                  {typeof downloadCount === 'number' && (
+                    <span
+                      className="inline-flex items-center gap-1.5 rounded border border-line-strong bg-paper px-2 py-0.5 text-[12px] font-bold tabular text-ink"
+                      title="Live Android APK download count from GitHub Releases"
+                    >
+                      <span
+                        className="inline-block size-2 rounded-full bg-basil animate-pulse"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        <CountUpNumber target={downloadCount} pad={1} />{' '}
+                        {downloadCount === 1 ? 'APK download' : 'APK downloads'}
+                      </span>
+                    </span>
+                  )}
                   <a
                     href="#promo"
                     className="inline-flex min-h-9 items-center gap-1.5 font-bold text-tomato-deep underline decoration-[1.5px] underline-offset-[3px] transition-colors hover:text-ink"
@@ -1345,9 +1386,26 @@ export default function Landing() {
             className="reveal-sec ui-page scroll-mt-20 pt-9 sm:pt-12"
           >
             <div className="rounded-2xl border-[1.5px] border-line-strong bg-panel p-5 sm:p-6">
-              <p className="text-[11px] font-bold uppercase tracking-[0.09em] text-tomato-deep">
-                Website and Android App
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-bold uppercase tracking-[0.09em] text-tomato-deep">
+                  Website and Android App
+                </p>
+                {typeof downloadCount === 'number' && (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded border border-line-strong bg-paper px-2.5 py-1 text-[12px] font-bold tabular text-ink"
+                    aria-live="polite"
+                  >
+                    <span
+                      className="inline-block size-2 rounded-full bg-basil animate-pulse"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      Live: {downloadCount.toLocaleString()}{' '}
+                      {downloadCount === 1 ? 'download' : 'downloads'}
+                    </span>
+                  </span>
+                )}
+              </div>
               <h2
                 id="install-title"
                 className="mt-1 font-display text-[32px] font-extrabold uppercase leading-[0.96] tracking-[0.015em] text-ink sm:text-[40px]"

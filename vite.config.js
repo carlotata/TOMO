@@ -4,6 +4,7 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { POST as chatPost } from './api/chat.js';
+import { GET as downloadsGet } from './api/downloads.js';
 
 const BUILD_ID = new Date().toISOString().replace(/[:.]/g, '-');
 const BUILD_TIME = Date.now();
@@ -206,13 +207,34 @@ function chatDevProxy(env) {
       res.end(JSON.stringify({ error: 'proxy_error' }));
     });
   };
+  const handleDownloads = (req, res) => {
+    if (req.method !== 'GET') {
+      res.statusCode = 405;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ error: 'method_not_allowed' }));
+      return;
+    }
+    (async () => {
+      const request = new Request('http://127.0.0.1/api/downloads', { method: 'GET' });
+      const response = await downloadsGet(request);
+      res.statusCode = response.status;
+      res.setHeader('content-type', response.headers.get('content-type') || 'application/json');
+      res.setHeader('cache-control', 'no-store');
+      res.end(await response.text());
+    })().catch(() => {
+      if (!res.headersSent) res.statusCode = 500;
+      res.end(JSON.stringify({ ok: false, downloads: null, error: 'proxy_error' }));
+    });
+  };
   return {
     name: 'tomo-chat-proxy',
     configureServer(server) {
       server.middlewares.use('/api/chat', handle);
+      server.middlewares.use('/api/downloads', handleDownloads);
     },
     configurePreviewServer(server) {
       server.middlewares.use('/api/chat', handle);
+      server.middlewares.use('/api/downloads', handleDownloads);
     },
   };
 }

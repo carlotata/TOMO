@@ -56,6 +56,7 @@ export default function ChatPanel({
   genState,
   onAsk,
   onRetry,
+  onContinue,
   onStop,
   onClose,
   onSaveRecipe,
@@ -384,16 +385,27 @@ export default function ChatPanel({
                   )}
 
                   {!streaming && (
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-0.5 text-label font-semibold text-ink-mute">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 pl-0.5 text-label font-semibold text-ink-mute">
                       <span>
                         {sourceLabel(message.source, messageChar)}
                         {timeLabel ? ` · ${timeLabel}` : ''}
                       </span>
-                      {message.retryable && onRetry && (
+                      {message.incomplete && onContinue && (
                         <button
                           type="button"
-                          onClick={onRetry}
-                          className="ui-link text-label"
+                          onClick={onContinue}
+                          disabled={busy}
+                          className="ui-btn-primary !min-h-8 !px-2.5 !text-xs disabled:opacity-50"
+                        >
+                          Continue
+                        </button>
+                      )}
+                      {(message.retryable || message.incomplete) && onRetry && (
+                        <button
+                          type="button"
+                          onClick={() => onRetry(message)}
+                          disabled={busy}
+                          className="ui-btn-secondary !min-h-8 !px-2.5 !text-xs disabled:opacity-50"
                         >
                           Retry
                         </button>

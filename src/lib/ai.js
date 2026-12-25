@@ -24,6 +24,7 @@ export function systemPrompt({ country = '', servings = DEFAULT_SERVINGS } = {})
     : 'The cook has not set a country yet. Ask or pick a cooking style that fits the ingredients.';
   return (
     'You are Nib, the warm, upbeat cooking helper inside Tomo. Chat like a friendly kitchen friend: short, clear, practical, never stiff or robotic. ' +
+    'IMPORTANT: Only write a recipe or meal suggestion when the cook actually asks for a recipe, meal idea, or what to cook. If the cook is greeting you, chatting casually, thanking you, or asking a quick question (like a swap, tip, timing, or follow-up), reply naturally in 1 to 3 short sentences with NO recipe format and NO LEARN line. ' +
     `${place} ` +
     `The cook usually cooks for ${people} ${people === 1 ? 'person' : 'people'}; make that the default servings and scale every amount to it unless the cook asks for another number. ` +
     'To match recipes against the kitchen, ticked ingredients count as at home. If the cook asks what to cook with specific ingredients, treat those ingredients as available. Treat other ingredients as missing unless they are in the kitchen list. ' +
@@ -34,7 +35,8 @@ export function systemPrompt({ country = '', servings = DEFAULT_SERVINGS } = {})
     'When you give a full new recipe, add one hidden LEARN line at the very end of your answer, on its own line, never inside a sentence. Use exactly this one-line JSON shape and make sure the JSON is valid: ' +
     `${LEARN_FORMAT} ` +
     'The steps inside LEARN must be the same detailed steps you show the cook, with times and amounts. Put at most 2 LEARN lines per answer and only at the end. List ingredients using names from the kitchen list or basics (salt, black pepper, cooking oil, vinegar, soy sauce, garlic, onion). ' +
-    'Never mention LEARN, JSON or hidden notes in the visible answer. The LEARN line is hidden from the cook and saved on their device.'
+    'Never mention LEARN, JSON or hidden notes in the visible answer. The LEARN line is hidden from the cook and saved on their device. ' +
+    'If the cook shares a lasting preference, dislike, allergy, or kitchen tool (such as "I have an air fryer" or "I hate cilantro"), you may add one short hidden line at the very end: REMEMBER: <short fact under 60 chars>. Never mention REMEMBER in the visible answer.'
   );
 }
 
@@ -47,6 +49,7 @@ export function localSystemPrompt({
   country = '',
   servings = DEFAULT_SERVINGS,
   dietary = [],
+  memory = [],
   kitchen = '',
   randomStyle = '',
   name = 'Pom',
@@ -59,6 +62,10 @@ export function localSystemPrompt({
     Array.isArray(dietary) && dietary.length > 0
       ? `Dietary rules (strict): ${dietary.join(', ')}. Never suggest ingredients that break these. `
       : '';
+  const memoryLine =
+    Array.isArray(memory) && memory.length > 0
+      ? `Cook memory: ${memory.join('; ')}. `
+      : '';
   const kitchenLine = kitchen ? `Kitchen: ${kitchen}. ` : '';
   const randomLine = randomStyle
     ? `Randomizer style: ${randomStyle}. Pick ONE meal in this style. Do not ask questions and do not give a menu. `
@@ -68,11 +75,13 @@ export function localSystemPrompt({
     `${place} ` +
     `Cook for ${people} ${people === 1 ? 'person' : 'people'}. ` +
     dietLine +
+    memoryLine +
     kitchenLine +
     randomLine +
     'Answer cooking questions warmly in plain text (no markdown, no asterisks). ' +
-    'STRICT KITCHEN RULE: Only use ingredients listed in Kitchen (plus water). Do NOT add any ingredient that is not in Kitchen, unless the cook explicitly names it. If Kitchen is empty or too short for a full dish, say what is missing instead of inventing ingredients. ' +
-    'When you suggest a meal or recipe, follow this layout:\n' +
+    'IMPORTANT: Only give a recipe when the cook asks for a recipe, dish, or what to cook. If the cook is just saying hi, thanking you, or asking a general question (like swaps, tips, or timing), reply naturally in 1 to 3 short sentences with NO recipe layout and NO LEARN line. ' +
+    'STRICT KITCHEN RULE (when giving a recipe): Only use ingredients listed in Kitchen (plus water). Do NOT add any ingredient that is not in Kitchen, unless the cook explicitly names it. If Kitchen is empty or too short for a full dish, say what is missing instead of inventing ingredients. ' +
+    'ONLY when you suggest a meal or recipe, follow this layout:\n' +
     `Dish Name\n` +
     `Serves: ${people}\n` +
     'Ingredients: comma-separated list with amounts\n' +
@@ -114,6 +123,7 @@ export function buildPrompt({
   country = '',
   servings = DEFAULT_SERVINGS,
   dietary = [],
+  memory = [],
   randomStyle = '',
   nameOf = defaultNameOf,
 }) {
@@ -124,6 +134,9 @@ export function buildPrompt({
     lines.push(
       `Dietary rules (strict): ${dietary.join(', ')}. Never include ingredients that break these.`
     );
+  }
+  if (Array.isArray(memory) && memory.length > 0) {
+    lines.push(`Cook's persistent memory: ${memory.join('; ')}.`);
   }
   lines.push(
     `Cooking for: ${people} ${people === 1 ? 'person' : 'people'}. Set servings to ${people} and scale the amounts unless the cook says otherwise.`
@@ -163,6 +176,7 @@ export function buildLocalMessages({
   country = '',
   servings = DEFAULT_SERVINGS,
   dietary = [],
+  memory = [],
   randomStyle = '',
   nameOf = defaultNameOf,
   character = 'Pom',
@@ -178,6 +192,7 @@ export function buildLocalMessages({
     country,
     servings: people,
     dietary,
+    memory,
     name: character,
   });
   const userLines = [];
@@ -189,7 +204,7 @@ export function buildLocalMessages({
   userLines.push(`Kitchen: ${kitchen}.`);
   if (haveNames.length > 0) {
     userLines.push(
-      'Rule: Use ONLY the Kitchen ingredients above (plus water). Do not add unlisted ingredients.'
+      'Rule (only if suggesting a recipe): Use ONLY the Kitchen ingredients above (plus water). If the cook is not asking for a recipe, just answer their message directly.'
     );
   }
   userLines.push(`Cook: ${text}`);
@@ -224,15 +239,13 @@ export function buildLocalMessages({
     expected = role === 'assistant' ? 'user' : 'assistant';
   }
   turns.reverse();
-  // Keep the window start steady between trims so WebLLM sees the same
-  // conversation prefix on the next turn and reuses its KV cache. The window
-  // grows to 12 turns (6 exchanges), then drops to 8 and grows again. Dropping
-  // a block of 6 every 3 exchanges is far fewer cache resets than sliding one
-  // message at a time, and leaves room in the 4k context for the answer.
+  // Keep the local history window compact (up to 6 turns / 3 exchanges,
+  // dropping to 4) so mobile CPU prompt prefill stays fast while persistent
+  // memory carries long-term cook preferences.
   const turnCount = turns.length;
   let start = 0;
-  if (turnCount > 12) {
-    start = Math.floor((turnCount - 8) / 6) * 6;
+  if (turnCount > 6) {
+    start = Math.floor((turnCount - 4) / 2) * 2;
     if (start < 0) start = 0;
   }
   const recentTurns = turns.slice(start);
@@ -247,15 +260,31 @@ export function buildLocalMessages({
   ];
 }
 
-// Cuts anything from the first hidden LEARN marker onward, so raw JSON never
-// reaches the chat bubble, even while the answer is streaming.
+// Cuts anything from the first hidden LEARN or REMEMBER marker onward, so
+// raw JSON or memory tags never reach the chat bubble, even while streaming.
 function stripLearn(raw) {
   const text = String(raw || '').replace(/\r/g, '');
-  // Small models sometimes drop the colon after LEARN or open the JSON
-  // without a colon. Require either a colon or an opening brace so the word
-  // "learn" in normal text is never cut.
-  const match = text.match(/\bLEARN\b\s*(?::|\{)/i);
-  return match && match.index !== undefined ? text.slice(0, match.index) : text;
+  const learnMatch = text.match(/\bLEARN\b\s*(?::|\{)/i);
+  const rememberMatch = text.match(/(?:^|\n)\s*REMEMBER\s*:/i);
+  let cut = text.length;
+  if (learnMatch && learnMatch.index !== undefined) cut = Math.min(cut, learnMatch.index);
+  if (rememberMatch && rememberMatch.index !== undefined) cut = Math.min(cut, rememberMatch.index);
+  return text.slice(0, cut);
+}
+
+// Extracts up to 3 hidden REMEMBER: <fact> notes from a raw model answer.
+export function extractMemories(raw) {
+  const text = String(raw || '').replace(/\r/g, '');
+  const found = [];
+  const regex = /(?:^|\n)\s*REMEMBER\s*:\s*([^\n]+)/gi;
+  let match;
+  while ((match = regex.exec(text)) && found.length < 3) {
+    const fact = match[1].replace(/[*#`_]/g, '').trim().slice(0, 80);
+    if (fact && !found.some((item) => item.toLowerCase() === fact.toLowerCase())) {
+      found.push(fact);
+    }
+  }
+  return found;
 }
 
 // Turns raw model text into clean display paragraphs. LEARN lines are hidden.

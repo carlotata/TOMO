@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFocusTrap } from '../lib/useFocusTrap.js';
 import {
   addCookTimerMinute,
+  extractStepDurations,
   formatClock,
   pauseCookTimer,
   resetCookTimer,
@@ -39,26 +40,7 @@ function formatDateTime(value) {
   });
 }
 
-// Extracts the first duration mentioned in a method step (e.g. "3 minutes",
-// "10-12 min", "30 seconds", "1 hour") so the cook can start a step timer.
-function extractStepDuration(step) {
-  const match = String(step || '').match(
-    /\b(\d+)(?:\s*(?:-|–|to)\s*(\d+))?\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b/i
-  );
-  if (!match) return null;
-  const low = Number(match[1]);
-  const high = match[2] ? Number(match[2]) : low;
-  const amount = Number.isFinite(high) && high > 0 ? high : low;
-  if (!Number.isFinite(amount) || amount <= 0) return null;
-  const unit = match[3].toLowerCase();
-  if (unit.startsWith('h')) {
-    return { seconds: amount * 3600, label: `${amount} hr` };
-  }
-  if (unit.startsWith('s')) {
-    return { seconds: amount, label: `${amount} sec` };
-  }
-  return { seconds: amount * 60, label: `${amount} min` };
-}
+// Multi-duration extraction lives in cookTimer.js (extractStepDurations).
 
 export default function RecipeDrawer({
   recipe,
@@ -103,35 +85,53 @@ export default function RecipeDrawer({
   };
   const created = formatDate(recipe.createdAt);
   const cooked = Boolean(cookedAt);
-  const stepDurations = recipe.steps.map(extractStepDuration);
-  const timedSteps = stepDurations
-    .map((duration, index) => (duration ? { index, ...duration } : null))
-    .filter(Boolean);
-  const defaultTarget = timedSteps[0]
-    ? {
-        stepIndex: timedSteps[0].index,
-        seconds: timedSteps[0].seconds,
-        label: `Step ${timedSteps[0].index + 1} · ${timedSteps[0].label}`,
-      }
-    : {
-        stepIndex: -1,
-        seconds: Math.max(1, recipe.time || 1) * 60,
-        label: `Recipe · ${recipe.time} min`,
-      };
+  const stepDurations = recipe.steps.map(extractStepDurations);
+  const timedQueue = [];
+  stepDurations.forEach((durations, index) => {
+    durations.forEach((duration, subIndex) => {
+      const label =
+        durations.length > 1
+          ? `Step ${index + 1} (${subIndex + 1}/${durations.length}) · ${duration.label}`
+          : `Step ${index + 1} · ${duration.label}`;
+      timedQueue.push({
+        stepIndex: index,
+        subIndex,
+        seconds: duration.seconds,
+        label,
+        shortLabel: duration.label,
+      });
+    });
+  });
+  const defaultTarget = timedQueue[0] || {
+    stepIndex: -1,
+    subIndex: 0,
+    seconds: Math.max(1, recipe.time || 1) * 60,
+    label: `Recipe · ${recipe.time} min`,
+    shortLabel: `${recipe.time} min`,
+  };
   const timerForThis = timer && timer.recipeId === recipe.id;
   const timerSeconds = timerForThis ? timer.remaining : defaultTarget.seconds;
-  const nextTimedStep =
+  const currentQueueIndex =
     timerForThis && timer.stepIndex >= 0
-      ? timedSteps.find((item) => item.index > timer.stepIndex) || null
+      ? timedQueue.findIndex(
+          (item) =>
+            item.stepIndex === timer.stepIndex &&
+            item.subIndex === (timer.subIndex || 0)
+        )
+      : -1;
+  const nextTimedItem =
+    currentQueueIndex >= 0 && currentQueueIndex + 1 < timedQueue.length
+      ? timedQueue[currentQueueIndex + 1]
       : null;
 
-  const startStepTimer = (stepIndex, seconds, label) =>
+  const startStepTimer = (stepIndex, seconds, label, subIndex = 0) =>
     startCookTimer({
       recipeId: recipe.id,
       title: recipe.title,
       seconds,
       stepLabel: label,
       stepIndex,
+      subIndex,
     });
 
   return (
@@ -304,7 +304,7 @@ export default function RecipeDrawer({
             <h3 className="ui-title mt-5 max-[359px]:mt-4">Method</h3>
             <ol className="mt-2.5 list-none border-t border-line p-0">
               {recipe.steps.map((step, index) => {
-                const duration = stepDurations[index];
+                const durations = stepDurations[index] || [];
                 const isThisStep = timerForThis && timer.stepIndex === index && !timer.done;
                 return (
                   <li
@@ -323,40 +323,56 @@ export default function RecipeDrawer({
                       <span className="block break-words pt-0.5 text-body leading-[1.55] text-ink-soft text-pretty">
                         {step}
                       </span>
-                      {duration && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (isThisStep && timer.running) pauseCookTimer();
-                            else if (isThisStep && !timer.running) resumePausedCookTimer();
-                            else
-                              startStepTimer(
-                                index,
-                                duration.seconds,
-                                `Step ${index + 1} · ${duration.label}`
-                              );
-                          }}
-                          className={`mt-2 !min-h-9 !px-2.5 !text-sm ${
-                            isThisStep ? 'ui-btn-primary' : 'ui-btn-secondary'
-                          }`}
-                        >
-                          {isThisStep && timer.running ? (
-                            <>
-                              <IconPause width={13} height={13} />
-                              Timing · {formatClock(timer.remaining)}
-                            </>
-                          ) : isThisStep ? (
-                            <>
-                              <IconPlay width={13} height={13} />
-                              Paused · {formatClock(timer.remaining)}
-                            </>
-                          ) : (
-                            <>
-                              <IconTimer width={14} height={14} />
-                              Start {duration.label} timer
-                            </>
-                          )}
-                        </button>
+                      {durations.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {durations.map((duration, subIndex) => {
+                            const isThisSub =
+                              isThisStep && (timer.subIndex || 0) === subIndex;
+                            const stepLabel =
+                              durations.length > 1
+                                ? `Step ${index + 1} (${subIndex + 1}/${durations.length}) · ${duration.label}`
+                                : `Step ${index + 1} · ${duration.label}`;
+                            return (
+                              <button
+                                key={subIndex}
+                                type="button"
+                                onClick={() => {
+                                  if (isThisSub && timer.running) pauseCookTimer();
+                                  else if (isThisSub && !timer.running) resumePausedCookTimer();
+                                  else
+                                    startStepTimer(
+                                      index,
+                                      duration.seconds,
+                                      stepLabel,
+                                      subIndex
+                                    );
+                                }}
+                                className={`!min-h-9 !px-2.5 !text-sm ${
+                                  isThisSub ? 'ui-btn-primary' : 'ui-btn-secondary'
+                                }`}
+                              >
+                                {isThisSub && timer.running ? (
+                                  <>
+                                    <IconPause width={13} height={13} />
+                                    Timing · {formatClock(timer.remaining)}
+                                  </>
+                                ) : isThisSub ? (
+                                  <>
+                                    <IconPlay width={13} height={13} />
+                                    Paused · {formatClock(timer.remaining)}
+                                  </>
+                                ) : (
+                                  <>
+                                    <IconTimer width={14} height={14} />
+                                    {durations.length > 1
+                                      ? `Timer ${subIndex + 1} · ${duration.label}`
+                                      : `Start ${duration.label} timer`}
+                                  </>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
                       )}
                     </div>
                   </li>
@@ -453,7 +469,8 @@ export default function RecipeDrawer({
                     startStepTimer(
                       defaultTarget.stepIndex,
                       defaultTarget.seconds,
-                      defaultTarget.label
+                      defaultTarget.label,
+                      defaultTarget.subIndex || 0
                     )
                   }
                   className="ui-btn-primary"
@@ -463,25 +480,36 @@ export default function RecipeDrawer({
                 </button>
               ) : timer.done ? (
                 <>
-                  {nextTimedStep && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        startStepTimer(
-                          nextTimedStep.index,
-                          nextTimedStep.seconds,
-                          `Step ${nextTimedStep.index + 1} · ${nextTimedStep.label}`
-                        )
-                      }
-                      className="ui-btn-primary"
-                    >
-                      <IconPlay width={14} height={14} />
-                      Step {nextTimedStep.index + 1} ({nextTimedStep.label})
+                  {nextTimedItem ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          startStepTimer(
+                            nextTimedItem.stepIndex,
+                            nextTimedItem.seconds,
+                            nextTimedItem.label,
+                            nextTimedItem.subIndex
+                          )
+                        }
+                        className="ui-btn-primary"
+                      >
+                        <IconPlay width={14} height={14} />
+                        Alarm off · Next ({nextTimedItem.shortLabel})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={resetCookTimer}
+                        className="ui-btn-secondary !px-2.5"
+                      >
+                        Stop
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" onClick={resetCookTimer} className="ui-btn-primary">
+                      Stop alarm
                     </button>
                   )}
-                  <button type="button" onClick={resetCookTimer} className="ui-btn-secondary">
-                    Stop alarm
-                  </button>
                 </>
               ) : (
                 <>

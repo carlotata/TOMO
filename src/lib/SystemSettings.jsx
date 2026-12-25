@@ -302,7 +302,7 @@ export default function SystemSettings({
 
   return (
     <div
-      className={`fixed inset-0 z-[70] ${closing ? 'pointer-events-none' : ''}`}
+      className={`fixed inset-x-0 top-0 bottom-[calc(4rem+var(--sa-bottom))] z-[70] lg:bottom-0 ${closing ? 'pointer-events-none' : ''}`}
       onClick={onClose}
     >
       <div

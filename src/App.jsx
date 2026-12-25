@@ -213,9 +213,10 @@ export default function App() {
     genState,
     ask,
     retry,
+    continueAnswer,
     stop,
     clearChat,
-  } = useNibChat({ prefsRef, haveRef, customItemsRef, online, nameOf });
+  } = useNibChat({ prefsRef, haveRef, customItemsRef, online, nameOf, updatePrefs });
   // Stable indirection so memoized panels do not re-render when the chat
   // callbacks are rebuilt on every streamed token.
   const askRef = useRef(ask);
@@ -503,6 +504,10 @@ export default function App() {
   };
 
   const handleNav = (id) => {
+    if (systemOpen) {
+      setSystemOpen(false);
+      setSystemClosing(false);
+    }
     if (id === 'ask') {
       setChatOpen(true);
       setChatSheet(null);
@@ -1052,7 +1057,7 @@ export default function App() {
         <header
           ref={headerRef}
           className={`on-tomato sticky top-0 z-30 flex-none bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-            headerHidden ? '-translate-y-full' : 'translate-y-0'
+            headerHidden && !systemOpen ? '-translate-y-full' : 'translate-y-0'
           }`}
         >
           <div className="ui-page flex items-center justify-between gap-2 py-2 sm:py-3 max-[359px]:gap-1.5 max-[359px]:py-1.5">
@@ -1103,6 +1108,12 @@ export default function App() {
               >
                 <IconChat width={16} height={16} />
                 Ask {activeChar.name}
+                {generating !== null && !chatOpen && (
+                  <span
+                    className="inline-block size-2 rounded-full bg-basil animate-pulse"
+                    aria-label="Generating reply in background"
+                  />
+                )}
               </button>
             </div>
           </div>
@@ -1218,7 +1229,15 @@ export default function App() {
                   activeTab ? 'text-tomato' : 'text-ink-mute hover:text-ink'
                 }`}
               >
-                <item.Icon width={20} height={20} />
+                <span className="relative inline-flex">
+                  <item.Icon width={20} height={20} />
+                  {item.id === 'ask' && generating !== null && !chatOpen && (
+                    <span
+                      className="absolute -right-1 -top-0.5 size-2.5 rounded-full border border-paper bg-basil animate-pulse"
+                      aria-label="Generating reply in background"
+                    />
+                  )}
+                </span>
                 {item.id === 'ask' ? `Ask ${activeChar.name}` : item.label}
               </button>
             );
@@ -1234,6 +1253,7 @@ export default function App() {
           genState={genState}
           onAsk={ask}
           onRetry={retry}
+          onContinue={continueAnswer}
           onStop={stop}
           onClose={closeChat}
           onSaveRecipe={saveRecipeToBook}

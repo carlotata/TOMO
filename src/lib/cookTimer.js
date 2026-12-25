@@ -102,6 +102,7 @@ function readTimer() {
       title: String(raw.title || 'Cooking timer'),
       stepLabel: String(raw.stepLabel || ''),
       stepIndex: Number.isInteger(Number(raw.stepIndex)) ? Number(raw.stepIndex) : -1,
+      subIndex: Number.isInteger(Number(raw.subIndex)) ? Number(raw.subIndex) : 0,
       total,
       remaining: Number.isFinite(Number(raw.remaining)) ? Math.max(0, Number(raw.remaining)) : total,
       endAt: Number(raw.endAt) || 0,
@@ -198,6 +199,7 @@ export async function startCookTimer({
   seconds,
   stepLabel = '',
   stepIndex = -1,
+  subIndex = 0,
 }) {
   stopTicker();
   stopTimerSound();
@@ -212,6 +214,7 @@ export async function startCookTimer({
     title: String(title || 'Cooking timer'),
     stepLabel: String(stepLabel || ''),
     stepIndex: Number.isInteger(stepIndex) ? stepIndex : -1,
+    subIndex: Number.isInteger(subIndex) ? subIndex : 0,
     total,
     remaining: total,
     endAt,
@@ -279,6 +282,30 @@ export function resetCookTimer() {
   stopTimerSound();
   save(null);
   cancelNativeTimer('cook');
+}
+
+// Extracts all durations mentioned in a method step in order (e.g.
+// "Heat oil 1 minute, then saute 2 mins" -> [1 min, 2 min]).
+export function extractStepDurations(step) {
+  const regex =
+    /\b(\d+(?:\.\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:\.\d+)?))?\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b/gi;
+  const results = [];
+  for (const match of String(step || '').matchAll(regex)) {
+    const low = Number(match[1]);
+    const high = match[2] ? Number(match[2]) : low;
+    const amount = Number.isFinite(high) && high > 0 ? high : low;
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    const unit = match[3].toLowerCase();
+    const display = Number.isInteger(amount) ? String(amount) : String(amount);
+    if (unit.startsWith('h')) {
+      results.push({ seconds: Math.round(amount * 3600), label: `${display} hr` });
+    } else if (unit.startsWith('s')) {
+      results.push({ seconds: Math.round(amount), label: `${display} sec` });
+    } else {
+      results.push({ seconds: Math.round(amount * 60), label: `${display} min` });
+    }
+  }
+  return results;
 }
 
 export function formatClock(totalSeconds) {

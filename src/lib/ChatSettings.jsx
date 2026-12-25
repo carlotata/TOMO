@@ -49,6 +49,22 @@ export default function ChatSettings({
 }) {
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [memoryDraft, setMemoryDraft] = useState('');
+  const memoryList = Array.isArray(prefs.memory) ? prefs.memory : [];
+
+  const addMemoryNote = (event) => {
+    event.preventDefault();
+    const note = memoryDraft.trim().slice(0, 80);
+    if (!note) return;
+    if (!memoryList.some((item) => item.toLowerCase() === note.toLowerCase())) {
+      updatePrefs({ memory: [...memoryList, note].slice(-15) });
+    }
+    setMemoryDraft('');
+  };
+
+  const removeMemoryNote = (index) => {
+    updatePrefs({ memory: memoryList.filter((_, i) => i !== index) });
+  };
   const { support, model, cached, downloadState: dl, download, cancel, remove, release } = modelApi;
 
   const mode = prefs.chatEngine === 'online' ? 'online' : 'offline';
@@ -286,6 +302,53 @@ export default function ChatSettings({
             { id: 'plain', label: 'Plain' },
           ]}
         />
+      </section>
+
+      <section aria-labelledby="chat-memory-label" className="border-t border-line pt-4">
+        <h4 id="chat-memory-label" className="text-body font-semibold text-ink">
+          Cook memory
+        </h4>
+        <p className="mt-0.5 text-sm text-ink-mute text-pretty">
+          Remembered across chats even if you clear history (dislikes, tools like air fryer, spice level).
+        </p>
+        {memoryList.length > 0 && (
+          <ul className="mt-2.5 flex flex-wrap gap-1.5 list-none p-0">
+            {memoryList.map((note, index) => (
+              <li
+                key={`${note}-${index}`}
+                className="inline-flex items-center gap-1.5 rounded border border-line-strong bg-paper px-2.5 py-1 text-xs font-semibold text-ink"
+              >
+                <span>{note}</span>
+                <button
+                  type="button"
+                  onClick={() => removeMemoryNote(index)}
+                  aria-label={`Remove memory: ${note}`}
+                  className="text-ink-mute hover:text-tomato-deep"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form onSubmit={addMemoryNote} className="mt-2.5 flex gap-2">
+          <input
+            type="text"
+            value={memoryDraft}
+            onChange={(event) => setMemoryDraft(event.target.value)}
+            maxLength={80}
+            placeholder="e.g. Has an air fryer, prefers spicy"
+            aria-label="Add a cook memory note"
+            className="ui-input min-w-0 flex-1 !min-h-10 !text-sm"
+          />
+          <button
+            type="submit"
+            disabled={!memoryDraft.trim()}
+            className="ui-btn-secondary !min-h-10 !px-3 !text-sm disabled:opacity-50"
+          >
+            Add
+          </button>
+        </form>
       </section>
 
       <section aria-labelledby="chat-clear-label" className="border-t border-line pt-4">

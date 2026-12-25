@@ -4,6 +4,7 @@ import {
   buildLocalMessages,
   buildPrompt,
   extractLearned,
+  extractMemories,
   forStorage,
   splitAnswer,
   systemPrompt,
@@ -69,6 +70,7 @@ export function useNibChat({
   customItemsRef,
   online,
   nameOf,
+  updatePrefs,
 }) {
   const [messages, setMessages] = useState([]);
   const [generating, setGenerating] = useState(null);
@@ -91,7 +93,7 @@ export function useNibChat({
     await saveMessage(forStorage(message));
   };
 
-  const appendSystemNote = async (text, retryable = false) => {
+  const appendSystemNote = async (text, retryable = false, retryPrompt = '') => {
     const answer = {
       id: newId(),
       role: 'assistant',
@@ -101,6 +103,7 @@ export function useNibChat({
       variant: nibVariantFor(prefsRef.current),
       notice: '',
       retryable,
+      retryPrompt: retryPrompt || lastAskRef.current?.text || '',
       generated: [],
       createdAt: new Date().toISOString(),
       synced: false,
@@ -164,7 +167,7 @@ export function useNibChat({
     if (!provider) {
       saveMessage(userMessage);
       setGenState(GEN_STATES.ERROR);
-      await appendSystemNote(blocked, true);
+      await appendSystemNote(blocked, true, text);
       busyRef.current = false;
       return;
     }
@@ -172,6 +175,26 @@ export function useNibChat({
     const parseGenerated = (rawText) => {
       if (!prefsNow.learnRecipes) return [];
       return normalizeLearnedList(extractLearned(rawText)).slice(0, 2);
+    };
+
+    const persistMemories = (rawText) => {
+      if (typeof updatePrefs !== 'function') return;
+      const extracted = extractMemories(rawText);
+      if (extracted.length === 0) return;
+      const existing = Array.isArray(prefsRef.current?.memory)
+        ? prefsRef.current.memory
+        : [];
+      const merged = [...existing];
+      let changed = false;
+      for (const fact of extracted) {
+        if (!merged.some((item) => item.toLowerCase() === fact.toLowerCase())) {
+          merged.push(fact);
+          changed = true;
+        }
+      }
+      if (changed) {
+        updatePrefs({ memory: merged.slice(-15) });
+      }
     };
 
     const controller = new AbortController();
@@ -189,6 +212,7 @@ export function useNibChat({
         country: prefsNow.country,
         servings: prefsNow.servings,
         dietary: prefsNow.dietary,
+        memory: prefsNow.memory,
         randomStyle,
         nameOf,
         character: character.name,
@@ -205,6 +229,7 @@ export function useNibChat({
         country: prefsNow.country,
         servings: prefsNow.servings,
         dietary: prefsNow.dietary,
+        memory: prefsNow.memory,
         randomStyle,
         nameOf,
       });
@@ -258,6 +283,16 @@ export function useNibChat({
       else if (!uiTimer) uiTimer = setTimeout(renderRaw, 50);
     };
 
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && rawText) {
+        clearUiTimer();
+        renderRaw();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+
     try {
       const request = {
         system:
@@ -274,6 +309,7 @@ export function useNibChat({
 
       const parts = splitAnswer(rawText);
       if (parts.length > 0) {
+        persistMemories(rawText);
         await finishAnswer({
           ...placeholder,
           paragraphs: parts,
@@ -294,21 +330,32 @@ export function useNibChat({
         provider === 'online'
           ? 'Tomo Cloud did not answer. Check your connection and try again.'
           : 'The Tomo Model did not answer. Try again or switch to Online mode.',
-        true
+        true,
+        text
       );
     } catch (error) {
       clearUiTimer();
       console.error('useNibChat: answer failed', error);
       const parts = splitAnswer(rawText);
-      if (controller.signal.aborted && parts.length > 0) {
+      if (parts.length > 0) {
+        persistMemories(rawText);
+        const interrupted = !controller.signal.aborted;
         await finishAnswer({
           ...placeholder,
           paragraphs: parts,
           ...(provider === 'local' ? { raw: rawText } : {}),
           generated: parseGenerated(rawText),
+          ...(interrupted
+            ? {
+                incomplete: true,
+                retryable: true,
+                retryPrompt: text,
+                notice: 'Reply was interrupted. Tap Continue to finish or Retry to start over.',
+              }
+            : {}),
           streaming: false,
         });
-        setGenState(GEN_STATES.CANCELLED);
+        setGenState(interrupted ? GEN_STATES.ERROR : GEN_STATES.CANCELLED);
         return;
       }
       setMessages((previous) => previous.filter((item) => item.id !== id));
@@ -322,9 +369,13 @@ export function useNibChat({
         provider === 'online'
           ? `Tomo Cloud could not answer just now. Check your connection and try again.${detail}`
           : `The Tomo Model could not answer. Try again or switch to Online mode.${detail}`,
-        true
+        true,
+        text
       );
     } finally {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
       clearUiTimer();
       setGenerating(null);
       abortRef.current = null;
@@ -332,10 +383,20 @@ export function useNibChat({
     }
   };
 
-  const retry = () => {
-    if (!lastAskRef.current || busyRef.current) return;
-    const { text, options } = lastAskRef.current;
-    ask(text, options);
+  const retry = (message = null) => {
+    if (busyRef.current) return;
+    const promptText = message?.retryPrompt || lastAskRef.current?.text;
+    if (!promptText) return;
+    const opts =
+      !message?.retryPrompt && lastAskRef.current?.options
+        ? lastAskRef.current.options
+        : {};
+    ask(promptText, opts);
+  };
+
+  const continueAnswer = () => {
+    if (busyRef.current) return;
+    ask('Continue your previous answer right where you left off without repeating what you already said.');
   };
 
   const stop = () => {
@@ -360,6 +421,7 @@ export function useNibChat({
     genState,
     ask,
     retry,
+    continueAnswer,
     stop,
     clearChat,
   };

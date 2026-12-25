@@ -7,10 +7,12 @@ import assert from 'node:assert/strict';
 import {
   splitAnswer,
   extractLearned,
+  extractMemories,
   parseIdeas,
   buildLocalMessages,
   forStorage,
 } from '../src/lib/ai.js';
+import { extractStepDurations } from '../src/lib/cookTimer.js';
 import { normalizeLearnedRecipe } from '../src/lib/learn.js';
 import { scoreRecipes } from '../src/lib/scoreRecipes.js';
 
@@ -37,6 +39,21 @@ test('splitAnswer strips markdown, bullets and empty lines', () => {
 
 test('splitAnswer does not cut on the word learn in normal text', () => {
   assert.deepEqual(splitAnswer('I will learn what you like.'), ['I will learn what you like.']);
+});
+
+test('splitAnswer hides REMEMBER lines and extractMemories parses them', () => {
+  const raw = 'Great, I will keep that in mind!\nREMEMBER: Has an air fryer\nREMEMBER: Dislikes cilantro\n';
+  assert.deepEqual(splitAnswer(raw), ['Great, I will keep that in mind!']);
+  assert.deepEqual(extractMemories(raw), ['Has an air fryer', 'Dislikes cilantro']);
+});
+
+test('extractStepDurations finds every duration in a multi-phase step', () => {
+  const step = 'Heat oil for 1 minute, then saute garlic for 2 mins until fragrant.';
+  assert.deepEqual(extractStepDurations(step), [
+    { seconds: 60, label: '1 min' },
+    { seconds: 120, label: '2 min' },
+  ]);
+  assert.deepEqual(extractStepDurations('Stir and serve immediately.'), []);
 });
 
 test('splitAnswer handles empty input and caps the line count', () => {
@@ -79,11 +96,11 @@ test('buildLocalMessages replays the exact local user turn and keeps a steady hi
     have: new Set(['egg']),
     history,
   });
-  // System + 8 kept turns (6 dropped from the 14) + new user turn.
-  assert.equal(built.length, 10);
+  // System + 4 kept turns (10 dropped from the 14) + new user turn.
+  assert.equal(built.length, 6);
   assert.equal(built[1].role, 'user');
-  assert.equal(built[1].content, 'Kitchen: egg.\nCook: question 3');
-  assert.equal(built[2].content, 'raw answer 3');
+  assert.equal(built[1].content, 'Kitchen: egg.\nCook: question 5');
+  assert.equal(built[2].content, 'raw answer 5');
 
   const stored = forStorage({
     id: 'u1',
