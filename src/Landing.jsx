@@ -381,7 +381,7 @@ export default function Landing() {
     const finish = () => {
       setMenuOpen(false);
       setMenuClosing(false);
-      if (restoreFocus) menuBtnRef.current?.focus();
+      if (restoreFocus) menuBtnRef.current?.focus({ preventScroll: true });
     };
     if (reduce) {
       finish();
@@ -401,14 +401,14 @@ export default function Landing() {
       if (event.key === 'Escape') closeMenuRef.current?.();
     };
     const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
-    const timer = window.setTimeout(() => closeBtnRef.current?.focus(), 40);
+    const timer = window.setTimeout(
+      () => closeBtnRef.current?.focus({ preventScroll: true }),
+      40
+    );
     return () => {
       document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', onKey);
       window.clearTimeout(timer);
     };
