@@ -400,15 +400,34 @@ export default function Landing() {
     const onKey = (event) => {
       if (event.key === 'Escape') closeMenuRef.current?.();
     };
-    const prevBodyOverflow = document.body.style.overflow;
+    const scrollY = window.scrollY || 0;
+    const prev = {
+      overflow: document.body.style.overflow,
+      position: document.body.style.position,
+      top: document.body.style.top,
+      left: document.body.style.left,
+      right: document.body.style.right,
+      width: document.body.style.width,
+    };
     document.body.style.overflow = 'hidden';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+    document.body.style.width = '100%';
     window.addEventListener('keydown', onKey);
     const timer = window.setTimeout(
       () => closeBtnRef.current?.focus({ preventScroll: true }),
       40
     );
     return () => {
-      document.body.style.overflow = prevBodyOverflow;
+      document.body.style.overflow = prev.overflow;
+      document.body.style.position = prev.position;
+      document.body.style.top = prev.top;
+      document.body.style.left = prev.left;
+      document.body.style.right = prev.right;
+      document.body.style.width = prev.width;
+      window.scrollTo(0, scrollY);
       window.removeEventListener('keydown', onKey);
       window.clearTimeout(timer);
     };
@@ -546,7 +565,11 @@ export default function Landing() {
               <span className="block font-display text-[30px] font-extrabold uppercase leading-[0.9] tracking-[0.02em] text-cream max-[399px]:text-[26px]">
                 Tomo
               </span>
-              <span className="mt-0.5 block truncate text-[10px] font-bold uppercase tracking-[0.09em] text-cream-soft max-[399px]:text-[9px] max-[399px]:tracking-[0.055em]">
+              <span
+                className={`mt-0.5 block truncate text-[10px] font-bold uppercase tracking-[0.09em] text-cream-soft transition-[opacity,transform] duration-200 max-[399px]:text-[9px] max-[399px]:tracking-[0.055em] ${
+                  menuOpen && !menuClosing ? '-translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
+                }`}
+              >
                 Today&apos;s Original Meal Options
               </span>
             </span>
