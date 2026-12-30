@@ -197,6 +197,14 @@ if (native) {
   }
 }
 
+if (!native) {
+  // Never pop up the browser's PWA install banner; steer Android users to the
+  // APK instead (offline Pom AI + native cooking alarms).
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+  });
+}
+
 if ('serviceWorker' in navigator && import.meta.env.PROD && !native) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
