@@ -417,7 +417,7 @@ export default function Landing() {
     document.body.style.width = '100%';
     window.addEventListener('keydown', onKey);
     const timer = window.setTimeout(
-      () => closeBtnRef.current?.focus({ preventScroll: true }),
+      () => menuBtnRef.current?.focus({ preventScroll: true }),
       40
     );
     return () => {
@@ -547,7 +547,7 @@ export default function Landing() {
     <div className="min-h-dvh bg-paper text-ink">
       {/* ==================== MASTHEAD ==================== */}
       <header
-        className={`on-tomato sticky top-0 z-40 border-b border-cream/15 bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+        className={`on-tomato sticky top-0 z-50 border-b border-cream/15 bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
           headerHidden && !menuOpen ? '-translate-y-full' : 'translate-y-0'
         }`}
       >
@@ -640,36 +640,13 @@ export default function Landing() {
       {/* ==================== FULL-PAGE MOBILE MENU ==================== */}
       {menuOpen && (
         <div
-          className={`landing-menu on-tomato fixed inset-0 z-50 flex flex-col overflow-hidden overscroll-none touch-none bg-tomato pt-safe text-cream ${
+          className={`landing-menu on-tomato fixed inset-0 z-40 flex flex-col overflow-hidden overscroll-none touch-none bg-tomato pt-[calc(var(--sa-top)+4.5rem)] text-cream ${
             menuClosing ? 'landing-menu-out' : ''
           }`}
           role="dialog"
           aria-modal="true"
           aria-label="Landing menu"
         >
-          <div className="ui-page flex flex-none items-center justify-between border-b border-cream/20 py-3">
-            <span className="flex min-w-0 items-center gap-2.5">
-              <span className="grid size-[42px] flex-none place-items-center rounded-lg border-[1.5px] border-ink bg-cream max-[399px]:size-[38px]">
-                <Nib size={30} variant="tomo" title="" />
-              </span>
-              <span className="min-w-0">
-                <span className="block font-display text-[30px] font-extrabold uppercase leading-[0.9] tracking-[0.02em] text-cream max-[399px]:text-[26px]">
-                  Tomo
-                </span>
-              </span>
-            </span>
-            <button
-              ref={closeBtnRef}
-              type="button"
-              onClick={() => closeMenu()}
-              aria-label="Close menu"
-              disabled={menuClosing}
-              className="on-tomato grid size-12 flex-none place-items-center rounded-lg text-cream transition-colors hover:bg-cream/15 active:scale-95"
-            >
-              <IconClose width={24} height={24} />
-            </button>
-          </div>
-
           <nav
             aria-label="Landing sections"
             className="ui-page flex min-h-0 flex-1 flex-col justify-center py-4"
