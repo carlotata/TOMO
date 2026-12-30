@@ -389,7 +389,7 @@ export default function Landing() {
     }
     setMenuClosing(true);
     window.clearTimeout(menuCloseTimerRef.current);
-    menuCloseTimerRef.current = window.setTimeout(finish, 260);
+    menuCloseTimerRef.current = window.setTimeout(finish, 290);
   };
   closeMenuRef.current = closeMenu;
 
@@ -647,13 +647,15 @@ export default function Landing() {
           aria-modal="true"
           aria-label="Landing menu"
         >
-          <div className="ui-page flex flex-none items-center justify-between border-b border-cream/20 py-3.5">
-            <span className="flex items-center gap-2.5">
-              <span className="grid size-10 flex-none place-items-center rounded-lg border-[1.5px] border-ink bg-cream">
+          <div className="ui-page flex flex-none items-center justify-between border-b border-cream/20 py-3">
+            <span className="flex min-w-0 items-center gap-2.5">
+              <span className="grid size-[42px] flex-none place-items-center rounded-lg border-[1.5px] border-ink bg-cream max-[399px]:size-[38px]">
                 <Nib size={30} variant="tomo" title="" />
               </span>
-              <span className="font-display text-hero-sm font-extrabold uppercase leading-none tracking-[0.015em]">
-                Tomo
+              <span className="min-w-0">
+                <span className="block font-display text-[30px] font-extrabold uppercase leading-[0.9] tracking-[0.02em] text-cream max-[399px]:text-[26px]">
+                  Tomo
+                </span>
               </span>
             </span>
             <button
