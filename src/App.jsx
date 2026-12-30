@@ -1056,7 +1056,7 @@ export default function App() {
 
         <header
           ref={headerRef}
-          className={`on-tomato sticky top-0 z-30 flex-none bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+          className={`on-tomato sticky top-0 z-50 flex-none bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
             headerHidden && !systemOpen ? '-translate-y-full' : 'translate-y-0'
           }`}
         >
@@ -1066,10 +1066,22 @@ export default function App() {
                 <Nib size={32} variant={activeVariant} title={`${activeChar.name}, ${activeChar.description}`} />
               </span>
               <div className="min-w-0">
-                <h1 className="font-display text-title font-extrabold uppercase leading-none tracking-[0.02em] text-cream">
+                <h1
+                  className={`font-display text-title font-extrabold uppercase leading-none tracking-[0.02em] text-cream transition-transform ease-[cubic-bezier(0.77,0,0.175,1)] will-change-transform ${
+                    systemOpen && !systemClosing
+                      ? 'translate-y-[7px] duration-[220ms]'
+                      : 'translate-y-0 duration-[160ms]'
+                  }`}
+                >
                   Tomo
                 </h1>
-                <p className="mt-0.5 truncate text-label font-semibold text-cream-soft">
+                <p
+                  className={`mt-0.5 truncate text-label font-semibold text-cream-soft transition-[opacity,transform] ease-[cubic-bezier(0.77,0,0.175,1)] will-change-[opacity,transform] ${
+                    systemOpen && !systemClosing
+                      ? 'translate-y-1 opacity-0 duration-[220ms]'
+                      : 'translate-y-0 opacity-100 duration-[160ms]'
+                  }`}
+                >
                   Cook from what you have
                 </p>
               </div>
@@ -1085,18 +1097,22 @@ export default function App() {
                 }}
                 aria-label={systemOpen ? 'Close menu' : 'Open menu'}
                 aria-haspopup="dialog"
-                aria-expanded={systemOpen}
+                aria-expanded={systemOpen && !systemClosing}
                 className="ui-icon-btn text-cream hover:bg-cream/15 hover:text-cream active:scale-95"
               >
                 <span className="relative block size-6" aria-hidden="true">
                   <span
-                    className={`absolute left-0 top-1/2 -mt-px h-0.5 w-6 bg-cream transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-                      systemOpen ? 'rotate-45' : '-translate-y-[4px]'
+                    className={`absolute left-0 top-1/2 -mt-px h-0.5 w-6 bg-cream transition-transform ease-[cubic-bezier(0.77,0,0.175,1)] ${
+                      systemOpen && !systemClosing
+                        ? 'rotate-45 duration-[220ms]'
+                        : '-translate-y-[4px] duration-[160ms]'
                     }`}
                   />
                   <span
-                    className={`absolute left-0 top-1/2 -mt-px h-0.5 w-6 bg-cream transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-                      systemOpen ? '-rotate-45' : 'translate-y-[4px]'
+                    className={`absolute left-0 top-1/2 -mt-px h-0.5 w-6 bg-cream transition-transform ease-[cubic-bezier(0.77,0,0.175,1)] ${
+                      systemOpen && !systemClosing
+                        ? '-rotate-45 duration-[220ms]'
+                        : 'translate-y-[4px] duration-[160ms]'
                     }`}
                   />
                 </span>
