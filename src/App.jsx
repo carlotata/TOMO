@@ -1054,9 +1054,14 @@ export default function App() {
           Skip to recipes
         </a>
 
+        {systemOpen && headerHeight > 0 && (
+          <div className="flex-none" style={{ height: headerHeight }} aria-hidden="true" />
+        )}
         <header
           ref={headerRef}
-          className={`on-tomato sticky top-0 z-50 flex-none bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+          className={`on-tomato z-50 flex-none bg-tomato pt-safe text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+            systemOpen ? 'fixed inset-x-0 top-0' : 'sticky top-0'
+          } ${
             headerHidden && !systemOpen ? '-translate-y-full' : 'translate-y-0'
           }`}
         >
