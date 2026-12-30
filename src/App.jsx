@@ -1074,8 +1074,8 @@ export default function App() {
                 <h1
                   className={`font-display text-title font-extrabold uppercase leading-none tracking-[0.02em] text-cream transition-transform ease-[cubic-bezier(0.77,0,0.175,1)] will-change-transform ${
                     systemOpen && !systemClosing
-                      ? 'translate-y-[7px] duration-[220ms]'
-                      : 'translate-y-0 duration-[160ms]'
+                      ? 'translate-y-[7px] duration-[280ms]'
+                      : 'translate-y-0 duration-[200ms]'
                   }`}
                 >
                   Tomo
@@ -1083,8 +1083,8 @@ export default function App() {
                 <p
                   className={`mt-0.5 truncate text-label font-semibold text-cream-soft transition-[opacity,transform] ease-[cubic-bezier(0.77,0,0.175,1)] will-change-[opacity,transform] ${
                     systemOpen && !systemClosing
-                      ? 'translate-y-1 opacity-0 duration-[220ms]'
-                      : 'translate-y-0 opacity-100 duration-[160ms]'
+                      ? 'translate-y-1 opacity-0 duration-[280ms]'
+                      : 'translate-y-0 opacity-100 duration-[200ms]'
                   }`}
                 >
                   Cook from what you have
@@ -1109,15 +1109,15 @@ export default function App() {
                   <span
                     className={`absolute left-0 top-1/2 -mt-px h-0.5 w-6 bg-cream transition-transform ease-[cubic-bezier(0.77,0,0.175,1)] ${
                       systemOpen && !systemClosing
-                        ? 'rotate-45 duration-[220ms]'
-                        : '-translate-y-[4px] duration-[160ms]'
+                        ? 'rotate-45 duration-[280ms]'
+                        : '-translate-y-[4px] duration-[200ms]'
                     }`}
                   />
                   <span
                     className={`absolute left-0 top-1/2 -mt-px h-0.5 w-6 bg-cream transition-transform ease-[cubic-bezier(0.77,0,0.175,1)] ${
                       systemOpen && !systemClosing
-                        ? '-rotate-45 duration-[220ms]'
-                        : 'translate-y-[4px] duration-[160ms]'
+                        ? '-rotate-45 duration-[280ms]'
+                        : 'translate-y-[4px] duration-[200ms]'
                     }`}
                   />
                 </span>
