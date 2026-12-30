@@ -562,12 +562,16 @@ export default function Landing() {
               <Nib size={30} variant="tomo" title="Tomo kitchen logo" />
             </span>
             <span className="min-w-0">
-              <span className="block font-display text-[30px] font-extrabold uppercase leading-[0.9] tracking-[0.02em] text-cream max-[399px]:text-[26px]">
+              <span
+                className={`block font-display text-[30px] font-extrabold uppercase leading-[0.9] tracking-[0.02em] text-cream transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] will-change-transform max-[399px]:text-[26px] ${
+                  menuOpen && !menuClosing ? 'translate-y-[7px]' : 'translate-y-0'
+                }`}
+              >
                 Tomo
               </span>
               <span
-                className={`mt-0.5 block truncate text-[10px] font-bold uppercase tracking-[0.09em] text-cream-soft transition-[opacity,transform] duration-200 max-[399px]:text-[9px] max-[399px]:tracking-[0.055em] ${
-                  menuOpen && !menuClosing ? '-translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
+                className={`mt-0.5 block truncate text-[10px] font-bold uppercase tracking-[0.09em] text-cream-soft transition-[opacity,transform] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] will-change-[opacity,transform] max-[399px]:text-[9px] max-[399px]:tracking-[0.055em] ${
+                  menuOpen && !menuClosing ? 'translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
                 }`}
               >
                 Today&apos;s Original Meal Options
