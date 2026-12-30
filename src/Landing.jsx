@@ -367,6 +367,7 @@ export default function Landing() {
   const menuBtnRef = useRef(null);
   const menuCloseTimerRef = useRef(null);
   const closeMenuRef = useRef(null);
+  const pendingHashRef = useRef('');
   const mainRef = useRef(null);
 
   const openMenu = () => {
@@ -428,6 +429,14 @@ export default function Landing() {
       document.body.style.right = prev.right;
       document.body.style.width = prev.width;
       window.scrollTo(0, scrollY);
+      const pendingHash = pendingHashRef.current;
+      if (pendingHash) {
+        pendingHashRef.current = '';
+        const target = document.querySelector(pendingHash);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth' });
+        }
+      }
       window.removeEventListener('keydown', onKey);
       window.clearTimeout(timer);
     };
@@ -669,9 +678,14 @@ export default function Landing() {
                   >
                     <a
                       href={link.href === '/terms?from=landing' ? termsHref : link.href}
-                      onClick={() => {
-                        if (link.href.startsWith('#')) closeMenu({ restoreFocus: false });
-                        else setMenuOpen(false);
+                      onClick={(event) => {
+                        if (link.href.startsWith('#')) {
+                          event.preventDefault();
+                          pendingHashRef.current = link.href;
+                          closeMenu({ restoreFocus: false });
+                        } else {
+                          setMenuOpen(false);
+                        }
                       }}
                       className="group flex min-h-[58px] items-center justify-between gap-4 py-2 font-display text-hero-sm font-extrabold uppercase leading-none tracking-[0.015em] text-cream transition-colors hover:text-cream-soft max-h-[620px]:min-h-12"
                     >
