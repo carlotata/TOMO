@@ -980,28 +980,28 @@ export default function App() {
         {updateInfo?.available && !updating && (
         <div
           className={`pointer-events-none fixed inset-x-0 bottom-0 z-[110] px-4 pb-[max(0.75rem,var(--sa-bottom))] pt-2 lg:mb-0 lg:pb-4 ${
-            anyOverlay ? 'mb-2' : 'mb-16'
+            anyOverlay ? 'mb-3' : 'mb-[4.75rem]'
           }`}
           role="status"
         >
-          <div className="pointer-events-auto mx-auto flex max-w-md flex-col gap-2 rounded-xl bg-ink px-4 py-3 text-cream shadow-drawer sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+          <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl bg-ink px-3.5 py-2.5 text-cream shadow-drawer">
             <p
-              className={`text-sm font-semibold ${updateError ? 'text-cream-soft' : ''}`}
+              className={`min-w-0 text-sm font-semibold leading-snug ${updateError ? 'text-cream-soft' : ''}`}
               role={updateError ? 'alert' : undefined}
             >
               {updateError ||
                 (updateInfo?.needsApk
-                  ? 'A new Android app (APK) version is ready.'
+                  ? 'New APK ready'
                   : isNativeApp()
-                    ? 'A new Android app update is ready.'
-                    : 'A new version of the Tomo website is ready.')}
+                    ? 'App update ready'
+                    : 'Update ready')}
             </p>
-            <div className="flex flex-none items-center gap-2">
+            <div className="flex flex-none items-center gap-1.5">
               {updateInfo?.needsApk ? (
                 <a
                   href={updateInfo.apkUrl}
                   download
-                  className="inline-flex min-h-11 items-center rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
+                  className="inline-flex min-h-10 items-center rounded-md bg-cream px-3 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
                 >
                   Install
                 </a>
@@ -1009,16 +1009,16 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleApplyUpdate}
-                  className="min-h-11 rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
+                  className="min-h-10 rounded-md bg-cream px-3 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
                 >
-                  Update now
+                  Update
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setUpdateInfo(null)}
                 aria-label="Dismiss update notice"
-                className="min-h-11 px-2 text-xs font-semibold text-cream-soft hover:text-cream"
+                className="min-h-10 px-2 text-xs font-semibold text-cream-soft hover:text-cream"
               >
                 Later
               </button>
@@ -1427,28 +1427,28 @@ export default function App() {
       {updateInfo?.available && !updating && (
         <div
           className={`pointer-events-none fixed inset-x-0 bottom-0 z-[110] px-4 pb-[max(0.75rem,var(--sa-bottom))] pt-2 lg:mb-0 lg:pb-4 ${
-            anyOverlay ? 'mb-2' : 'mb-16'
+            anyOverlay ? 'mb-3' : 'mb-[4.75rem]'
           }`}
           role="status"
         >
-          <div className="pointer-events-auto mx-auto flex max-w-md flex-col gap-2 rounded-xl bg-ink px-4 py-3 text-cream shadow-drawer sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+          <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl bg-ink px-3.5 py-2.5 text-cream shadow-drawer">
             <p
-              className={`text-sm font-semibold ${updateError ? 'text-cream-soft' : ''}`}
+              className={`min-w-0 text-sm font-semibold leading-snug ${updateError ? 'text-cream-soft' : ''}`}
               role={updateError ? 'alert' : undefined}
             >
               {updateError ||
                 (updateInfo?.needsApk
-                  ? 'A new Android app (APK) version is ready.'
+                  ? 'New APK ready'
                   : isNativeApp()
-                    ? 'A new Android app update is ready.'
-                    : 'A new version of the Tomo website is ready.')}
+                    ? 'App update ready'
+                    : 'Update ready')}
             </p>
-            <div className="flex flex-none items-center gap-2">
+            <div className="flex flex-none items-center gap-1.5">
               {updateInfo?.needsApk ? (
                 <a
                   href={updateInfo.apkUrl}
                   download
-                  className="inline-flex min-h-11 items-center rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
+                  className="inline-flex min-h-10 items-center rounded-md bg-cream px-3 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
                 >
                   Install
                 </a>
@@ -1456,16 +1456,16 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleApplyUpdate}
-                  className="min-h-11 rounded-md bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
+                  className="min-h-10 rounded-md bg-cream px-3 text-xs font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-cream-soft"
                 >
-                  Update now
+                  Update
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setUpdateInfo(null)}
                 aria-label="Dismiss update notice"
-                className="min-h-11 px-2 text-xs font-semibold text-cream-soft hover:text-cream"
+                className="min-h-10 px-2 text-xs font-semibold text-cream-soft hover:text-cream"
               >
                 Later
               </button>
