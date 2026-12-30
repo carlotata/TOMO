@@ -400,12 +400,15 @@ export default function Landing() {
     const onKey = (event) => {
       if (event.key === 'Escape') closeMenuRef.current?.();
     };
-    const previous = document.body.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
     const timer = window.setTimeout(() => closeBtnRef.current?.focus(), 40);
     return () => {
-      document.body.style.overflow = previous;
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', onKey);
       window.clearTimeout(timer);
     };
@@ -614,7 +617,7 @@ export default function Landing() {
       {/* ==================== FULL-PAGE MOBILE MENU ==================== */}
       {menuOpen && (
         <div
-          className={`landing-menu on-tomato fixed inset-0 z-50 flex flex-col overflow-y-auto bg-tomato pt-safe text-cream ${
+          className={`landing-menu on-tomato fixed inset-0 z-50 flex flex-col overflow-hidden overscroll-none touch-none bg-tomato pt-safe text-cream ${
             menuClosing ? 'landing-menu-out' : ''
           }`}
           role="dialog"
